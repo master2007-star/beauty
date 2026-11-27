@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Heart,
   Bell,
@@ -22,11 +22,15 @@ import { ReviewIntelligenceHub } from '../components/ReviewIntelligenceHub';
 import { LiveRetailerPriceComparison } from '../components/LiveRetailerPriceComparison';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
+import type { Product } from '../types';
 
 export const ProductDetailPage: React.FC = () => {
   const { products: PRODUCTS_DATA } = useCatalogue();
   const { slugOrId } = useParams<{ slugOrId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const routeProduct = (location.state as { product?: Product; fromDiscovery?: boolean } | null)?.product;
+  const fromDiscovery = Boolean((location.state as { fromDiscovery?: boolean } | null)?.fromDiscovery);
 
   // Wishlist and Price Tracking Hooks
   const { isWishlisted, toggleWishlist } = useWishlist();
@@ -38,8 +42,15 @@ export const ProductDetailPage: React.FC = () => {
 
   // Lookup product
   const product = useMemo(() => {
-    return findProductBySlugOrId(PRODUCTS_DATA, slugOrId || '');
-  }, [slugOrId, PRODUCTS_DATA]);
+    const catalogueProduct = findProductBySlugOrId(PRODUCTS_DATA, slugOrId || '');
+    if (catalogueProduct) return catalogueProduct;
+    if (routeProduct && (routeProduct.slug === slugOrId || routeProduct.id === slugOrId)) return routeProduct;
+    try {
+      const saved = sessionStorage.getItem(`pricewise:search-product:${slugOrId}`);
+      if (saved) return JSON.parse(saved) as Product;
+    } catch { /* The not-found state remains usable when storage is unavailable. */ }
+    return undefined;
+  }, [slugOrId, PRODUCTS_DATA, routeProduct]);
 
   // Polished 404 Not Found State
   if (!product) {
@@ -89,7 +100,7 @@ export const ProductDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-ivory text-espresso-900 pb-20">
+    <div className="fixed inset-0 z-[60] overflow-y-auto bg-ivory text-espresso-900 pb-20">
       {/* Breadcrumbs & Navigation Bar */}
       <div className="border-b border-rose-100 bg-white/60 backdrop-blur-xs sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
@@ -110,11 +121,11 @@ export const ProductDetailPage: React.FC = () => {
 
           {/* Quick Back Action */}
           <button
-            onClick={() => navigate('/')}
+            onClick={() => fromDiscovery ? navigate(-1) : navigate('/')}
             className="px-3 py-1.5 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-700 text-xs font-semibold flex items-center space-x-1.5 transition-colors shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Back to Catalog</span>
+            <span className="hidden sm:inline">Back to all products</span>
           </button>
         </div>
       </div>
@@ -290,7 +301,7 @@ export const ProductDetailPage: React.FC = () => {
 
         {/* Phase 6: Automatic Multi-Retailer Live Price Comparison (No Manual Button) */}
         <LiveRetailerPriceComparison
-          productId={product.id.startsWith('prod-') ? undefined : Number(product.id)}
+          productId={product.id}
           slug={product.slug || slugOrId || ''}
           productName={product.name}
           brand={product.brand}

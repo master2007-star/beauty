@@ -104,7 +104,11 @@ export const AppContent: React.FC = () => {
                 wishlist={wishlist}
                 toggleWishlist={toggleWishlist}
                 isWishlisted={isWishlisted}
-                onSelectProduct={(p) => setSelectedProduct(p)}
+                onSelectProduct={(p) => {
+                  const route = p.slug || p.id;
+                  try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
+                  navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
+                }}
                 activeCategory={activeCategory}
                 setActiveCategory={setActiveCategory}
                 activeSubcategory={activeSubcategory}
@@ -162,8 +166,9 @@ export const AppContent: React.FC = () => {
             onClose={() => setIsSearchOpen(false)}
             initialQuery={searchInitialQuery}
             onSelectProduct={(p) => {
-              setIsSearchOpen(false);
-              navigate(`/product/${p.slug || p.id}`);
+              const route = p.slug || p.id;
+              try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
+              navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
             }}
           />
         )}

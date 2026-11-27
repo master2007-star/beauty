@@ -32,12 +32,15 @@ export interface CompareApiResponse {
   query: string;
   updatedAt: string;
   bestPrice: number | null;
+  highestPrice: number | null;
+  savings: number;
   results: RetailerCompareResult[];
 }
 
 interface SearchProduct {
   id: string; title: string; brand: string; category: string; imageUrl: string | null;
   lowestPrice: number | null; mrp: number | null; discountPercent: number; availableStores: string[];
+  productUrl: string | null; source: 'live' | 'snapshot';
 }
 
 async function getSearchProducts(query: string): Promise<SearchProduct[]> {
@@ -47,8 +50,8 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
     const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(4500), cf: { cacheTtl: 600, cacheEverything: true } } as any);
     if (response.ok) items = Object.values(((await response.json()) as any).products || {});
   } catch { /* Keep the live search resilient when the snapshot is unavailable. */ }
-  const tokens = query.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((token) => token.length > 1);
   const products = new Map<string, SearchProduct>();
+  const tokens = normalizeProductText(query).split(' ').filter((token) => token.length > 1);
   for (const item of items) {
     const text = `${item.brand || ''} ${item.productName || ''}`.toLowerCase();
     if (tokens.length && tokens.filter((token) => text.includes(token)).length / tokens.length < 0.4) continue;
@@ -57,8 +60,16 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
     const prices = valid.map((offer: any) => parsePrice(offer.price) as number);
     const lowestPrice = prices.length ? Math.min(...prices) : null;
     const mrp = offers.map((offer: any) => parsePrice(offer.originalPrice)).filter(Boolean).sort((a: number, b: number) => b - a)[0] || null;
+    const lowestOffer = valid.find((offer: any) => parsePrice(offer.price) === lowestPrice);
     const id = String(item.productId || item.id || item.productName).toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    products.set(id, { id, title: item.productName || '', brand: item.brand || '', category: 'beauty', imageUrl: item.imageUrl || item.image || null, lowestPrice, mrp, discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0, availableStores: [...new Set(valid.map((offer: any) => String(offer.storeName || offer.storeId || '')).filter(Boolean))] as string[] });
+    products.set(id, {
+      id, title: item.productName || '', brand: item.brand || '', category: item.category || 'beauty',
+      imageUrl: item.imageUrl || item.image || null, lowestPrice, mrp,
+      discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
+      availableStores: [...new Set(valid.map((offer: any) => String(offer.storeName || offer.storeId || '')).filter(Boolean))] as string[],
+      productUrl: lowestOffer?.resolvedUrl || lowestOffer?.purchaseUrl || null,
+      source: valid.some((offer: any) => offer.sourceType === 'live') ? 'live' : 'snapshot',
+    });
   }
 
   if (query) {
@@ -75,21 +86,26 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const title = item.name || item.title || '';
       const brand = item.brand?.name || item.brand || '';
       if (!title) continue;
-      const text = `${brand} ${title}`.toLowerCase();
+      const text = normalizeProductText(`${brand} ${title}`);
       if (tokens.length && tokens.filter((token) => text.includes(token)).length / tokens.length < 0.4) continue;
       const isTira = entry.store === 'Tira Beauty';
-      const price = isTira ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min) : parsePrice(item.final_price || item.offer_price || item.discounted_price || item.price);
+      const inStock = isTira ? item.sellable !== false && item.is_in_stock !== false : item.is_saleable !== false && item.in_stock !== false;
+      const price = inStock ? (isTira ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min) : parsePrice(item.final_price || item.offer_price || item.discounted_price || item.price)) : null;
       const mrp = isTira ? parsePrice(item.price?.marked?.min ?? item.price?.marked?.max ?? item.price?.marked) : parsePrice(item.mrp || item.price);
       const imageUrl = item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.media?.[0]?.url || null;
+      const productUrl = isTira
+        ? (item.slug ? `https://www.tirabeauty.com/product/${item.slug}` : `https://www.tirabeauty.com/search?q=${encodeURIComponent(query)}`)
+        : (item.slug ? `https://www.nykaa.com/${String(item.slug).replace(/^\//, '')}` : item.id ? `https://www.nykaa.com/p/${item.id}` : `https://www.nykaa.com/search/result/?q=${encodeURIComponent(query)}`);
       const id = `${entry.store}-${item.id || item.slug || title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const normalizedTitle = normalizeProductText(title);
       const existing = [...products.values()].find((product) => {
-        const catalogTitle = product.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const catalogTitle = normalizeProductText(product.title);
         const sameBrand = !brand || !product.brand || product.brand.toLowerCase() === brand.toLowerCase();
-        return sameBrand && (catalogTitle.includes(normalizedTitle) || normalizedTitle.includes(catalogTitle));
+        return Boolean(normalizedTitle && catalogTitle && sameBrand && (catalogTitle.includes(normalizedTitle) || normalizedTitle.includes(catalogTitle)));
       });
       const mergedPrice = existing?.lowestPrice && price ? Math.min(existing.lowestPrice, price) : existing?.lowestPrice || price;
       const mergedMrp = Math.max(existing?.mrp || 0, mrp || 0) || null;
+      const mergedStores = [...new Set([...(existing?.availableStores || []), ...(price ? [entry.store] : [])])];
       products.set(existing?.id || id, {
         id: existing?.id || id,
         title: existing?.title || title,
@@ -99,11 +115,60 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         lowestPrice: mergedPrice,
         mrp: mergedMrp,
         discountPercent: mergedMrp && mergedPrice && mergedMrp > mergedPrice ? Math.round((mergedMrp - mergedPrice) / mergedMrp * 100) : 0,
-        availableStores: [...new Set([...(existing?.availableStores || []), entry.store])],
+        availableStores: mergedStores,
+        productUrl: price ? productUrl : existing?.productUrl || productUrl,
+        source: 'live',
       });
     }
   }
-  return [...products.values()].sort((a, b) => b.availableStores.length - a.availableStores.length || (a.lowestPrice || Number.MAX_SAFE_INTEGER) - (b.lowestPrice || Number.MAX_SAFE_INTEGER)).slice(0, 60);
+  return rankSearchProducts([...products.values()], query).slice(0, 60);
+}
+
+export function normalizeProductText(value: string): string {
+  return value.toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Keep search results unique and put products with a valid available price first. */
+export function rankSearchProducts(products: SearchProduct[], query = ''): SearchProduct[] {
+  const tokens = normalizeProductText(query).split(' ').filter((token) => token.length > 1);
+  const unique: SearchProduct[] = [];
+  for (const candidate of products) {
+    const title = String(candidate.title || '').trim();
+    if (!title) continue;
+    const candidateText = normalizeProductText(`${candidate.brand} ${title}`);
+    if (tokens.length && tokens.filter((token) => candidateText.includes(token)).length / tokens.length < 0.35) continue;
+    const duplicateIndex = unique.findIndex((item) => {
+      const left = normalizeProductText(`${item.brand} ${item.title}`);
+      const right = candidateText;
+      if (left === right || left.includes(right) || right.includes(left)) return true;
+      const leftTokens = new Set(left.split(' ').filter(Boolean));
+      const rightTokens = new Set(right.split(' ').filter(Boolean));
+      const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
+      const sameBrand = !item.brand || !candidate.brand || normalizeProductText(item.brand) === normalizeProductText(candidate.brand);
+      return sameBrand && overlap / Math.max(1, Math.min(leftTokens.size, rightTokens.size)) >= 0.8;
+    });
+    if (duplicateIndex < 0) {
+      unique.push({ ...candidate, availableStores: [...new Set(candidate.availableStores || [])] });
+      continue;
+    }
+    const current = unique[duplicateIndex];
+    const oldPrice = current.lowestPrice && current.lowestPrice > 0 ? current.lowestPrice : null;
+    const newPrice = candidate.lowestPrice && candidate.lowestPrice > 0 ? candidate.lowestPrice : null;
+    const lowestPrice = oldPrice && newPrice ? Math.min(oldPrice, newPrice) : oldPrice || newPrice;
+    const mrp = Math.max(current.mrp || 0, candidate.mrp || 0) || null;
+    unique[duplicateIndex] = {
+      ...current,
+      brand: current.brand || candidate.brand,
+      imageUrl: current.imageUrl || candidate.imageUrl,
+      productUrl: current.productUrl || candidate.productUrl,
+      lowestPrice: lowestPrice || null,
+      mrp,
+      source: current.source === 'live' || candidate.source === 'live' ? 'live' : 'snapshot',
+      availableStores: [...new Set([...current.availableStores, ...candidate.availableStores])],
+      discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
+    };
+  }
+  return unique.sort((a, b) => Number(Boolean(b.lowestPrice)) - Number(Boolean(a.lowestPrice)) || b.availableStores.length - a.availableStores.length || (a.lowestPrice || Number.MAX_SAFE_INTEGER) - (b.lowestPrice || Number.MAX_SAFE_INTEGER));
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -124,15 +189,18 @@ const COMMON_BROWSER_HEADERS: Record<string, string> = {
 /**
  * Universal price string cleaner & parser (e.g. "₹599", "Rs. 1,499.00", "599")
  */
-function parsePrice(val: unknown): number | null {
+export function parsePrice(val: unknown): number | null {
   if (val === null || val === undefined) return null;
   if (typeof val === 'number') {
     return isFinite(val) && val > 0 ? Math.round(val) : null;
   }
-  const str = String(val).replace(/\xa0/g, ' ').replace(/,/g, '').trim();
-  const match = str.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)/i);
+  const str = String(val).replace(/\xa0/g, ' ').trim();
+  const match = str.match(/(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(k|thousand|lakh|lac)?/i);
   if (match) {
-    const num = parseFloat(match[1]);
+    let num = parseFloat(match[1].replace(/,/g, ''));
+    const scale = (match[2] || '').toLowerCase();
+    if (scale === 'k' || scale === 'thousand') num *= 1000;
+    if (scale === 'lakh' || scale === 'lac') num *= 100000;
     return !isNaN(num) && num > 0 ? Math.round(num) : null;
   }
   return null;
@@ -275,7 +343,7 @@ async function fetchWebSnippets(
 /**
  * Fetch verified snapshot prices from GitHub raw live-prices.json
  */
-async function fetchCatalogMatches(query: string): Promise<RetailerCompareResult[]> {
+async function fetchCatalogMatches(query: string, productId = ''): Promise<RetailerCompareResult[]> {
   try {
     const rawUrl =
       'https://raw.githubusercontent.com/master2007-star/beauty/main/frontend/public/data/live-prices.json';
@@ -294,10 +362,13 @@ async function fetchCatalogMatches(query: string): Promise<RetailerCompareResult
       .filter((t) => t.length > 1);
     if (tokens.length === 0) return [];
 
-    let bestProduct: any = null;
+    const requestedId = productId.trim().toLowerCase();
+    let bestProduct: any = requestedId
+      ? products.find((prod) => String(prod.productId || prod.id || '').toLowerCase() === requestedId) || null
+      : null;
     let bestScore = 0;
 
-    for (const prod of products) {
+    for (const prod of bestProduct ? [] : products) {
       const hay = `${prod.brand || ''} ${prod.productName || ''}`.toLowerCase();
       let matched = 0;
       for (const tok of tokens) {
@@ -352,6 +423,37 @@ async function fetchCatalogMatches(query: string): Promise<RetailerCompareResult
   } catch {
     return [];
   }
+}
+
+/** Normalize offers so invalid prices never win and stock status controls deal ranking. */
+export function normalizeCompareResults(results: RetailerCompareResult[]) {
+  const byRetailer = new Map<string, RetailerCompareResult>();
+  for (const candidate of results) {
+    const price = parsePrice(candidate.price);
+    if (!candidate.retailer?.trim() || !price) continue;
+    const mrp = parsePrice(candidate.mrp);
+    const normalized: RetailerCompareResult = {
+      ...candidate,
+      price,
+      mrp: mrp && mrp >= price ? mrp : null,
+      discountPercent: mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0,
+      inStock: candidate.inStock === true,
+      url: candidate.url || candidate.productUrl || '',
+      productUrl: candidate.productUrl || candidate.url || '',
+    };
+    const key = candidate.retailer.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const previous = byRetailer.get(key);
+    const candidateIsBetter = !previous
+      || (normalized.inStock && !previous.inStock)
+      || (normalized.inStock === previous.inStock && normalized.price < previous.price)
+      || (normalized.inStock === previous.inStock && normalized.price === previous.price && normalized.source === 'live' && previous.source !== 'live');
+    if (candidateIsBetter) byRetailer.set(key, normalized);
+  }
+  const normalized = [...byRetailer.values()].sort((a, b) => Number(b.inStock) - Number(a.inStock) || a.price - b.price);
+  const inStock = normalized.filter((offer) => offer.inStock && offer.price > 0);
+  const bestPrice = inStock.length ? inStock[0].price : null;
+  const highestPrice = inStock.length ? Math.max(...inStock.map((offer) => offer.price)) : null;
+  return { results: normalized, bestPrice, highestPrice, savings: bestPrice !== null && highestPrice !== null ? Math.max(0, highestPrice - bestPrice) : 0 };
 }
 
 // ==============================================================================
@@ -766,7 +868,7 @@ export default {
             service: 'PriceWise Beauty 5-Store Edge Compare API',
             version: '2.0.0',
             runtime: 'Cloudflare Worker (Edge)',
-            endpoint: '/compare?q=<query>',
+            endpoints: ['/search?q=<query>', '/compare?q=<selected product title>&id=<catalogue id>'],
             supportedRetailers: [
               'Tira Beauty',
               'Nykaa',
@@ -794,7 +896,7 @@ export default {
     }
 
     // Live 5-Store Product Compare Endpoint: /compare?q=<query>
-    if (url.pathname === '/search') {
+    if (url.pathname === '/search' || url.pathname === '/api/search') {
       const query = (url.searchParams.get('q') || '').trim();
       const products = await getSearchProducts(query);
       return new Response(JSON.stringify({ query, total: products.length, products }), {
@@ -803,8 +905,9 @@ export default {
       });
     }
 
-    if (url.pathname === '/compare') {
-      const q = (url.searchParams.get('q') || '').trim();
+    if (url.pathname === '/compare' || url.pathname === '/api/compare') {
+      const q = (url.searchParams.get('q') || url.searchParams.get('title') || '').trim();
+      const productId = (url.searchParams.get('id') || url.searchParams.get('productId') || '').trim();
       if (!q) {
         return new Response(
           JSON.stringify({
@@ -828,50 +931,17 @@ export default {
           fetchAmazon(q).catch(() => null),
           fetchPurplle(q).catch(() => null),
           fetchMyntra(q).catch(() => null),
-          fetchCatalogMatches(q).catch(() => []),
+          fetchCatalogMatches(q, productId).catch(() => []),
         ]);
-
-      const results: RetailerCompareResult[] = [];
-      const seenRetailers = new Set<string>();
-
-      const addResult = (res: RetailerCompareResult | null) => {
-        if (!res || !res.price || res.price <= 0) return;
-        const key = res.retailer.toLowerCase();
-        if (!seenRetailers.has(key)) {
-          results.push(res);
-          seenRetailers.add(key);
-        }
-      };
-
-      // Add live results first
-      addResult(tiraRes);
-      addResult(nykaaRes);
-      addResult(amazonRes);
-      addResult(purplleRes);
-      addResult(myntraRes);
-
-      // Merge verified catalog snapshot offers for any missing retailers to guarantee zero empty states
-      for (const item of catalogMatches) {
-        addResult(item);
-      }
-
-      // Calculate lowest valid in-stock price
-      const inStockOffers = results.filter((r) => r.inStock && r.price > 0);
-      const bestPrice =
-        inStockOffers.length > 0
-          ? Math.min(...inStockOffers.map((r) => r.price))
-          : results.length > 0
-          ? results[0].price
-          : null;
-
-      // Sort by price ascending (lowest price first)
-      results.sort((a, b) => a.price - b.price);
+      const normalized = normalizeCompareResults([tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, ...catalogMatches].filter((result): result is RetailerCompareResult => Boolean(result)));
 
       const responsePayload: CompareApiResponse = {
         query: q,
         updatedAt: new Date().toISOString(),
-        bestPrice,
-        results,
+        bestPrice: normalized.bestPrice,
+        highestPrice: normalized.highestPrice,
+        savings: normalized.savings,
+        results: normalized.results,
       };
 
       return new Response(JSON.stringify(responsePayload, null, 2), {

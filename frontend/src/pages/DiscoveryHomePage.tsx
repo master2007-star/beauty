@@ -30,7 +30,6 @@ interface DiscoveryHomePageProps {
 export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
   toggleWishlist,
   isWishlisted,
-  onSelectProduct,
   activeCategory,
   setActiveCategory,
   activeSubcategory,
@@ -442,7 +441,11 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
                 isWishlisted={isWishlisted(product.id)}
                 onToggleWishlist={toggleWishlist}
                 onViewProduct={() => navigate(`/product/${product.slug || product.id}`)}
-                onComparePrices={() => onSelectProduct(product)}
+                onComparePrices={() => {
+                  const route = product.slug || product.id;
+                  try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(product)); } catch { /* Route state remains available. */ }
+                  navigate(`/product/${route}`, { state: { product, fromDiscovery: true } });
+                }}
                 onOpenPriceTracker={onOpenPriceTracker}
                 onViewAlternative={(p) => {
                   if (p.dupeId) {
