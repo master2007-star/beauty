@@ -1,176 +1,304 @@
-import { motion } from 'motion/react';
-import { ArrowUpRight, Eye, Heart, Star, TrendingDown } from 'lucide-react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { useWishlistState } from '@/context/contextObjects';
-import {
-  formatINR,
-  getLowestOffer,
-  getProductPath,
-  getSortedOffers,
-  getVerifiedDiscountPercent,
-} from '@/services/catalogService';
-import type { Product } from '@/types';
+import { motion } from 'framer-motion';
+import { Heart, Star, Sparkles, Scale, Info, Bell, Crown } from 'lucide-react';
+import type { Product } from '../types';
+import { ProductImage } from './ProductImage';
+import { OfficialProductLink } from './OfficialProductLink';
+import { usePriceTracker } from '../hooks/usePriceTracker';
 
 interface ProductCardProps {
   product: Product;
-  index?: number;
-  onQuickView?: (product: Product) => void;
+  isWishlisted: boolean;
+  onToggleWishlist: (id: string) => void;
+  onViewProduct: (product: Product) => void;
+  onComparePrices?: (product: Product) => void;
+  onViewAlternative?: (product: Product) => void;
+  onOpenPriceTracker?: (product: Product) => void;
 }
 
-export function ProductCard({ product, index = 0, onQuickView }: ProductCardProps) {
-  const { isWishlisted, toggleWishlist } = useWishlistState();
-  const saved = isWishlisted(product.id);
-  const offers = getSortedOffers(product);
-  const lowestOffer = getLowestOffer(product);
-  const lowestPrice = lowestOffer?.price ?? product.price;
-  const discountPercent = getVerifiedDiscountPercent(product);
-  const otherOffers = offers.slice(1, 3);
-  const productUrl = getProductPath(product);
+export const ProductCard: React.FC<ProductCardProps> = ({
+  product,
+  isWishlisted,
+  onToggleWishlist,
+  onViewProduct,
+  onComparePrices,
+  onViewAlternative,
+  onOpenPriceTracker,
+}) => {
+  const { isTracking, getTargetPrice, isTargetReached } = usePriceTracker();
+  const isTracked = isTracking(product.id);
+  const targetPrice = getTargetPrice(product.id);
+  const targetReached = isTargetReached(product.id);
 
-  const history = product.priceHistory ?? [];
-  const hasHistory = history.length >= 2;
-  const minHistoryPrice = hasHistory ? Math.min(...history.map((h) => h.price)) : null;
+  // Find lowest price store
+  const lowestOffer = product.storeOffers.reduce(
+    (min, o) => (o.price < min.price ? o : min),
+    product.storeOffers[0]
+  );
+  const savingsAmount = product.originalPrice ? product.originalPrice - product.price : 0;
+  const savingsPct =
+    product.originalPrice && product.originalPrice > product.price
+      ? Math.round((savingsAmount / product.originalPrice) * 100)
+      : 0;
+  const hasAlternative = Boolean(product.dupeId);
+  const productUrl = `/product/${product.slug || product.id}`;
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 20 }}
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.45, delay: Math.min(index * 0.05, 0.25) }}
-      className="group flex flex-col overflow-hidden rounded-[24px] border border-[#49353D]/12 bg-[#FFFCFA] transition-shadow duration-300 hover:shadow-[0_20px_50px_-24px_rgba(36,33,36,0.18)]"
+      viewport={{ once: true }}
+      transition={{ duration: 0.4 }}
+      className={`group relative rounded-3xl bg-white border ${
+        targetReached
+          ? 'border-emerald-300 ring-2 ring-emerald-400/40 shadow-glow-champagne'
+          : 'border-rose-100/90 hover:border-rose-300'
+      } shadow-soft-lift hover:shadow-luxury-card transition-all duration-300 flex flex-col overflow-hidden`}
     >
-      {/* Image Stage */}
-      <div className="relative aspect-[4/4.3] overflow-hidden bg-[#F5F0EB]">
-        <Link to={productUrl} className="block h-full w-full">
-          <motion.img
+      {/* Top Media Area */}
+      <div className="relative aspect-[4/3] w-full bg-ivory-100 overflow-hidden">
+        <Link to={productUrl} className="block w-full h-full">
+          <ProductImage
             src={product.image}
-            alt={`${product.brand} ${product.name}`}
+            alt={product.name}
+            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
-            className="h-full w-full object-contain p-6 transition-transform duration-500 ease-out group-hover:scale-105"
           />
         </Link>
 
-        {/* Top Badges */}
-        <div className="pointer-events-none absolute left-3.5 top-3.5 flex flex-wrap gap-1.5">
-          {discountPercent !== null && (
-            <span className="rounded-full bg-[#49353D] px-2.5 py-1 text-[11px] font-semibold text-[#FFFCFA] tabular-nums">
-              {discountPercent}% OFF
-            </span>
-          )}
-          {product.dealTag && discountPercent === null && (
-            <span className="rounded-full bg-[#E5D7D3] px-2.5 py-1 text-[11px] font-medium text-[#242124]">
-              {product.dealTag}
-            </span>
-          )}
-        </div>
+        {/* Target Reached Glowing Celebratory Pill */}
+        {targetReached && targetPrice && (
+          <div className="absolute top-3 left-3 z-20 flex items-center space-x-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-lg shadow-emerald-950/40 ring-1 ring-white/50 animate-pulse">
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span>Target Hit: ₹{targetPrice.toLocaleString('en-IN')}</span>
+          </div>
+        )}
 
-        {/* Wishlist & Quick View */}
-        <div className="absolute right-3.5 top-3.5 flex flex-col gap-2">
+        {/* Top Floating Badges (when target not hit) */}
+        {!targetReached && (
+          <div className="absolute top-3 left-3 flex flex-col gap-1 items-start z-10">
+            {product.dealTag && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500 text-ivory shadow-xs">
+                {product.dealTag.split('•')[0]}
+              </span>
+            )}
+            <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider bg-white/90 backdrop-blur-xs text-espresso-700 border border-rose-100">
+              {product.subcategory}
+            </span>
+          </div>
+        )}
+
+        {/* Top Right Action Icons: Price Alert Bell & Wishlist Heart */}
+        <div className="absolute top-3 right-3 flex items-center space-x-1.5 z-20">
+          {/* Target Price Alert Trigger */}
           <button
             type="button"
-            onClick={() => toggleWishlist(product.id)}
-            aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-            aria-pressed={saved}
-            className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-sm transition-colors ${
-              saved
-                ? 'border-[#49353D] bg-[#49353D] text-[#FFFCFA]'
-                : 'border-[#49353D]/15 bg-[#FFFCFA]/90 text-[#242124] hover:border-[#49353D]'
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onOpenPriceTracker) onOpenPriceTracker(product);
+              else onViewProduct(product);
+            }}
+            aria-label={
+              isTracked
+                ? `Price alert active (Target: ₹${targetPrice})`
+                : 'Set target price alert'
+            }
+            title={
+              isTracked
+                ? `Target alert active at ₹${targetPrice?.toLocaleString('en-IN')}`
+                : 'Set ₹ target price-drop alert'
+            }
+            className={`p-2 rounded-full backdrop-blur-md transition-all shadow-xs ${
+              targetReached
+                ? 'bg-emerald-50 text-emerald-600 border border-emerald-300 ring-2 ring-emerald-400/50'
+                : isTracked
+                ? 'bg-amber-50 text-amber-700 border border-amber-300'
+                : 'bg-white/80 hover:bg-white text-espresso-400 hover:text-amber-600 border border-white/60'
             }`}
           >
-            <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+            <Bell className={`w-3.5 h-3.5 ${isTracked ? 'fill-current' : ''}`} />
           </button>
 
-          {onQuickView && (
-            <button
-              type="button"
-              onClick={() => onQuickView(product)}
-              aria-label={`Quick view ${product.name}`}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#49353D]/15 bg-[#FFFCFA]/90 text-[#242124] opacity-90 backdrop-blur-sm transition hover:border-[#49353D] hover:opacity-100"
-            >
-              <Eye className="h-4 w-4" />
-            </button>
-          )}
+          {/* Wishlist Button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWishlist(product.id);
+            }}
+            aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+            className={`p-2 rounded-full backdrop-blur-md transition-all shadow-xs ${
+              isWishlisted
+                ? 'bg-rose-50 text-rose-500 border border-rose-300'
+                : 'bg-white/80 hover:bg-white text-espresso-400 hover:text-rose-500 border border-white/60'
+            }`}
+          >
+            <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-rose-500 text-rose-500' : ''}`} />
+          </button>
+        </div>
+
+        {/* Brand Tier Pill & Availability Label */}
+        <div className="absolute bottom-3 left-3 flex items-center space-x-1.5 z-10">
+          <span
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+              product.brandTier === 'Luxury'
+                ? 'bg-espresso-800 text-champagne-300'
+                : product.brandTier === 'Premium'
+                ? 'bg-rose-100 text-rose-700'
+                : 'bg-sage-100 text-sage-700'
+            }`}
+          >
+            {product.brandTier}
+          </span>
+          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/85 text-espresso-600 border border-rose-100 backdrop-blur-xs">
+            {product.priceStatus === 'live' ? 'Live Price' : 'Verified Price'}
+          </span>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="flex flex-1 flex-col p-5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold tracking-[0.14em] text-[#49353D] uppercase">
-            {product.brand}
-          </span>
-          {typeof product.rating === 'number' && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#242124]/80 tabular-nums">
-              <Star className="h-3.5 w-3.5 fill-[#49353D] text-[#49353D]" />
-              {product.rating.toFixed(1)}
-              {typeof product.reviewCount === 'number' && (
-                <span className="text-[#242124]/50">({product.reviewCount})</span>
-              )}
+      {/* Content Area */}
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+        <div>
+          {/* Brand & Quantity */}
+          <div className="flex items-center justify-between text-xs text-espresso-400 mb-1">
+            <span className="font-semibold uppercase tracking-wider text-rose-500">
+              {product.brand}
             </span>
-          )}
-        </div>
-
-        <Link to={productUrl} className="mt-1.5 block">
-          <h3 className="font-editorial line-clamp-2 text-xl leading-snug font-medium text-[#242124] transition-colors group-hover:text-[#49353D]">
-            {product.name}
-          </h3>
-        </Link>
-
-        {/* Lowest Verified Price */}
-        <div className="mt-3 flex items-baseline gap-2.5">
-          <span className="text-lg font-semibold text-[#242124] tabular-nums">
-            {formatINR(lowestPrice)}
-          </span>
-          {product.originalPrice && product.originalPrice > lowestPrice && (
-            <span className="text-xs text-[#242124]/45 line-through tabular-nums">
-              {formatINR(product.originalPrice)}
-            </span>
-          )}
-          {lowestOffer && (
-            <span className="ml-auto text-[11px] font-medium text-[#49353D]">
-              Best at {lowestOffer.storeName}
-            </span>
-          )}
-        </div>
-
-        {/* Other Merchant Prices */}
-        {otherOffers.length > 0 && (
-          <div className="mt-3 space-y-1.5 rounded-xl bg-[#F5F0EB]/80 p-3 text-xs">
-            <p className="text-[10px] font-semibold tracking-wider text-[#242124]/55 uppercase">
-              Other merchant offers
-            </p>
-            {otherOffers.map((offer) => (
-              <div key={offer.storeId} className="flex items-center justify-between text-[#242124]/80">
-                <span>{offer.storeName}</span>
-                <span className="font-medium tabular-nums">
-                  {offer.inStock ? formatINR(offer.price) : 'Out of stock'}
-                </span>
-              </div>
-            ))}
+            <span>{product.quantity}</span>
           </div>
-        )}
 
-        {/* Price History Trend */}
-        {minHistoryPrice !== null && (
-          <div className="mt-3 flex items-center gap-1.5 text-[11px] text-[#49353D]">
-            <TrendingDown className="h-3.5 w-3.5" />
-            <span>
-              Tracked low: <strong className="tabular-nums">{formatINR(minHistoryPrice)}</strong>
-            </span>
-          </div>
-        )}
-
-        {/* Action */}
-        <div className="mt-auto pt-4">
+          {/* Product Name */}
           <Link
             to={productUrl}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[#49353D]/25 bg-transparent px-4 py-2.5 text-xs font-semibold tracking-wide text-[#242124] transition-colors hover:bg-[#49353D] hover:text-[#FFFCFA]"
+            className="font-editorial text-lg sm:text-xl font-bold text-espresso-800 line-clamp-2 hover:text-rose-600 cursor-pointer transition-colors leading-snug block"
+            title={product.name}
           >
-            Compare {offers.length} {offers.length === 1 ? 'Offer' : 'Offers'}
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            {product.name}
           </Link>
+
+          {/* Skin Type or Finish Tag */}
+          <p className="text-xs text-espresso-500 mt-1 line-clamp-1">
+            {product.skinType
+              ? `For: ${product.skinType}`
+              : product.finish
+              ? `Finish: ${product.finish}`
+              : ''}
+          </p>
+
+          {/* Rating */}
+          {product.rating && (
+            <div className="flex items-center space-x-1.5 mt-2">
+              <div className="flex items-center text-champagne-500">
+                <Star className="w-3.5 h-3.5 fill-champagne-500" />
+                <span className="text-xs font-bold text-espresso-700 ml-1">
+                  {product.rating}
+                </span>
+              </div>
+              <span className="text-espresso-300 text-xs">•</span>
+              <span className="text-xs text-espresso-400">
+                ({product.reviewCount?.toLocaleString('en-IN')})
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Pricing & Comparison Footer */}
+        <div className="pt-3 mt-3 border-t border-rose-100/70">
+          <div className="flex items-baseline justify-between">
+            <div>
+              <span className="text-[11px] text-espresso-400 block font-normal">
+                {product.priceStatus ? 'Current lowest price' : 'Lowest live price'}
+              </span>
+              <div className="flex items-baseline space-x-2">
+                <span className="text-xl font-extrabold text-espresso-900 font-sans tabular-nums">
+                  {product.price > 0
+                    ? `₹${product.price.toLocaleString('en-IN')}`
+                    : 'Price unavailable'}
+                </span>
+                {product.originalPrice && product.originalPrice > product.price && (
+                  <span className="text-xs text-espresso-400 line-through tabular-nums">
+                    ₹{product.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Savings percentage pill */}
+            {savingsPct > 0 && (
+              <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 shadow-2xs">
+                Save ₹{savingsAmount.toLocaleString('en-IN')} • {savingsPct}% OFF
+              </span>
+            )}
+          </div>
+
+          {/* Active Target Price Indicator */}
+          {isTracked && targetPrice && !targetReached && (
+            <div className="mt-2 flex items-center justify-between text-[11px] text-amber-800 bg-amber-50/80 px-2.5 py-1 rounded-lg border border-amber-200/80">
+              <span>Your Alert Target:</span>
+              <span className="font-bold">₹{targetPrice.toLocaleString('en-IN')}</span>
+            </div>
+          )}
+
+          {/* Retailer badge */}
+          {lowestOffer && (
+            <div className="mt-2 flex items-center justify-between text-[11px] text-espresso-700 bg-ivory-100 px-2.5 py-1.5 rounded-xl border border-rose-100 shadow-2xs">
+              <span className="flex items-center space-x-1">
+                <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>
+                  Lowest on <strong>{lowestOffer.storeName}</strong>
+                </span>
+              </span>
+              <span className="text-sage-700 font-medium">
+                {lowestOffer.isShippingDisclosed === false
+                  ? 'Shipping at checkout'
+                  : lowestOffer.shippingFee === 0
+                  ? 'Free Delivery'
+                  : 'Shipping extra'}
+              </span>
+            </div>
+          )}
+
+          {/* Action Button Row */}
+          <div className="mt-3 flex flex-col gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
+              <Link
+                to={productUrl}
+                className="py-2 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-espresso-800 text-xs font-semibold tracking-wide transition-all flex items-center justify-center space-x-1"
+              >
+                <Info className="w-3.5 h-3.5 text-espresso-600" />
+                <span>Details</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onComparePrices ? onComparePrices(product) : onViewProduct(product)
+                }
+                className="py-2 rounded-xl bg-espresso-800 hover:bg-espresso-900 text-ivory text-xs font-semibold tracking-wide transition-all flex items-center justify-center space-x-1 shadow-xs"
+              >
+                <Scale className="w-3.5 h-3.5 text-champagne-300" />
+                <span>Compare</span>
+              </button>
+            </div>
+
+            <OfficialProductLink product={product} className="justify-center py-1.5" />
+
+            {hasAlternative && (
+              <button
+                type="button"
+                onClick={() =>
+                  onViewAlternative ? onViewAlternative(product) : onViewProduct(product)
+                }
+                className="w-full py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold tracking-wide transition-all flex items-center justify-center space-x-1"
+              >
+                <Sparkles className="w-3 h-3 text-rose-500" />
+                <span>Cheapest Alternative</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </motion.article>
+    </motion.div>
   );
-}
+};

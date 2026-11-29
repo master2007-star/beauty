@@ -1,7 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { PRODUCTS_DATA } from '../data/products';
 import type { Product, RetailerOffer } from '../types';
-import { PriceContext } from './contextObjects';
+
+export interface PriceContextType {
+  products: Product[];
+  liveUpdatedLabel?: string;
+  isLiveLoaded: boolean;
+}
+
+const PriceContext = createContext<PriceContextType | null>(null);
 
 export function PriceProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>(PRODUCTS_DATA);
@@ -142,4 +149,10 @@ export function PriceProvider({ children }: { children: ReactNode }) {
       {children}
     </PriceContext.Provider>
   );
+}
+
+export function useCatalogue() {
+  const state = useContext(PriceContext);
+  if (!state) throw new Error('PriceProvider is missing');
+  return state;
 }

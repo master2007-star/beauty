@@ -1,101 +1,112 @@
-import { ArrowUpRight } from 'lucide-react';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import { Heart, ShieldAlert, ArrowUp } from 'lucide-react';
 
-const CURRENT_YEAR = new Date().getFullYear();
+export const Footer: React.FC = () => {
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-export function Footer() {
   return (
-    <footer className="border-t border-[#49353D]/15 bg-[#242124] text-[#F5F0EB]">
-      <div className="mx-auto max-w-7xl px-6 py-16 lg:px-8">
-        <div className="grid grid-cols-1 gap-12 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <Link to="/" className="inline-block">
-              <span className="font-editorial text-3xl font-medium tracking-tight text-[#FFFCFA]">
-                PriceWise<span className="italic text-[#E5D7D3]"> Beauty</span>
+    <footer className="bg-espresso-900 text-ivory-100 pt-16 pb-12 border-t border-espresso-800 relative">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Top Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-espresso-800/80">
+          {/* Brand Info */}
+          <div className="lg:col-span-2 space-y-4">
+            <div className="flex items-center space-x-2">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-rose-400 to-rose-600 flex items-center justify-center text-ivory font-serif font-bold text-lg">
+                P
+              </div>
+              <span className="font-editorial text-2xl font-bold tracking-tight text-ivory">
+                PriceWise <span className="font-serif italic font-normal text-rose-300">Beauty</span>
               </span>
-            </Link>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#E5D7D3]/80">
-              An editorial skincare &amp; beauty price-intelligence house. We compare verified
-              merchant offers, track historical lows, and surface transparent formulation dupes.
+            </div>
+
+            <p className="text-sm text-espresso-200/80 max-w-sm font-light leading-relaxed">
+              India’s dedicated luxury and affordable beauty price comparison platform. We empower shoppers to discover holy-grail skincare and makeup, analyze formula dupes, and find verified market prices across top retailers.
             </p>
-            <p className="mt-6 text-xs tracking-wider text-[#E5D7D3]/55 uppercase">
-              Zero fabricated prices · Transparent merchant links
-            </p>
+
+            <div className="text-xs text-champagne-300/90 font-medium">
+              Tagline: <em>Your beauty. Your budget. Your best match.</em>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
-            <div>
-              <h3 className="text-xs font-semibold tracking-[0.16em] text-[#E5D7D3] uppercase">
-                Discover
-              </h3>
-              <ul className="mt-4 space-y-3 text-sm text-[#F5F0EB]/80">
-                <li>
-                  <Link to="/discover" className="transition-colors hover:text-[#FFFCFA]">
-                    All Products
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/discover?category=skincare" className="transition-colors hover:text-[#FFFCFA]">
-                    Skincare
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/deals" className="transition-colors hover:text-[#FFFCFA]">
-                    Verified Deals
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/dupes" className="transition-colors hover:text-[#FFFCFA]">
-                    Beauty Dupes
-                  </Link>
-                </li>
-              </ul>
-            </div>
+          {/* Skincare Column */}
+          <div>
+            <h4 className="font-editorial text-base font-bold text-champagne-300 uppercase tracking-wider mb-3">
+              Skincare
+            </h4>
+            <ul className="space-y-2 text-xs text-espresso-200/70">
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Face Wash & Cleansers</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Ceramide Moisturisers</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">PA++++ Sunscreens</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Targeted Active Serums</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Exfoliating Toners</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Overnight Lip Care</Link></li>
+            </ul>
+          </div>
 
-            <div>
-              <h3 className="text-xs font-semibold tracking-[0.16em] text-[#E5D7D3] uppercase">
-                Account
-              </h3>
-              <ul className="mt-4 space-y-3 text-sm text-[#F5F0EB]/80">
-                <li>
-                  <Link to="/wishlist" className="transition-colors hover:text-[#FFFCFA]">
-                    Saved Wishlist
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/profile" className="transition-colors hover:text-[#FFFCFA]">
-                    Beauty Profile
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/deals" className="transition-colors hover:text-[#FFFCFA]">
-                    Price Drop Alerts
-                  </Link>
-                </li>
-              </ul>
-            </div>
+          {/* Makeup Column */}
+          <div>
+            <h4 className="font-editorial text-base font-bold text-champagne-300 uppercase tracking-wider mb-3">
+              Makeup
+            </h4>
+            <ul className="space-y-2 text-xs text-espresso-200/70">
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Warm Undertone Foundations</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Crease-Proof Concealers</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Transfer-Proof Lipsticks</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Dewy Liquid Blushes</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Humidity-Resistant Mascaras</Link></li>
+              <li><Link to="/#categories" className="hover:text-rose-300 transition-colors">Eyeshadow Palettes</Link></li>
+            </ul>
+          </div>
 
-            <div>
-              <h3 className="text-xs font-semibold tracking-[0.16em] text-[#E5D7D3] uppercase">
-                Tracked Retailers
-              </h3>
-              <ul className="mt-4 space-y-3 text-sm text-[#F5F0EB]/80">
-                {['Nykaa', 'Tira', 'Purplle', 'Amazon India', 'Myntra'].map((store) => (
-                  <li key={store} className="inline-flex w-full items-center justify-between">
-                    <span>{store}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#E5D7D3]/50" />
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {/* Academic & Disclosures */}
+          <div>
+            <h4 className="font-editorial text-base font-bold text-champagne-300 uppercase tracking-wider mb-3">
+              Legal & Disclosures
+            </h4>
+            <ul className="space-y-2 text-xs text-espresso-200/70">
+              <li><span className="hover:text-rose-300 cursor-pointer">About Project</span></li>
+              <li><span className="hover:text-rose-300 cursor-pointer">Academic Methodology</span></li>
+              <li><span className="hover:text-rose-300 cursor-pointer">Privacy Policy</span></li>
+              <li><span className="hover:text-rose-300 cursor-pointer">Data Sources & Attribution</span></li>
+              <li><span className="hover:text-rose-300 cursor-pointer">Affiliate Transparency Disclosure</span></li>
+            </ul>
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#E5D7D3]/15 pt-8 text-xs text-[#E5D7D3]/60 sm:flex-row sm:items-center">
-          <p>© {CURRENT_YEAR} PriceWise Beauty. Editorial price comparison platform.</p>
-          <p>Prices reflect verified catalog &amp; live merchant checks when available.</p>
+        {/* Academic Ethics & Disclaimer Callout */}
+        <div className="py-6 border-b border-espresso-800 text-xs text-espresso-300/80 leading-relaxed flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="flex items-start space-x-2">
+            <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <strong>PRICE TRANSPARENCY NOTICE:</strong> Product listings, brand names, and retailer references (Nykaa, Tira, Purplle, Amazon India, Myntra) are tracked across official Indian e-commerce channels. Automated live price synchronization operates periodically to verify current market pricing. Retailer logos and marks remain property of their respective owners.
+            </div>
+          </div>
+
+          <button
+            onClick={scrollToTop}
+            aria-label="Scroll to top"
+            className="p-2.5 rounded-full bg-espresso-800 hover:bg-rose-500 text-ivory transition-colors shrink-0 self-end md:self-auto"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Bottom Copyright */}
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-espresso-400 gap-2">
+          <div>
+            © 2026 PriceWise Beauty India. Phase 1 Academic Frontend Release.
+          </div>
+          <div className="flex items-center space-x-1">
+            <span>Crafted with</span>
+            <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400 inline" />
+            <span>for Indian Beauty Enthusiasts</span>
+          </div>
         </div>
       </div>
     </footer>
   );
-}
+};
