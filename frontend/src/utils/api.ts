@@ -17,6 +17,12 @@ import type {
   PriceAlertNotification,
 } from '../types';
 import { PRODUCTS_DATA } from '../data/products';
+import {
+  computeVerifiedDiscount,
+  formatObservationDate,
+  sanitizePrice,
+  toIsoOrNull,
+} from '../lib/validation';
 import { findProductBySlugOrId } from './slug';
 import { getRetailerProductUrl } from './productLinks';
 
@@ -156,7 +162,7 @@ function mapBackendOfferToFrontend(offer: BackendOffer): RetailerOffer {
     stockStatus: offer.availability.toLowerCase().includes('stock') ? 'In Stock' : 'Out of Stock',
     purchaseUrl: offer.offer_url,
     sourceType: (offer.source_type as RetailerOffer['sourceType']) || 'demo',
-    lastUpdated: offer.last_checked ? new Date(offer.last_checked).toLocaleDateString('en-GB') : undefined,
+    lastUpdated: offer.last_checked ? formatObservationDate(offer.last_checked) : undefined,
     matchClassification: 'verified_match',
   };
 }
@@ -462,34 +468,53 @@ export async function getAutoLiveComparison(
   if (slug) {
     const local = findProductBySlugOrId(PRODUCTS_DATA, slug);
     if (local && local.storeOffers && local.storeOffers.length > 0) {
-      const fallbackOffers: LiveRetailerOffer[] = local.storeOffers.map((so) => ({
-        retailerName: so.storeName,
-        storeId: so.storeId,
-        status: 'retrieved',
-        listedPrice: so.price,
-        mrp: so.originalPrice,
-        discountPct: so.originalPrice && so.originalPrice > so.price ? Math.round(((so.originalPrice - so.price) / so.originalPrice) * 100) : 0,
-        shippingFee: so.shippingFee,
-        isShippingDisclosed: so.isShippingDisclosed ?? true,
-        couponCode: so.couponCode,
-        couponDiscount: so.couponDiscount || 0,
-        totalCost: so.totalCost,
-        stockStatus: so.stockStatus || (so.inStock ? 'In Stock' : 'Out of Stock'),
-        inStock: so.inStock,
-        purchaseUrl: so.purchaseUrl,
-        variantDetected: local.quantity,
-        matchClassification: 'verified_match',
-        isLowestListed: !!so.isLowestPrice,
-        isLowestTotal: !!so.isLowestPrice,
-        sourceType: 'demo',
-        retrievedAt: new Date().toISOString(),
-        validationNotes: 'Offline demo fallback (FastAPI bridge unavailable)',
-      }));
+      const fallbackOffers: LiveRetailerOffer[] = local.storeOffers.map((so) => {
+        const discount = computeVerifiedDiscount(so.price, so.originalPrice);
+        return {
+          retailerName: so.storeName,
+          storeId: so.storeId,
+          status: 'retrieved',
+          listedPrice: sanitizePrice(so.price) ?? undefined,
+          mrp: sanitizePrice(so.originalPrice) ?? undefined,
+          discountPct: discount?.percent ?? 0,
+          shippingFee: so.shippingFee,
+          isShippingDisclosed: so.isShippingDisclosed ?? true,
+          couponCode: so.couponCode,
+          couponDiscount: so.couponDiscount || 0,
+          totalCost: sanitizePrice(so.totalCost),
+          stockStatus: so.stockStatus || (so.inStock ? 'In Stock' : 'Out of Stock'),
+          inStock: so.inStock,
+          purchaseUrl: so.purchaseUrl,
+          variantDetected: local.quantity,
+          matchClassification: so.matchClassification ?? 'verified_match',
+          isLowestListed: false,
+          isLowestTotal: false,
+          sourceType: 'demo',
+          retrievedAt: toIsoOrNull(so.lastUpdated) ?? '',
+          validationNotes: 'Static sample baseline (offline local mode)',
+        };
+      });
 
-      const inStockOffers = fallbackOffers.filter((o) => o.listedPrice && o.listedPrice > 0);
-      const lowestListed = inStockOffers.length > 0 ? inStockOffers.reduce((min, o) => ((o.listedPrice || 0) < (min.listedPrice || Infinity) ? o : min), inStockOffers[0]) : null;
-      const offersWithTotal = inStockOffers.filter((o) => o.totalCost !== null && o.totalCost !== undefined);
-      const lowestTotal = offersWithTotal.length > 0 ? offersWithTotal.reduce((min, o) => ((o.totalCost || 0) < (min.totalCost || Infinity) ? o : min), offersWithTotal[0]) : null;
+      const inStockOffers = fallbackOffers.filter(
+        (o) => o.inStock && sanitizePrice(o.listedPrice) !== null
+      );
+      const lowestListed =
+        inStockOffers.length > 0
+          ? inStockOffers.reduce(
+              (min, o) => ((o.listedPrice || 0) < (min.listedPrice || Infinity) ? o : min),
+              inStockOffers[0]
+            )
+          : null;
+      const offersWithTotal = inStockOffers.filter(
+        (o) => sanitizePrice(o.totalCost) !== null
+      );
+      const lowestTotal =
+        offersWithTotal.length > 0
+          ? offersWithTotal.reduce(
+              (min, o) => ((o.totalCost || 0) < (min.totalCost || Infinity) ? o : min),
+              offersWithTotal[0]
+            )
+          : null;
 
       if (lowestListed) lowestListed.isLowestListed = true;
       if (lowestTotal) lowestTotal.isLowestTotal = true;
@@ -501,7 +526,7 @@ export async function getAutoLiveComparison(
         targetVariant: local.quantity,
         isCached: true,
         freshnessSeconds: 0,
-        retrievalTimestamp: new Date().toISOString(),
+        retrievalTimestamp: '',
         offers: fallbackOffers,
         summary: {
           lowestListedPrice: lowestListed?.listedPrice || null,

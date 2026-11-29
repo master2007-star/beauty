@@ -54,11 +54,11 @@ export const ReviewShowcase: React.FC = () => {
           </div>
         </div>
 
-        {/* Demo Data Disclaimer */}
+        {/* Sample Data Disclaimer */}
         <div className="mb-6 flex items-center space-x-2 text-xs text-espresso-500 bg-white/70 p-3 rounded-xl border border-rose-100">
           <AlertCircle className="w-4 h-4 text-champagne-600 shrink-0" />
           <span>
-            <strong>VERIFIED REVIEWS:</strong> Community customer reviews across major Indian beauty platforms. Retailer logos and marks remain property of their respective owners.
+            <strong>SAMPLE ARCHIVED REVIEWS:</strong> Illustrative community feedback snapshot across Indian beauty platforms. Visit retailer product pages directly for current verified buyer reviews.
           </span>
         </div>
 

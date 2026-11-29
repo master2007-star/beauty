@@ -11,6 +11,7 @@ import {
   Crown,
 } from 'lucide-react';
 import type { Product } from '../types';
+import { computeVerifiedDiscount, formatINR, sanitizePrice } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 import { usePriceTracker } from '../hooks/usePriceTracker';
 import { getRetailerProductUrl } from '../utils/productLinks';
@@ -51,12 +52,11 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
   if (!isOpen) return null;
 
   const wishlistedProducts = allProducts.filter((p) => wishlistIds.includes(p.id));
-  const totalValue = wishlistedProducts.reduce((sum, p) => sum + p.price, 0);
-  const totalOriginal = wishlistedProducts.reduce(
-    (sum, p) => sum + (p.originalPrice || p.price),
+  const totalValue = wishlistedProducts.reduce((sum, p) => sum + (sanitizePrice(p.price) ?? 0), 0);
+  const totalSavings = wishlistedProducts.reduce(
+    (sum, p) => sum + (computeVerifiedDiscount(p.price, p.originalPrice)?.amount ?? 0),
     0
   );
-  const totalSavings = totalOriginal - totalValue;
 
   // Tracked products joined with catalog items
   const trackedItemsWithProduct = trackedProducts
@@ -204,12 +204,12 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                             {prod.name}
                           </h4>
                           <div className="flex items-baseline space-x-2 mt-1">
-                            <span className="text-sm font-extrabold font-sans text-espresso-950 tabular-nums">
-                              ₹{prod.price.toLocaleString('en-IN')}
+                            <span className="text-sm font-extrabold price-numeric text-espresso-950">
+                              {formatINR(prod.price)}
                             </span>
-                            {prod.originalPrice && prod.originalPrice > prod.price && (
-                              <span className="text-[11px] text-espresso-400 line-through tabular-nums">
-                                ₹{prod.originalPrice.toLocaleString('en-IN')}
+                            {computeVerifiedDiscount(prod.price, prod.originalPrice) && prod.originalPrice && (
+                              <span className="text-[11px] text-espresso-400 line-through price-numeric">
+                                {formatINR(prod.originalPrice)}
                               </span>
                             )}
                           </div>
@@ -256,7 +256,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                     No active price alerts
                   </h4>
                   <p className="text-xs text-espresso-500 max-w-xs">
-                    Set a target price (e.g. "Alert when below ₹399") on any product card or detail page. We'll monitor live prices across all 5 stores!
+                    Set a target price (e.g. "Alert when below ₹399") on any product card or detail page to check against locally stored prices across all 5 stores.
                   </p>
                   <button
                     onClick={() => {
@@ -308,12 +308,12 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                       >
                         {/* Target Reached Glowing Banner */}
                         {isTargetHit && (
-                          <div className="mb-2.5 flex items-center justify-between bg-emerald-600 text-white px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider shadow-xs animate-pulse">
+                          <div className="mb-2.5 flex items-center justify-between bg-emerald-600 text-white px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider shadow-xs">
                             <span className="flex items-center space-x-1">
                               <Sparkles className="w-3 h-3 text-amber-300" />
                               <span>Price Drop Hit! Target Reached</span>
                             </span>
-                            <span>Target: ₹{tracking.targetPrice.toLocaleString('en-IN')}</span>
+                            <span className="price-numeric">Target: {formatINR(tracking.targetPrice)}</span>
                           </div>
                         )}
 
@@ -343,15 +343,15 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                             <div className="mt-1 flex items-baseline justify-between">
                               <div>
                                 <span className="text-[10px] text-espresso-400 block">Current Lowest:</span>
-                                <span className="text-sm font-extrabold text-espresso-950 font-sans tabular-nums">
-                                  ₹{product.price.toLocaleString('en-IN')}
+                                <span className="text-sm font-extrabold text-espresso-950 price-numeric">
+                                  {formatINR(product.price)}
                                 </span>
                               </div>
 
                               <div className="text-right">
                                 <span className="text-[10px] text-espresso-400 block">Your Target:</span>
-                                <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 tabular-nums">
-                                  ₹{tracking.targetPrice.toLocaleString('en-IN')}
+                                <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 price-numeric">
+                                  {formatINR(tracking.targetPrice)}
                                 </span>
                               </div>
                             </div>
@@ -389,7 +389,9 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                                 : 'bg-espresso-800 hover:bg-espresso-950 text-ivory'
                             }`}
                           >
-                            <span>Buy on {lowestOffer?.storeName || 'Store'} (₹{product.price})</span>
+                            <span>
+                              Buy on {lowestOffer?.storeName || 'Store'} ({formatINR(product.price)})
+                            </span>
                             <ExternalLink className="w-3 h-3 ml-0.5" />
                           </a>
 
@@ -416,15 +418,15 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
             <div className="p-4 sm:p-5 border-t border-rose-200 bg-white/85 space-y-3">
               <div className="flex items-center justify-between text-xs text-espresso-600">
                 <span>Vault Estimated Total:</span>
-                <span className="text-base font-bold font-sans text-espresso-950 tabular-nums">
-                  ₹{totalValue.toLocaleString('en-IN')}
+                <span className="text-base font-bold price-numeric text-espresso-950">
+                  {totalValue > 0 ? formatINR(totalValue) : 'Price unavailable'}
                 </span>
               </div>
 
               {totalSavings > 0 && (
                 <div className="flex items-center justify-between text-xs text-sage-800 bg-sage-50 px-3 py-1.5 rounded-xl border border-sage-200">
                   <span>Total Discount Savings:</span>
-                  <strong className="font-bold tabular-nums">Save ₹{totalSavings.toLocaleString('en-IN')}</strong>
+                  <strong className="font-bold price-numeric">Save {formatINR(totalSavings)}</strong>
                 </div>
               )}
 

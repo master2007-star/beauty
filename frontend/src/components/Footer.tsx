@@ -82,7 +82,7 @@ export const Footer: React.FC = () => {
           <div className="flex items-start space-x-2">
             <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <div>
-              <strong>PRICE TRANSPARENCY NOTICE:</strong> Product listings, brand names, and retailer references (Nykaa, Tira, Purplle, Amazon India, Myntra) are tracked across official Indian e-commerce channels. Automated live price synchronization operates periodically to verify current market pricing. Retailer logos and marks remain property of their respective owners.
+              <strong>PRICE TRANSPARENCY NOTICE:</strong> PriceWise Beauty runs local-first in your browser using curated INR catalogue snapshots, user-logged IndexedDB store observations, and optional manual Cloudflare Worker lookups. Always confirm live checkout totals directly on Nykaa, Tira, Purplle, Amazon India, or Myntra. Retailer trademarks remain property of their respective owners.
             </div>
           </div>
 

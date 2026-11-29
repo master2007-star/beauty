@@ -16,6 +16,7 @@ import type {
   PlatformRatingSummary,
   WeightedReviewScore,
 } from '../types';
+import { parseValidDate } from '../lib/validation';
 import { getRetailerProductUrl, isProductSearchUrl } from '../utils/productLinks';
 
 interface ReviewIntelligenceHubProps {
@@ -33,48 +34,24 @@ const SUPPORTED_PLATFORMS: Array<'Nykaa' | 'Tira' | 'Amazon India' | 'Purplle' |
 
 export const ReviewIntelligenceHub: React.FC<ReviewIntelligenceHubProps> = ({ product, showPlatformRatings = false }) => {
   // -------------------------------------------------------------
-  // 1. Resolve Platform Ratings (with safe fallback generation)
+  // 1. Resolve Platform Ratings (no fabricated ratings or counts)
   // -------------------------------------------------------------
   const platformRatings: PlatformRatingSummary[] = useMemo(() => {
     if (product.platformRatings && product.platformRatings.length > 0) {
       return product.platformRatings;
     }
 
-    // Build platform ratings dynamically based on available storeOffers
     const offerMap = new Map(product.storeOffers.map((o) => [o.storeName, o]));
-
     return SUPPORTED_PLATFORMS.map((plat) => {
       const match = offerMap.get(plat);
-      if (match) {
-        // Derive platform rating from product rating with mild natural variation
-        const baseRating = product.rating || 4.7;
-        const offset = plat === 'Nykaa' ? 0.1 : plat === 'Tira' ? 0.0 : plat === 'Amazon India' ? -0.1 : 0.0;
-        const avg = Math.min(5.0, Math.max(3.5, Number((baseRating + offset).toFixed(1))));
-        const revCount = plat === 'Nykaa' ? 1420 : plat === 'Amazon India' ? 890 : plat === 'Tira' ? 460 : 310;
-
-        return {
-          platform: plat,
-          averageRating: avg,
-          reviewCount: revCount,
-          ratingScale: 5,
-          dataSource: 'Retailer Feed',
-          lastUpdated: '28 Oct 2026',
-          productUrl: match.purchaseUrl,
-          isAvailable: true,
-        };
-      }
-
-      // Explicitly mark platform as unlinked/unavailable (never treat as 0.0!)
-      const searchUrl = getRetailerProductUrl(product, plat);
-
       return {
         platform: plat,
         averageRating: null,
         reviewCount: null,
         ratingScale: 5,
-        dataSource: 'Data Unavailable',
-        lastUpdated: '20 Oct 2026',
-        productUrl: searchUrl,
+        dataSource: match ? 'Not collected offline — inspect retailer listing' : 'Data Unavailable',
+        lastUpdated: 'Date unavailable',
+        productUrl: getRetailerProductUrl(product, plat, match?.purchaseUrl),
         isAvailable: false,
       };
     });
@@ -119,92 +96,11 @@ export const ReviewIntelligenceHub: React.FC<ReviewIntelligenceHubProps> = ({ pr
   }, [platformRatings]);
 
   // -------------------------------------------------------------
-  // 3. Resolve Customer Reviews List
+  // 3. Resolve Stored Customer Reviews (never fabricate missing reviews)
   // -------------------------------------------------------------
   const rawReviews: ReviewItem[] = useMemo(() => {
-    if (product.reviews && product.reviews.length > 0) {
-      return product.reviews;
-    }
-
-    // Default authentic beauty review samples customized to this product
-    return [
-      {
-        id: `rev-${product.id}-1`,
-        author: 'Ananya Sharma',
-        platform: 'Nykaa',
-        rating: 5,
-        ratingScale: 5,
-        date: '16 Oct 2026',
-        verifiedBuyer: true,
-        skinType: product.skinType?.includes('Oily') ? 'Oily' : 'Combination',
-        title: `Authentic ${product.name} — Highly Recommended!`,
-        comment: `Ordered via Nykaa. The texture is lightweight, absorbs quickly, and layers seamlessly with my routine. Genuine packaging with verified batch code.`,
-        sourceUrl: 'https://www.nykaa.com',
-        dataStatus: 'demo',
-        lastVerified: '28 Oct 2026',
-      },
-      {
-        id: `rev-${product.id}-2`,
-        author: 'Pooja K.',
-        platform: 'Tira',
-        rating: 5,
-        ratingScale: 5,
-        date: '25 Oct 2026',
-        verifiedBuyer: true,
-        skinType: 'Sensitive',
-        title: 'Best price match found on PriceWise',
-        comment: `Purchased at the lowest recorded price. Gentle on my sensitive skin barrier with zero irritation or redness. Will repurchase!`,
-        sourceUrl: 'https://www.tirabeauty.com',
-        dataStatus: 'demo',
-        lastVerified: '28 Oct 2026',
-      },
-      {
-        id: `rev-${product.id}-3`,
-        author: 'Dr. Meera Nambiar',
-        platform: 'Amazon India',
-        rating: 4,
-        ratingScale: 5,
-        date: '19 Oct 2026',
-        verifiedBuyer: true,
-        skinType: 'Normal',
-        title: 'Effective formula and verified ingredients',
-        comment: `Clean formulation with genuine active components (${product.keyIngredients.slice(0, 2).join(', ')}). Delivered in sealed condition within 24 hours.`,
-        sourceUrl: 'https://www.amazon.in',
-        dataStatus: 'demo',
-        lastVerified: '28 Oct 2026',
-      },
-      {
-        id: `rev-${product.id}-4`,
-        author: 'Kavita Roy',
-        platform: 'Purplle',
-        rating: 4,
-        ratingScale: 5,
-        date: '10 Oct 2026',
-        verifiedBuyer: true,
-        skinType: 'Dry',
-        title: 'Great hydration for daily wear',
-        comment: `Works really well for daily application. Leaves a healthy glow without feeling heavy. Great value compared to high-end luxury brands.`,
-        sourceUrl: 'https://www.purplle.com',
-        dataStatus: 'demo',
-        lastVerified: '28 Oct 2026',
-      },
-      {
-        id: `rev-${product.id}-5`,
-        author: 'Simran Jolly',
-        platform: 'Nykaa',
-        rating: 3,
-        ratingScale: 5,
-        date: '04 Oct 2026',
-        verifiedBuyer: false,
-        skinType: 'Acne-Prone',
-        title: 'Decent, but needs patch testing first',
-        comment: `Good product overall, but make sure you do a 24-hour patch test if you have very reactive or acne-prone skin before full-face application.`,
-        sourceUrl: 'https://www.nykaa.com',
-        dataStatus: 'demo',
-        lastVerified: '28 Oct 2026',
-      },
-    ];
-  }, [product]);
+    return Array.isArray(product.reviews) ? product.reviews : [];
+  }, [product.reviews]);
 
   // -------------------------------------------------------------
   // 4. Review Filters and Sorting State
@@ -261,8 +157,9 @@ export const ReviewIntelligenceHub: React.FC<ReviewIntelligenceHubProps> = ({ pr
       .sort((a, b) => {
         if (sortBy === 'highest') return b.rating - a.rating;
         if (sortBy === 'lowest') return a.rating - b.rating;
-        // Default: recent
-        return new Date(b.date).getTime() - new Date(a.date).getTime();
+        const aTime = parseValidDate(a.date)?.getTime() ?? 0;
+        const bTime = parseValidDate(b.date)?.getTime() ?? 0;
+        return bTime - aTime;
       });
   }, [rawReviews, selectedPlatform, selectedRating, selectedSkinType, sortBy, searchQuery]);
 
@@ -617,18 +514,22 @@ export const ReviewIntelligenceHub: React.FC<ReviewIntelligenceHubProps> = ({ pr
               ✦
             </div>
             <h4 className="font-editorial text-xl font-bold text-espresso-800">
-              No matching reviews found
+              {rawReviews.length === 0 ? 'No locally archived reviews' : 'No matching reviews found'}
             </h4>
             <p className="text-xs text-espresso-500 max-w-sm mx-auto">
-              No customer reviews match your selected combination of rating, skin type, and platform. Try clearing your filters.
+              {rawReviews.length === 0
+                ? 'Customer reviews are not stored offline for this product. Open any retailer link above to read current verified buyer reviews directly on store pages.'
+                : 'No customer reviews match your selected combination of rating, skin type, and platform. Try clearing your filters.'}
             </p>
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="mt-2 px-4 py-2 rounded-xl bg-espresso-800 text-ivory text-xs font-bold hover:bg-espresso-950 transition-colors shadow-xs"
-            >
-              Show All Reviews
-            </button>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="mt-2 px-4 py-2 rounded-xl bg-espresso-800 text-ivory text-xs font-bold hover:bg-espresso-950 transition-colors shadow-xs"
+              >
+                Show All Reviews
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -653,7 +554,11 @@ export const ReviewIntelligenceHub: React.FC<ReviewIntelligenceHubProps> = ({ pr
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-ivory-100 text-espresso-700 border border-rose-100">
                         {rev.platform}
                       </span>
-                      {rev.verifiedBuyer ? (
+                      {rev.dataStatus === 'demo' ? (
+                        <span className="text-[10px] font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                          Archived Sample
+                        </span>
+                      ) : rev.verifiedBuyer ? (
                         <span className="text-[10px] font-semibold text-sage-700 bg-sage-50 px-2 py-0.5 rounded-md border border-sage-200 flex items-center space-x-0.5">
                           <span>✓ Verified Buyer</span>
                         </span>

@@ -4,7 +4,9 @@ import { ArrowRight, Check, ExternalLink, Search, Settings, Store, TrendingUp, X
 import { useNavigate } from 'react-router-dom';
 import type { Product, ProductCategory, RetailerOffer, Subcategory } from '../types';
 import { ProductImage } from './ProductImage';
-import { useCatalogue } from '../context/PriceContext';
+import { useCatalogue } from '../hooks/useCatalogue';
+import { searchProductsLocal } from '../lib/matching';
+import { computeVerifiedDiscount, formatINR } from '../lib/validation';
 
 interface UniversalSearchModalProps {
   isOpen: boolean;
@@ -102,18 +104,12 @@ function asProduct(item: SearchProduct): Product {
     image: item.imageUrl || '',
     officialUrl: item.productUrl || undefined,
     officialUrlKind: item.productUrl ? 'retailer' : undefined,
-    priceStatus: item.lowestPrice && item.lowestPrice > 0 ? (item.source === 'live' ? 'live' : 'checking') : 'unavailable',
+    priceStatus: item.lowestPrice && item.lowestPrice > 0 ? (item.source === 'live' ? 'live' : 'unavailable') : 'unavailable',
     description: `Compare current listings for ${query} across Indian beauty stores. Confirm product size, seller and availability with the retailer.`,
     keyIngredients: [],
     howToUse: { routine: 'AM & PM', stepNumber: 1, stepName: 'As directed', instructions: 'Follow the instructions on the product packaging.' },
     storeOffers: offers,
   };
-}
-function matchingScore(product: Product, query: string) {
-  const tokens = normalize(query).split(' ').filter((token) => token.length > 1);
-  if (!tokens.length) return 1;
-  const text = normalize(`${product.brand} ${product.name} ${product.category} ${product.subcategory} ${product.keyIngredients.join(' ')}`);
-  return tokens.filter((token) => text.includes(token)).length / tokens.length;
 }
 function sameProduct(a: Product, b: Product) {
   const left = normalize(`${a.brand} ${a.name}`);
@@ -158,7 +154,7 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
   });
 }
 
-export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOpen, onClose, initialQuery = '', onSelectProduct }) => {
+const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isOpen'>> = ({ onClose, initialQuery = '', onSelectProduct }) => {
   const [query, setQuery] = useState(initialQuery);
   const [workerApiUrl, setWorkerApiUrl] = useState(getInitialWorkerUrl);
   const [tempApiUrl, setTempApiUrl] = useState(workerApiUrl);
@@ -172,39 +168,45 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
   const navigate = useNavigate();
   const { products } = useCatalogue();
 
-  useEffect(() => { if (isOpen) { setQuery(initialQuery); window.setTimeout(() => inputRef.current?.focus(), 80); } }, [isOpen, initialQuery]);
   useEffect(() => {
-    if (!isOpen) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [isOpen, onClose]);
+  }, [onClose]);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  // Local-first default: query Fuse.js + GTIN locally; external Worker search only when explicitly requested.
+  const triggerOptionalWorkerSearch = async () => {
     const trimmed = query.trim();
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      if (trimmed.length > 0 && trimmed.length < 2) { setIsLoading(false); setRemoteProducts([]); return; }
-      setIsLoading(true);
-      setSearchError(false);
+    if (trimmed.length < 2) return;
+    setIsLoading(true);
+    setSearchError(false);
+    try {
+      const response = await fetch(
+        `${workerApiUrl.trim().replace(/\/+$/, '')}/search?q=${encodeURIComponent(trimmed)}`,
+        { headers: { Accept: 'application/json' } }
+      );
+      if (!response.ok) throw new Error(`Search returned ${response.status}`);
+      const payload = await response.json();
+      setRemoteProducts(Array.isArray(payload.products) ? payload.products : []);
+    } catch {
       try {
-        const response = await fetch(`${workerApiUrl.trim().replace(/\/+$/, '')}/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal, headers: { Accept: 'application/json' } });
-        if (!response.ok) throw new Error(`Search returned ${response.status}`);
-        const payload = await response.json();
-        setRemoteProducts(Array.isArray(payload.products) ? payload.products : []);
+        setRemoteProducts(await fetchLocalSnapshot(trimmed));
       } catch {
-        if (controller.signal.aborted) return;
-        try { setRemoteProducts(await fetchLocalSnapshot(trimmed)); }
-        catch { setRemoteProducts([]); setSearchError(true); }
-      } finally { if (!controller.signal.aborted) setIsLoading(false); }
-    }, trimmed ? 320 : 0);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [isOpen, query, workerApiUrl]);
+        setRemoteProducts([]);
+        setSearchError(true);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const localResults = useMemo(() => {
     if (!query.trim()) return products.filter((product) => product.isTrending).slice(0, 10);
-    return products.map((product) => ({ product, score: matchingScore(product, query) })).filter((row) => row.score >= .35).sort((a, b) => b.score - a.score).map((row) => row.product);
+    return searchProductsLocal(products, query);
   }, [products, query]);
 
   const discoveryResults = useMemo(() => {
@@ -261,7 +263,6 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
     if (onSelectProduct) onSelectProduct(product);
     else { onClose(); navigate(`/product/${route}`, { state: { product, fromDiscovery: true } }); }
   };
-  if (!isOpen) return null;
 
   return (
     <AnimatePresence>
@@ -286,22 +287,28 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
           </header>
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-editorial text-xl font-bold text-[#1E1918] sm:text-2xl">{query.trim() ? `Products matching “${query.trim()}”` : 'Beauty to discover'}</h3><p className="mt-1 text-[10px] text-stone-500">Select one product to compare its retailer listings and prices.</p></div><div className="flex items-center gap-2"><span aria-live="polite" className="text-[10px] tabular-nums text-stone-500">{discoveryResults.length} products</span><button type="button" onClick={openAllStores} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#1E1918] px-3 text-[10px] font-bold text-white transition-colors hover:bg-black"><span>Open All 5 Stores</span><ExternalLink aria-hidden="true" className="h-3 w-3" /></button></div></div>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-editorial text-xl font-bold text-[#1E1918] sm:text-2xl">{query.trim() ? `Products matching “${query.trim()}”` : 'Beauty to discover'}</h3><p className="mt-1 text-[10px] text-stone-500">Local Fuse.js + GTIN search first. Click a product to inspect stored observations &amp; unit cost.</p></div><div className="flex flex-wrap items-center gap-2"><span aria-live="polite" className="text-[10px] tabular-nums text-stone-500">{discoveryResults.length} products</span><button type="button" onClick={triggerOptionalWorkerSearch} disabled={isLoading || query.trim().length < 2} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-olive-300 bg-olive-50 px-3 text-[10px] font-bold text-olive-900 transition-colors hover:bg-olive-100 disabled:opacity-50"><span>Optional Worker Sync</span></button><button type="button" onClick={openAllStores} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-olive-800 px-3 text-[10px] font-bold text-white transition-colors hover:bg-olive-950"><span>Open All 5 Stores</span><ExternalLink aria-hidden="true" className="h-3 w-3" /></button></div></div>
             {isLoading && <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{[0, 1, 2, 3].map((n) => <div key={n} className="overflow-hidden rounded-2xl border border-stone-200 bg-white p-2.5"><div className="shimmer-active aspect-[4/5] rounded-xl bg-stone-100" /><div className="mt-3 h-2.5 w-1/3 rounded bg-stone-100" /><div className="mt-2 h-3 w-4/5 rounded bg-stone-100" /><div className="mt-3 h-4 w-1/2 rounded bg-stone-100" /></div>)}</div>}
             {discoveryResults.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {discoveryResults.map(({ id, product, stores, source }) => {
-                const percent = product.originalPrice && product.price > 0 && product.originalPrice > product.price ? Math.round((product.originalPrice - product.price) / product.originalPrice * 100) : 0;
+                const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+                const percent = discount?.percent ?? 0;
                 return <button key={id} type="button" onClick={() => selectProduct(product)} aria-label={`Compare ${product.brand} ${product.name} across stores`} className="group min-w-0 overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#B86B5E]/50 hover:shadow-luxury-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B86B5E]">
-                  <div className="relative aspect-[4/5] overflow-hidden bg-[#F3EAE6]"><ProductImage src={product.image} alt={`${product.brand} ${product.name}`} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />{percent > 0 && <span className="absolute right-2 top-2 rounded-full bg-[#1E6B52] px-2 py-1 text-[9px] font-bold text-white">{percent}% OFF</span>}</div>
-                  <span className="block p-3 sm:p-3.5"><span className="block truncate text-[9px] font-bold uppercase tracking-[.14em] text-[#B86B5E]">{product.brand}</span><span className="mt-1.5 line-clamp-2 min-h-10 font-editorial text-[15px] font-bold leading-5 text-[#1E1918] sm:text-base">{product.name}</span><span className="mt-2 flex items-baseline gap-2"><span className="text-sm font-extrabold tabular-nums text-[#1E1918]">{product.price > 0 ? `₹${product.price.toLocaleString('en-IN')}` : 'Check stores'}</span>{product.originalPrice && product.originalPrice > product.price && <s className="text-[10px] tabular-nums text-stone-400">₹{product.originalPrice.toLocaleString('en-IN')}</s>}</span><span className="mt-2 flex min-h-8 items-center gap-1 text-[9px] leading-4 text-stone-500"><Store aria-hidden="true" className="h-3 w-3 shrink-0 text-[#B86B5E]" /><span className="line-clamp-2">{stores.length ? stores.join(' · ') : 'Search across Indian beauty stores'}</span></span><span className="mt-2 flex items-center justify-between border-t border-stone-100 pt-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#1E1918]"><span>Compare stores</span><span className="normal-case tracking-normal text-stone-400">{source}</span><ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-[#B86B5E] transition-transform group-hover:translate-x-1" /></span></span>
+                  <div className="relative aspect-[4/5] overflow-hidden bg-[#F3EAE6]"><ProductImage src={product.image} alt={`${product.brand} ${product.name}`} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />{percent > 0 && <span className="absolute right-2 top-2 rounded-full bg-olive-800 px-2 py-1 text-[9px] font-bold text-white">{percent}% OFF</span>}</div>
+                  <span className="block p-3 sm:p-3.5"><span className="block truncate text-[9px] font-bold uppercase tracking-[.14em] text-[#B86B5E]">{product.brand}</span><span className="mt-1.5 line-clamp-2 min-h-10 font-editorial text-[15px] font-bold leading-5 text-[#1E1918] sm:text-base">{product.name}</span><span className="mt-2 flex items-baseline gap-2"><span className="text-sm font-extrabold tabular-nums text-[#1E1918]">{formatINR(product.price)}</span>{discount && product.originalPrice && <s className="text-[10px] tabular-nums text-stone-400">{formatINR(product.originalPrice)}</s>}</span><span className="mt-2 flex min-h-8 items-center gap-1 text-[9px] leading-4 text-stone-500"><Store aria-hidden="true" className="h-3 w-3 shrink-0 text-[#B86B5E]" /><span className="line-clamp-2">{stores.length ? stores.join(' · ') : 'Search across Indian beauty stores'}</span></span><span className="mt-2 flex items-center justify-between border-t border-stone-100 pt-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#1E1918]"><span>Compare stores</span><span className="normal-case tracking-normal text-stone-400">{source}</span><ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-[#B86B5E] transition-transform group-hover:translate-x-1" /></span></span>
                 </button>;
               })}
             </div> : !isLoading && <div className="rounded-3xl border border-stone-200 bg-white px-5 py-12 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#F3EAE6] text-[#B86B5E]"><Search className="h-5 w-5" /></span><h3 className="mt-4 font-editorial text-2xl font-bold text-[#1E1918]">{searchError ? 'Search is taking a pause' : 'No products found'}</h3><p className="mx-auto mt-2 max-w-md text-xs leading-5 text-stone-500">{searchError ? 'The live search and saved catalogue are unavailable. Try again or open a retailer search.' : 'Try a broader phrase, a brand name, or explore a trending search.'}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{TRENDING.slice(0, 3).map((term) => <button key={term} type="button" onClick={() => setQuery(term)} className="min-h-10 rounded-full border border-stone-200 px-3 text-[10px] font-semibold text-stone-600 hover:border-[#B86B5E]">{term}</button>)}</div></div>}
-            {searchError && discoveryResults.length > 0 && <p role="status" className="mt-4 text-center text-[10px] text-amber-800">Live search is offline; showing matching products from your saved catalogue.</p>}
+            {searchError && discoveryResults.length > 0 && <p role="status" className="mt-4 text-center text-[10px] text-amber-800">Worker sync unavailable; showing matching products from your saved local catalogue.</p>}
             {!isLoading && discoveryResults.length > 0 && <p className="mt-4 text-right text-[9px] text-stone-400">Prices and availability can change at checkout.</p>}
           </div>
         </motion.section>
       </div>
     </AnimatePresence>
   );
+};
+
+export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOpen, initialQuery = '', ...props }) => {
+  if (!isOpen) return null;
+  return <UniversalSearchModalContent key={initialQuery} initialQuery={initialQuery} {...props} />;
 };

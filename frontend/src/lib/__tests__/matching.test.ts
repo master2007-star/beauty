@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { PRODUCTS_DATA } from '../../data/products';
+import {
+  checkCompareCompatibility,
+  evaluateProductMatch,
+  findProductByBarcode,
+  searchProductsLocal,
+} from '../matching';
+
+describe('matching.ts — Exact Product Matching Engine', () => {
+  const dotAndKeySunscreen = PRODUCTS_DATA.find((p) => p.id === 'prod-01')!;
+  const cetaphilCleanser = PRODUCTS_DATA.find((p) => p.id === 'prod-09')!;
+
+  it('matches exact verified GTIN/barcode and rejects non-matching barcodes', () => {
+    const matched = findProductByBarcode(PRODUCTS_DATA, '8906005274105');
+    expect(matched?.id).toBe('prod-09');
+
+    const res = evaluateProductMatch(cetaphilCleanser, { barcode: '8906005274105' });
+    expect(res.verdict).toBe('exact_barcode');
+    expect(res.compatible).toBe(true);
+
+    const wrong = evaluateProductMatch(cetaphilCleanser, { barcode: '9999999999999' });
+    expect(wrong.compatible).toBe(false);
+  });
+
+  it('rejects cross-brand mismatches and wrong-brand retailer URLs (Dot & Key vs Hyphen regression)', () => {
+    const crossBrandUrlMatch = evaluateProductMatch(dotAndKeySunscreen, {
+      productId: 'prod-01',
+      brand: 'Dot & Key',
+      name: 'Watermelon Cooling Sunscreen SPF 50+ PA++++',
+      url: 'https://www.tirabeauty.com/product/hyphen-all-i-need-sunscreen-with-spf-50-pa-50-ml-7596462',
+    });
+
+    expect(crossBrandUrlMatch.compatible).toBe(false);
+    expect(crossBrandUrlMatch.verdict).toBe('brand_mismatch');
+
+    const explicitBrandMismatch = evaluateProductMatch(dotAndKeySunscreen, {
+      brand: 'Minimalist',
+      name: 'SPF 50 Sunscreen',
+      quantity: '50 g',
+    });
+    expect(explicitBrandMismatch.compatible).toBe(false);
+    expect(explicitBrandMismatch.verdict).toBe('brand_mismatch');
+  });
+
+  it('rejects incompatible sizes and units', () => {
+    const wrongSize = evaluateProductMatch(dotAndKeySunscreen, {
+      productId: 'prod-01',
+      brand: 'Dot & Key',
+      quantity: '200 g',
+    });
+    expect(wrongSize.compatible).toBe(false);
+    expect(wrongSize.verdict).toBe('size_mismatch');
+
+    const compat = checkCompareCompatibility(dotAndKeySunscreen, cetaphilCleanser);
+    expect(compat.sizeCompatible).toBe(false);
+    expect(compat.unitSame).toBe(false);
+    expect(compat.warnings.length).toBeGreaterThan(0);
+  });
+
+  it('finds products via Fuse.js and barcode search cleanly', () => {
+    expect(searchProductsLocal(PRODUCTS_DATA, '8906005274105')[0]?.id).toBe('prod-09');
+    const niacinamideMatches = searchProductsLocal(PRODUCTS_DATA, 'Minimalist Niacinamide');
+    expect(niacinamideMatches[0]?.id).toBe('prod-03');
+  });
+});

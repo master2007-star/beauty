@@ -12,13 +12,14 @@ import {
   ExternalLink,
   Sparkles,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 
-import { useCatalogue } from '../context/PriceContext';
+import { useCatalogue } from '../hooks/useCatalogue';
 import { ProductImage } from '../components/ProductImage';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
 import { PriceTrackingModal } from '../components/PriceTrackingModal';
+import { formatINR, formatObservationDate, sanitizePrice } from '../lib/validation';
 import { getRetailerProductUrl } from '../utils/productLinks';
 import type { Product } from '../types';
 
@@ -35,7 +36,10 @@ export const WatchlistPage: React.FC = () => {
     trackedProducts,
     alerts,
     unreadAlertCount,
+    notificationPermission,
+    requestNotificationPermission,
     startTracking,
+    toggleAlertEnabled,
     stopTracking,
     markAlertAsRead,
     markAllAlertsAsRead,
@@ -137,13 +141,28 @@ export const WatchlistPage: React.FC = () => {
               </div>
             )}
 
-            {/* Active Monitoring Notice */}
-            <div className="p-4 rounded-2xl bg-champagne-50/70 border border-champagne-200/90 text-xs text-espresso-700 flex items-start space-x-3">
-              <ShieldAlert className="w-5 h-5 text-champagne-700 shrink-0 mt-0.5" />
-              <div>
-                <strong>Monitoring Status:</strong> Tracked items evaluate on-demand against monitored retailer feeds (Nykaa, Tira, Purplle, Amazon India, Myntra).
-                External background email delivery is currently unconfigured; notifications are delivered in-app.
+            {/* Active Monitoring & Browser Alert Permission Notice */}
+            <div className="p-4 rounded-2xl bg-champagne-50/80 border border-olive-200 text-xs text-olive-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start space-x-3">
+                <ShieldAlert className="w-5 h-5 text-terracotta-600 shrink-0 mt-0.5" />
+                <div>
+                  <strong>Browser Price Alerts (Foreground Only):</strong> Tracked items compare your target against local IndexedDB observations while this app is active. Background alerts when your browser/tab is closed are unsupported.
+                </div>
               </div>
+              {notificationPermission !== 'unsupported' && (
+                <button
+                  type="button"
+                  onClick={() => void requestNotificationPermission()}
+                  disabled={notificationPermission === 'granted'}
+                  className="shrink-0 rounded-xl bg-olive-800 px-3.5 py-2 text-[11px] font-semibold text-ivory hover:bg-olive-950 disabled:opacity-65"
+                >
+                  {notificationPermission === 'granted'
+                    ? 'Browser Alerts Enabled'
+                    : notificationPermission === 'denied'
+                      ? 'Notifications Blocked in Browser'
+                      : 'Enable Active-Tab Notifications'}
+                </button>
+              )}
             </div>
 
             {/* Tracked Products with Target Price */}
@@ -201,14 +220,14 @@ export const WatchlistPage: React.FC = () => {
                             <div className="mt-2 flex items-baseline space-x-3">
                               <div>
                                 <span className="text-[10px] text-espresso-400 block">Current Lowest</span>
-                                <span className="text-base font-extrabold text-espresso-950 font-sans">
-                                  {currentPrice > 0 ? `₹${currentPrice.toLocaleString('en-IN')}` : 'Price unavailable'}
+                                <span className="text-base font-extrabold text-espresso-950 price-numeric">
+                                  {formatINR(currentPrice)}
                                 </span>
                               </div>
                               <div className="border-l border-rose-100 pl-3">
                                 <span className="text-[10px] text-espresso-400 block">Target Threshold</span>
-                                <span className="text-base font-extrabold text-rose-600 font-sans">
-                                  ₹{targetPrice.toLocaleString('en-IN')}
+                                <span className="text-base font-extrabold text-rose-600 price-numeric">
+                                  {formatINR(targetPrice)}
                                 </span>
                               </div>
                             </div>
@@ -242,14 +261,24 @@ export const WatchlistPage: React.FC = () => {
                           )}
                         </div>
 
-                        {/* Action buttons with 1-click Buy at Lowest Store */}
+                        {/* Action buttons with Enable/Pause toggle & 1-click Buy at Lowest Store */}
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-rose-100/60">
-                          <button
-                            onClick={() => setSelectedProductForModal(product)}
-                            className="text-xs text-rose-600 hover:text-rose-700 font-semibold"
-                          >
-                            Edit Target Price
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProductForModal(product)}
+                              className="text-xs text-terracotta-700 hover:text-terracotta-800 font-semibold"
+                            >
+                              Edit Target
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleAlertEnabled(product.id)}
+                              className="text-xs font-semibold text-olive-700 hover:underline"
+                            >
+                              {tracking.isTracking ? 'Pause Alert' : 'Enable Alert'}
+                            </button>
+                          </div>
 
                           <div className="flex items-center space-x-2">
                             <button
@@ -336,8 +365,8 @@ export const WatchlistPage: React.FC = () => {
                             >
                               {product.name}
                             </Link>
-                            <span className="text-sm font-extrabold text-espresso-950 font-sans mt-0.5 block">
-                              {product.price > 0 ? `₹${product.price.toLocaleString('en-IN')}` : 'Price unavailable'}
+                            <span className="text-sm font-extrabold text-espresso-950 price-numeric mt-0.5 block">
+                              {formatINR(product.price)}
                             </span>
                           </div>
                         </div>
@@ -436,13 +465,13 @@ export const WatchlistPage: React.FC = () => {
                           {alert.message}
                         </p>
 
-                        <div className="flex items-center space-x-3 text-[11px] text-espresso-400 mt-1.5">
-                          <span className="flex items-center space-x-1">
+                        <div className="flex items-center space-x-3 text-[11px] text-espresso-500 mt-1.5">
+                          <span className="flex items-center space-x-1 price-numeric">
                             <Clock className="w-3 h-3" />
-                            <span>{alert.timestamp}</span>
+                            <span>{formatObservationDate(alert.timestamp)}</span>
                           </span>
                           <span>•</span>
-                          <span>Store: <strong>{alert.storeName}</strong></span>
+                          <span>Store: <strong>{alert.storeName}</strong> · <span className="price-numeric">{sanitizePrice(alert.currentPrice) !== null ? formatINR(alert.currentPrice) : 'Price unavailable'}</span></span>
                         </div>
                       </div>
                     </div>

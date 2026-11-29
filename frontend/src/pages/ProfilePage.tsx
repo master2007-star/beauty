@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Sparkles,
@@ -14,7 +15,7 @@ import {
   Palette,
   ExternalLink,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import type { UserProfile, RecommendedProduct } from '../types';
 import {
   getUserProfile,
@@ -72,7 +73,7 @@ const INGREDIENTS_AVOID = [
 export const ProfilePage: React.FC = () => {
   const { user, openAuthModal } = useAuth();
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(user));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -124,13 +125,36 @@ export const ProfilePage: React.FC = () => {
   }, [user]);
 
   useEffect(() => {
-    if (user) {
-      loadProfile();
-      loadRecommendations();
-    } else {
-      setLoading(false);
-    }
-  }, [user, loadProfile, loadRecommendations]);
+    if (!user) return;
+    let active = true;
+    void Promise.all([getUserProfile(), getPersonalizedRecommendations(6)]).then(
+      ([res, recRes]) => {
+        if (!active) return;
+        if (res.profile) {
+          const p = res.profile;
+          setSkinType(p.skin_type || 'unsure');
+          setSkinConcerns(p.skin_concerns || []);
+          setPreferredBrands(p.preferred_brands || []);
+          setPreferredCategories(p.preferred_categories || ['skincare']);
+          setBudgetMin(p.budget_min ?? 300);
+          setBudgetMax(p.budget_max ?? 2500);
+          setMakeupFinish(p.makeup_preferences?.finish_preference || 'any');
+          setMakeupCoverage(p.makeup_preferences?.coverage_preference || 'any');
+          setUndertone(p.makeup_preferences?.undertone || 'unsure');
+          setIngredientAvoidances(p.ingredient_avoidances || []);
+        }
+        if (res.disclaimer) {
+          setDisclaimer(res.disclaimer);
+        }
+        setRecommendations(recRes.recommendations || []);
+        setLoadingRecs(false);
+        setLoading(false);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const toggleConcern = (concernId: string) => {
     setSkinConcerns((prev) =>
@@ -606,13 +630,13 @@ export const ProfilePage: React.FC = () => {
                 </div>
 
                 <div className="pt-4 mt-4 border-t border-rose-50 flex items-center justify-between">
-                  <a
-                    href={`/product/${rec.id}`}
+                  <Link
+                    to={`/product/${rec.id}`}
                     className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center space-x-1"
                   >
-                    <span>View Live Comparison</span>
+                    <span>Compare Prices</span>
                     <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                  </Link>
                 </div>
               </div>
             ))}

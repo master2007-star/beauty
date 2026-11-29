@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, ArrowRight, Percent } from 'lucide-react';
 import { ALTERNATIVES_DATA } from '../data/alternatives';
+import { computeVerifiedDiscount, formatINR } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 
 interface DupesSectionProps {
@@ -28,7 +29,15 @@ export const DupesSection: React.FC<DupesSectionProps> = ({ onSelectAlternative 
 
         {/* Dupe Cards Stack */}
         <div className="space-y-8">
-          {ALTERNATIVES_DATA.map((dupe, idx) => (
+          {ALTERNATIVES_DATA.map((dupe, idx) => {
+            const savingsCalc = computeVerifiedDiscount(
+              dupe.alternativeProduct.price,
+              dupe.originalProduct.price
+            );
+            const savedAmt = savingsCalc?.amount ?? dupe.priceDifference;
+            const savedPct = savingsCalc?.percent ?? dupe.percentageSaved;
+
+            return (
             <motion.div
               key={dupe.id}
               initial={{ opacity: 0, y: 25 }}
@@ -40,18 +49,20 @@ export const DupesSection: React.FC<DupesSectionProps> = ({ onSelectAlternative 
               {/* Top Banner: Savings Pill */}
               <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-rose-100">
                 <div className="flex items-center space-x-2">
-                  <span className="w-2 h-2 rounded-full bg-sage-500 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-sage-500" />
                   <span className="text-xs font-bold uppercase tracking-wider text-espresso-600">
                     Match Confidence: <strong className="text-sage-600">{dupe.similarityScore}% Formula Match</strong>
                   </span>
                 </div>
 
-                <div className="flex items-center space-x-2 bg-rose-50 px-3.5 py-1.5 rounded-full border border-rose-200">
-                  <Percent className="w-3.5 h-3.5 text-rose-500" />
-                  <span className="text-xs font-bold text-rose-700">
-                    You Save ₹{dupe.priceDifference.toLocaleString('en-IN')} ({dupe.percentageSaved}% Less)
-                  </span>
-                </div>
+                {savedAmt > 0 && (
+                  <div className="flex items-center space-x-2 bg-rose-50 px-3.5 py-1.5 rounded-full border border-rose-200">
+                    <Percent className="w-3.5 h-3.5 text-rose-500" />
+                    <span className="text-xs font-bold text-rose-700 price-numeric">
+                      You Save {formatINR(savedAmt)} ({savedPct}% Less)
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Side-by-side comparison */}
@@ -77,10 +88,12 @@ export const DupesSection: React.FC<DupesSectionProps> = ({ onSelectAlternative 
                     <span className="text-xs text-espresso-500 block mt-0.5">Size: {dupe.originalProduct.quantity}</span>
 
                     <div className="mt-2 flex items-baseline space-x-2">
-                      <span className="text-xl font-bold font-sans text-espresso-900">
-                        ₹{dupe.originalProduct.price.toLocaleString('en-IN')}
+                      <span className="text-xl font-bold price-numeric text-espresso-900">
+                        {formatINR(dupe.originalProduct.price)}
                       </span>
-                      <span className="text-[11px] text-espresso-400">({dupe.originalProduct.costPerUnit})</span>
+                      {dupe.originalProduct.costPerUnit && (
+                        <span className="text-[11px] text-espresso-400">({dupe.originalProduct.costPerUnit})</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -119,10 +132,12 @@ export const DupesSection: React.FC<DupesSectionProps> = ({ onSelectAlternative 
                     <span className="text-xs text-espresso-500 block mt-0.5">Size: {dupe.alternativeProduct.quantity}</span>
 
                     <div className="mt-2 flex items-baseline space-x-2">
-                      <span className="text-xl font-bold font-sans text-rose-600">
-                        ₹{dupe.alternativeProduct.price.toLocaleString('en-IN')}
+                      <span className="text-xl font-bold price-numeric text-rose-600">
+                        {formatINR(dupe.alternativeProduct.price)}
                       </span>
-                      <span className="text-[11px] text-sage-700 font-semibold">({dupe.alternativeProduct.costPerUnit})</span>
+                      {dupe.alternativeProduct.costPerUnit && (
+                        <span className="text-[11px] text-sage-700 font-semibold">({dupe.alternativeProduct.costPerUnit})</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -153,7 +168,8 @@ export const DupesSection: React.FC<DupesSectionProps> = ({ onSelectAlternative 
                 </button>
               </div>
             </motion.div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

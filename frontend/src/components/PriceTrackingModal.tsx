@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Bell, ShieldAlert, CheckCircle2, Trash2 } from 'lucide-react';
+import { formatINR } from '../lib/validation';
 import type { Product, TrackedProduct } from '../types';
 import { ProductImage } from './ProductImage';
 
@@ -13,8 +14,7 @@ interface PriceTrackingModalProps {
   onRemoveTracking?: () => void;
 }
 
-export const PriceTrackingModal: React.FC<PriceTrackingModalProps> = ({
-  isOpen,
+const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> = ({
   onClose,
   product,
   existingRecord,
@@ -26,11 +26,6 @@ export const PriceTrackingModal: React.FC<PriceTrackingModalProps> = ({
   const [targetInput, setTargetInput] = useState<string>(initialTarget);
   const [noteInput, setNoteInput] = useState<string>(existingRecord?.note || '');
   const [errorMsg, setErrorMsg] = useState<string>('');
-  useEffect(() => {
-    if (isOpen) { setTargetInput(initialTarget); setNoteInput(existingRecord?.note || ''); setErrorMsg(''); }
-  }, [isOpen, product.id, existingRecord?.targetPrice]);
-
-  if (!isOpen) return null;
 
   const numericTarget = parseFloat(targetInput);
   const isValidNumber = Number.isFinite(numericTarget) && numericTarget > 0;
@@ -98,8 +93,8 @@ export const PriceTrackingModal: React.FC<PriceTrackingModalProps> = ({
               </h4>
               <div className="flex items-baseline space-x-2 mt-0.5">
                 <span className="text-xs text-espresso-400">Current Lowest:</span>
-                <span className="text-sm font-extrabold text-espresso-950 font-sans">
-                  {currentPrice > 0 ? `₹${currentPrice.toLocaleString('en-IN')}` : 'Price unavailable'}
+                <span className="text-sm font-extrabold text-espresso-950 font-sans price-numeric">
+                  {formatINR(currentPrice)}
                 </span>
               </div>
             </div>
@@ -234,6 +229,19 @@ export const PriceTrackingModal: React.FC<PriceTrackingModalProps> = ({
         </motion.div>
       </div>
     </AnimatePresence>
+  );
+};
+
+export const PriceTrackingModal: React.FC<PriceTrackingModalProps> = ({
+  isOpen,
+  ...props
+}) => {
+  if (!isOpen) return null;
+  return (
+    <PriceTrackingModalForm
+      key={`${props.product.id}-${props.existingRecord?.targetPrice ?? 'new'}-${props.existingRecord?.note ?? ''}`}
+      {...props}
+    />
   );
 };
 

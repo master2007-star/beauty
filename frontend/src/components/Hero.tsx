@@ -8,7 +8,8 @@ import {
 } from 'lucide-react';
 import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
-import { useCatalogue } from '../context/PriceContext';
+import { useCatalogue } from '../hooks/useCatalogue';
+import { computeVerifiedDiscount, formatINR } from '../lib/validation';
 
 interface HeroProps {
   spotlight: Product;
@@ -84,8 +85,8 @@ export const Hero: React.FC<HeroProps> = ({
               transition={{ duration: 0.6 }}
               className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-rose-50/90 border border-rose-200/80 text-rose-700 text-xs font-semibold tracking-wider uppercase shadow-xs backdrop-blur-xs"
             >
-              <Sparkles className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
-              <span>Instant 5-Store Price Intelligence • Live Across India</span>
+              <Sparkles className="w-3.5 h-3.5 text-terracotta-500 animate-pulse" />
+              <span>API-Free Local Price Intelligence · India First (INR)</span>
             </motion.div>
 
             {/* Headline */}
@@ -93,11 +94,11 @@ export const Hero: React.FC<HeroProps> = ({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.1 }}
-              className="font-editorial text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-espresso-950 leading-[1.08]"
+              className="font-editorial text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-olive-950 leading-[1.08]"
             >
               Discover Beauty. <br className="hidden sm:inline" />
-              <span className="font-serif italic font-normal text-rose-500">
-                Compare Smarter Across 5 Stores.
+              <span className="font-serif italic font-normal text-terracotta-500">
+                Compare Smarter in INR.
               </span>
             </motion.h1>
 
@@ -106,10 +107,10 @@ export const Hero: React.FC<HeroProps> = ({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.2 }}
-              className="text-base sm:text-lg text-espresso-600/90 max-w-xl mx-auto md:mx-0 font-normal leading-relaxed"
+              className="text-base sm:text-lg text-olive-700 max-w-xl mx-auto md:mx-0 font-normal leading-relaxed"
             >
-              Compare live prices, verified stock, and delivery times simultaneously across{' '}
-              <strong className="text-espresso-900 font-semibold">Nykaa, Amazon India, Tira, Purplle, and Myntra</strong>.
+              Compare stored INR observations, price per gram/ml, and local barcodes across{' '}
+              <strong className="text-olive-950 font-semibold">Nykaa, Amazon India, Tira, Purplle, and Myntra</strong>.
             </motion.p>
 
             {/* Interactive 5-Store Universal Search Bar */}
@@ -121,20 +122,20 @@ export const Hero: React.FC<HeroProps> = ({
             >
               <form onSubmit={handleSearchSubmit} className="relative">
                 <div className="relative flex items-center shadow-luxury-card rounded-full bg-white p-1.5 border-2 border-rose-200/90 focus-within:border-rose-400 focus-within:ring-3 focus-within:ring-rose-200/40 transition-all">
-                  <Search className="w-5 h-5 text-espresso-400 ml-3.5 shrink-0" />
+                  <Search className="w-5 h-5 text-espresso-400 ml-2.5 sm:ml-3.5 shrink-0" />
                   <input
                     type="text"
                     value={searchInput}
                     onFocus={() => setIsFocused(true)}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Compare any product across 5 stores (e.g. Dot & Key, Maybelline)..."
-                    className="w-full bg-transparent px-3 py-2 text-sm text-espresso-900 placeholder-espresso-400 focus:outline-hidden font-medium"
+                    placeholder="Compare any product across 5 stores..."
+                    className="min-w-0 flex-1 bg-transparent px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-espresso-900 placeholder-espresso-400 focus:outline-hidden font-medium"
                   />
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-full bg-espresso-800 hover:bg-espresso-950 text-ivory text-xs sm:text-sm font-semibold tracking-wide transition-all shrink-0 hover:shadow-md flex items-center space-x-1.5 min-h-[44px]"
+                    className="px-3.5 sm:px-5 py-2.5 rounded-full bg-espresso-800 hover:bg-espresso-950 text-ivory text-xs sm:text-sm font-semibold tracking-wide transition-all shrink-0 hover:shadow-md flex items-center space-x-1.5 min-h-[44px]"
                   >
-                    <span>Scan Live Web</span>
+                    <span>Search 5 Stores</span>
                     <Sparkles className="w-3.5 h-3.5 text-champagne-300" />
                   </button>
                 </div>
@@ -209,8 +210,8 @@ export const Hero: React.FC<HeroProps> = ({
                                 </div>
                               </div>
                               <div className="text-right shrink-0 pl-3">
-                                <span className="text-sm font-extrabold text-espresso-950 font-sans block">
-                                  ₹{p.price.toLocaleString('en-IN')}
+                                <span className="text-sm font-extrabold text-espresso-950 font-mono tabular-nums block">
+                                  {formatINR(p.price)}
                                 </span>
                                 {lowest && (
                                   <span className="text-[10px] text-emerald-700 font-semibold block">
@@ -261,7 +262,7 @@ export const Hero: React.FC<HeroProps> = ({
                 onClick={onExploreClick}
                 className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-rose-500 hover:bg-rose-600 text-ivory font-semibold text-sm tracking-wide shadow-md hover:shadow-lg transition-all flex items-center justify-center space-x-2 group"
               >
-                <span>Explore Catalog & Live Prices</span>
+                <span>Explore Catalog &amp; Prices</span>
                 <ArrowDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
               </button>
 
@@ -282,7 +283,7 @@ export const Hero: React.FC<HeroProps> = ({
               className="pt-4 flex flex-wrap items-center justify-center md:justify-start gap-3 sm:gap-4 text-xs text-espresso-600"
             >
               <span className="text-[11px] font-bold uppercase tracking-wider text-espresso-400">
-                Live Coverage:
+                Retailers Tracked:
               </span>
               <span className="px-2.5 py-1 rounded-md bg-pink-50 text-pink-700 font-bold text-[11px] border border-pink-200">
                 Nykaa
@@ -317,6 +318,7 @@ export const Hero: React.FC<HeroProps> = ({
               <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-rose-200/60 bg-white">
                 <ProductImage
                   compact
+                  loading="eager"
                   src={spotlight.image}
                   alt={`${spotlight.brand} ${spotlight.name}`}
                   className="w-full h-[320px] sm:h-[380px] lg:h-[450px]"
@@ -333,24 +335,22 @@ export const Hero: React.FC<HeroProps> = ({
                       <h4 className="font-editorial text-lg font-bold text-espresso-900">
                         {spotlight.name}
                       </h4>
-                      <p className="text-xs text-espresso-600 font-medium">
+                      <p className="text-xs text-espresso-600 font-medium price-numeric">
                         {spotlight.price > 0
-                          ? `Lowest Live Price: ₹${spotlight.price.toLocaleString('en-IN')}`
-                          : 'Live price verified'}
+                          ? `Lowest Stored: ${formatINR(spotlight.price)}`
+                          : 'Price unavailable'}
                       </p>
                     </div>
 
                     <div className="text-right shrink-0">
                       <span className="inline-block bg-rose-500 hover:bg-rose-600 text-ivory text-xs font-bold px-3 py-1.5 rounded-full shadow-xs transition-colors">
-                        {spotlight.originalPrice &&
-                        spotlight.price > 0 &&
-                        spotlight.originalPrice > spotlight.price
-                          ? `Save ${Math.round(
-                              ((spotlight.originalPrice - spotlight.price) /
-                                spotlight.originalPrice) *
-                                100
-                            )}%`
-                          : 'View Deal'}
+                        {(() => {
+                          const disc = computeVerifiedDiscount(
+                            spotlight.price,
+                            spotlight.originalPrice
+                          );
+                          return disc ? `Save ${disc.percent}%` : 'View Deal';
+                        })()}
                       </span>
                     </div>
                   </div>

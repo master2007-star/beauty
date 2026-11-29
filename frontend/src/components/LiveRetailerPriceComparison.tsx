@@ -1,10 +1,34 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Crown, Clock, ShieldCheck, Store } from 'lucide-react';
-import { getRetailerProductUrl, isProductSearchUrl } from '../utils/productLinks';
-import { useCatalogue } from '../context/PriceContext';
-import type { RetailerOffer } from '../types';
+import {
+  Clock,
+  Crown,
+  Database,
+  ExternalLink,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+} from 'lucide-react';
+import { useCatalogue } from '../hooks/useCatalogue';
+import { getProductObservations } from '../lib/db';
+import { evaluateProductMatch } from '../lib/matching';
+import {
+  classifySourceType,
+  computePricePerUnit,
+  computeVerifiedDiscount,
+  formatINR,
+  formatObservationDate,
+  isDirectProductUrl,
+  normalizeAvailability,
+  sanitizeExternalUrl,
+  sanitizePrice,
+  toIsoOrNull,
+} from '../lib/validation';
+import type { LocalPriceObservation, Product, RetailerOffer } from '../types';
+import { getRetailerProductUrl } from '../utils/productLinks';
 
 interface LiveRetailerPriceComparisonProps {
+  product?: Product;
   productId?: string;
   slug: string;
   productName: string;
@@ -12,13 +36,28 @@ interface LiveRetailerPriceComparisonProps {
   targetVariant: string;
   fallbackOffers: RetailerOffer[];
 }
+
 interface ApiOffer {
-  retailer: string; title?: string; price: number; mrp?: number | null; discountPercent?: number;
-  inStock: boolean; url?: string; productUrl?: string; source?: string; updatedAt?: string;
+  retailer: string;
+  title?: string;
+  price: number;
+  mrp?: number | null;
+  discountPercent?: number;
+  inStock: boolean;
+  url?: string;
+  productUrl?: string;
+  source?: string;
+  updatedAt?: string;
 }
-interface ComparePayload { results?: ApiOffer[]; }
+
+interface ComparePayload {
+  results?: ApiOffer[];
+}
+
 const DEFAULT_WORKER_URL = 'https://pricewise-compare.a4megaboi.workers.dev';
-const storeKey = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '').replace('amazonindia', 'amazon');
+const storeKey = (name: string) =>
+  name.toLowerCase().replace(/[^a-z]/g, '').replace('amazonindia', 'amazon');
+
 const displayStore = (name: string): RetailerOffer['storeName'] => {
   const key = storeKey(name);
   if (key === 'amazon') return 'Amazon India';
@@ -29,95 +68,453 @@ const displayStore = (name: string): RetailerOffer['storeName'] => {
   return name as RetailerOffer['storeName'];
 };
 
-const STORE_PALETTES: Record<string, { text: string; bg: string }> = {
-  nykaa: { text: 'text-pink-700', bg: 'bg-pink-100/80 border-pink-200' },
-  amazon: { text: 'text-amber-800', bg: 'bg-amber-100/80 border-amber-200' },
-  tira: { text: 'text-rose-900', bg: 'bg-rose-100/80 border-rose-200' },
-  purplle: { text: 'text-purple-700', bg: 'bg-purple-100/80 border-purple-200' },
-  myntra: { text: 'text-rose-700', bg: 'bg-rose-100/80 border-rose-200' },
-};
-
-export function LiveRetailerPriceComparison({ productId, productName, brand, targetVariant, fallbackOffers }: LiveRetailerPriceComparisonProps) {
-  const { liveUpdatedLabel } = useCatalogue();
-  const [liveOffers, setLiveOffers] = useState<RetailerOffer[] | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [apiUnavailable, setApiUnavailable] = useState(false);
+export function LiveRetailerPriceComparison({
+  product,
+  productId,
+  productName,
+  brand,
+  targetVariant,
+  fallbackOffers,
+}: LiveRetailerPriceComparisonProps) {
+  const {
+    liveUpdatedLabel,
+    recordObservation,
+    observationVersion,
+    syncLocalSnapshot,
+    isSyncingSnapshot,
+  } = useCatalogue();
+  const [storedObservations, setStoredObservations] = useState<LocalPriceObservation[]>([]);
+  const [workerOffers, setWorkerOffers] = useState<RetailerOffer[] | null>(null);
+  const [isSyncingWorker, setIsSyncingWorker] = useState(false);
+  const [workerStatusMsg, setWorkerStatusMsg] = useState<string | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [manualStore, setManualStore] = useState('Nykaa');
+  const [manualPrice, setManualPrice] = useState('');
+  const [manualMsg, setManualMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!productId) return;
+    let active = true;
+    void getProductObservations(productId).then((obs) => {
+      if (active) setStoredObservations(obs);
+    });
+    return () => {
+      active = false;
+    };
+  }, [productId, observationVersion]);
+
+  const handleImportSnapshot = async () => {
+    const ok = await syncLocalSnapshot();
+    setWorkerStatusMsg(
+      ok
+        ? 'Imported validated local price snapshot (mismatched URLs filtered cleanly).'
+        : 'Local snapshot file unavailable; continuing with catalogue & IndexedDB observations.'
+    );
+  };
+
+  const handleManualSyncWorker = async () => {
+    setIsSyncingWorker(true);
+    setWorkerStatusMsg(null);
     const controller = new AbortController();
-    const base = (import.meta.env.VITE_COMPARE_API_URL || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const params = new URLSearchParams({ q: `${brand} ${productName}`.trim() });
-    if (productId) params.set('id', productId);
-    fetch(`${base}/compare?${params.toString()}`, { signal: controller.signal, headers: { Accept: 'application/json' } })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`Compare returned ${response.status}`);
-        return response.json() as Promise<ComparePayload>;
-      })
-      .then((payload) => {
-        const offers = (payload.results || []).filter((row) => Number(row.price) > 0).map((row): RetailerOffer => {
-          const name = displayStore(row.retailer);
-          const id = storeKey(row.retailer);
-          const url = getRetailerProductUrl({ name: productName, brand }, row.retailer, row.productUrl || row.url);
-          return {
-            storeId: id, storeName: name, price: Number(row.price), originalPrice: row.mrp && Number(row.mrp) >= Number(row.price) ? Number(row.mrp) : undefined,
-            shippingFee: null, isShippingDisclosed: false, deliveryDays: 'Check retailer', inStock: row.inStock === true,
-            stockStatus: row.inStock ? 'In Stock' : 'Out of Stock', purchaseUrl: url,
-            sourceType: row.source === 'live' ? 'live' : 'cached', lastUpdated: row.updatedAt ? new Date(row.updatedAt).toLocaleString('en-IN') : 'Recently checked',
-          };
+    const timer = window.setTimeout(() => controller.abort(), 10000);
+    try {
+      const base = (import.meta.env.VITE_COMPARE_API_URL || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      const params = new URLSearchParams({ q: `${brand} ${productName}`.trim() });
+      if (productId) params.set('id', productId);
+      const response = await fetch(`${base}/compare?${params.toString()}`, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      const payload = (await response.json()) as ComparePayload;
+
+      const accepted: RetailerOffer[] = [];
+      let rejectedCount = 0;
+
+      for (const row of payload.results || []) {
+        const cleanPrice = sanitizePrice(row.price);
+        if (cleanPrice === null) continue;
+
+        const name = displayStore(row.retailer);
+        const id = storeKey(row.retailer);
+        const url = sanitizeExternalUrl(
+          getRetailerProductUrl({ name: productName, brand }, row.retailer, row.productUrl || row.url)
+        );
+
+        if (product) {
+          const match = evaluateProductMatch(product, {
+            brand,
+            name: row.title || productName,
+            quantity: targetVariant,
+            url,
+          });
+          if (!match.compatible) {
+            rejectedCount++;
+            continue;
+          }
+        }
+
+        const cleanMrp = sanitizePrice(row.mrp);
+        const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
+        accepted.push({
+          storeId: id,
+          storeName: name,
+          price: cleanPrice,
+          originalPrice: mrp,
+          shippingFee: null,
+          isShippingDisclosed: false,
+          deliveryDays: 'Check retailer',
+          inStock: row.inStock === true,
+          stockStatus: row.inStock ? 'In Stock' : 'Out of Stock',
+          purchaseUrl: url ?? fallbackOffers[0]?.purchaseUrl ?? '',
+          sourceType: row.source === 'live' ? 'verified_live' : 'cached',
+          lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
+          matchClassification: 'verified_match',
         });
-        setLiveOffers(offers);
-        setApiUnavailable(false);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setApiUnavailable(true);
-      })
-      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
-    return () => controller.abort();
-  }, [productId, brand, productName]);
+      }
+
+      setWorkerOffers(accepted);
+      setWorkerStatusMsg(
+        rejectedCount > 0
+          ? `Retrieved ${accepted.length} verified matches (${rejectedCount} mismatched offers filtered out).`
+          : `Retrieved ${accepted.length} external Worker offers.`
+      );
+    } catch {
+      setWorkerStatusMsg('Optional Worker sync unavailable; displaying verified local observations.');
+    } finally {
+      window.clearTimeout(timer);
+      setIsSyncingWorker(false);
+    }
+  };
+
+  const handleSaveManualObservation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!productId) return;
+    const numeric = Number(manualPrice);
+    const res = await recordObservation({
+      productId,
+      retailer: manualStore,
+      observedPrice: numeric,
+      note: 'User-entered price observation',
+    });
+    if (res.success) {
+      setManualPrice('');
+      setShowAddForm(false);
+      setManualMsg(`Saved user observation (${formatINR(numeric)} at ${manualStore}) to IndexedDB.`);
+      const refreshed = await getProductObservations(productId);
+      setStoredObservations(refreshed);
+    } else {
+      setManualMsg(res.error ?? 'Could not save observation.');
+    }
+  };
 
   const offers = useMemo(() => {
     const chosen = new Map<string, RetailerOffer>();
-    for (const offer of fallbackOffers) chosen.set(storeKey(offer.storeName), offer);
-    for (const offer of liveOffers || []) chosen.set(storeKey(offer.storeName), offer);
-    return [...chosen.values()].sort((a, b) => Number(b.inStock) - Number(a.inStock) || ((a.price > 0 ? a.price : Infinity) - (b.price > 0 ? b.price : Infinity)));
-  }, [fallbackOffers, liveOffers]);
-  const validOffers = offers.filter((offer) => offer.inStock && offer.price > 0);
+    for (const offer of fallbackOffers) {
+      if (offer.matchClassification === 'incompatible_mismatch') continue;
+      chosen.set(storeKey(offer.storeName), offer);
+    }
+    // Overlay user-entered observations recorded in IndexedDB
+    const userObs = storedObservations
+      .filter((o) => o.sourceType === 'user_entered' && sanitizePrice(o.observedPrice) !== null)
+      .sort((a, b) => String(a.observedAt).localeCompare(String(b.observedAt)));
+
+    for (const obs of userObs) {
+      const existing = chosen.get(storeKey(obs.retailer));
+      chosen.set(storeKey(obs.retailer), {
+        storeId: storeKey(obs.retailer),
+        storeName: displayStore(obs.retailer),
+        price: obs.observedPrice!,
+        originalPrice: obs.originalMrp ?? existing?.originalPrice,
+        shippingFee: existing?.shippingFee ?? null,
+        isShippingDisclosed: existing?.isShippingDisclosed ?? false,
+        deliveryDays: existing?.deliveryDays ?? 'Check retailer',
+        inStock: obs.availability !== 'out_of_stock',
+        stockStatus: obs.availability === 'out_of_stock' ? 'Out of Stock' : 'In Stock',
+        purchaseUrl: obs.url || existing?.purchaseUrl || '',
+        sourceType: 'manually_curated',
+        lastUpdated: obs.observedAt ?? undefined,
+      });
+    }
+
+    for (const offer of workerOffers || []) {
+      chosen.set(storeKey(offer.storeName), offer);
+    }
+
+    return [...chosen.values()].sort((a, b) => {
+      const aValid = sanitizePrice(a.price) !== null && a.inStock;
+      const bValid = sanitizePrice(b.price) !== null && b.inStock;
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      const aP = sanitizePrice(a.price) ?? Infinity;
+      const bP = sanitizePrice(b.price) ?? Infinity;
+      return aP - bP;
+    });
+  }, [fallbackOffers, storedObservations, workerOffers]);
+
+  const validOffers = offers.filter(
+    (offer) => offer.inStock && sanitizePrice(offer.price) !== null
+  );
   const best = validOffers[0];
-  const highest = validOffers.length ? Math.max(...validOffers.map((offer) => offer.price)) : 0;
+  const highest = validOffers.length
+    ? Math.max(...validOffers.map((offer) => sanitizePrice(offer.price) ?? 0))
+    : 0;
 
-  return <section className="space-y-5 border-t border-rose-200/80 pt-8" id="retailer-price-comparison-section">
-    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-      <div>
-        <div className="flex flex-wrap items-center gap-2.5"><h2 className="font-editorial text-2xl font-bold text-espresso-950 sm:text-3xl">Retailer Price Intelligence</h2><span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${apiUnavailable ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-100 text-emerald-800'}`}><span className={`h-2 w-2 rounded-full ${isLoading ? 'animate-pulse bg-amber-500' : apiUnavailable ? 'bg-amber-500' : 'bg-emerald-500'}`} />{isLoading ? 'Checking live stores' : apiUnavailable ? 'Saved offers' : 'Live comparison'}</span></div>
-        <p className="mt-1 text-xs text-espresso-600 sm:text-sm">{apiUnavailable ? 'Live comparison is unavailable right now; showing saved retailer offers.' : `Prices for ${targetVariant}${liveUpdatedLabel ? ` • Snapshot: ${liveUpdatedLabel}` : ''}. Confirm stock and delivery at checkout.`}</p>
-      </div>
-      <div className="hidden shrink-0 items-center space-x-1.5 text-xs text-espresso-500 sm:flex"><ShieldCheck className="h-4 w-4 text-emerald-600" /><span>{offers.length} Indian retailer offers</span></div>
-    </div>
-
-    {best && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3"><div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-emerald-800">Best available price</p><p className="mt-0.5 text-sm font-semibold text-espresso-900">₹{best.price.toLocaleString('en-IN')} on {best.storeName}{highest > best.price ? ` · Save ₹${(highest - best.price).toLocaleString('en-IN')} vs highest in-stock offer` : ''}</p></div><button type="button" onClick={() => offers.forEach((offer) => window.open(getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl), '_blank', 'noopener,noreferrer'))} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-espresso-900 px-4 text-xs font-bold text-white hover:bg-espresso-950"><span>Open All Stores</span><ExternalLink className="h-3.5 w-3.5" /></button></div>}
-
-    {isLoading && <div aria-label="Loading live retailer comparisons" className="grid gap-3 sm:grid-cols-2">{[0,1,2,3].map((item) => <div key={item} className="h-28 animate-pulse rounded-3xl border border-rose-100 bg-white" />)}</div>}
-    {!offers.length && !isLoading && <div className="rounded-3xl border border-rose-100 bg-white p-8 text-center text-sm text-espresso-700"><Store className="mx-auto mb-2 h-5 w-5 text-rose-500" />No retailer offers are currently listed. Try again later.</div>}
-
-    <div className="space-y-3">
-      {offers.map((offer) => {
-        const retailerKey = storeKey(offer.storeName);
-        const fallbackHref = getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl);
-        const href = fallbackHref;
-        const isBestDeal = best?.storeId === offer.storeId && offer.inStock && offer.price > 0;
-        const savings = highest > offer.price && offer.inStock ? highest - offer.price : 0;
-        const discount = offer.originalPrice && offer.originalPrice > offer.price ? Math.round((offer.originalPrice - offer.price) / offer.originalPrice * 100) : 0;
-        const palette = STORE_PALETTES[retailerKey] || { text: 'text-espresso-800', bg: 'bg-ivory-100 border-rose-200' };
-        const hasPrice = offer.price > 0;
-        const searched = isProductSearchUrl(href);
-        return <div key={offer.storeId} className={`flex flex-col justify-between gap-4 rounded-3xl border p-4 transition-colors md:flex-row md:items-center sm:p-5 ${isBestDeal ? 'border-emerald-300 bg-emerald-50/40 shadow-luxury-card' : 'border-rose-100 bg-white shadow-soft-lift hover:border-rose-300'}`}>
-          <div className="min-w-0 flex-1 space-y-1.5"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-md border px-2.5 py-0.5 text-xs font-extrabold ${palette.bg} ${palette.text}`}>{offer.storeName}</span>{isBestDeal && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-0.5 text-xs font-bold text-white"><Crown className="h-3.5 w-3.5" />BEST DEAL</span>}{savings > 0 && <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">Save ₹{savings.toLocaleString('en-IN')}{discount ? ` · ${discount}% OFF` : ''}</span>}</div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-espresso-600"><span className={offer.inStock ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-600'}>{offer.inStock ? 'In Stock' : hasPrice ? 'Out of Stock' : 'Check Store'}</span><span>•</span><span>{targetVariant}</span><span>•</span><span className="inline-flex items-center gap-1 text-espresso-500"><Clock className="h-3 w-3" />{offer.sourceType === 'live' ? 'Live' : offer.sourceType === 'cached' ? 'Snapshot' : 'Catalogue'} · {offer.lastUpdated || liveUpdatedLabel || 'Recently checked'}</span></div>
+  return (
+    <section
+      className="space-y-5 border-t border-olive-200/80 pt-8"
+      id="retailer-price-comparison-section"
+    >
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-editorial text-2xl font-bold text-olive-950 sm:text-3xl">
+              Retailer Price Intelligence
+            </h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-olive-300 bg-olive-50 px-3 py-1 text-xs font-semibold text-olive-800">
+              <span className="h-2 w-2 rounded-full bg-olive-600" />
+              {workerOffers ? 'Synced Worker Offers' : 'Local Observations'}
+            </span>
           </div>
-          <div className="shrink-0 md:text-right">{hasPrice ? <><div className="flex items-baseline gap-2 md:justify-end"><span className="font-sans text-2xl font-black tabular-nums text-espresso-950">₹{offer.price.toLocaleString('en-IN')}</span>{offer.originalPrice && offer.originalPrice > offer.price && <span className="text-sm text-espresso-400 line-through tabular-nums">₹{offer.originalPrice.toLocaleString('en-IN')}</span>}</div>{discount > 0 && <span className="text-[11px] font-semibold text-emerald-700">{discount}% off MRP</span>}</> : <span className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-espresso-700">Check live on store</span>}</div>
-          <a href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-2xl px-5 py-3 text-xs font-bold tracking-wide shadow-xs transition-colors ${isBestDeal ? 'bg-espresso-900 text-ivory hover:bg-espresso-950' : 'border border-rose-200 bg-white text-espresso-800 hover:bg-rose-50'}`}><span>{searched ? `Search on ${offer.storeName}` : hasPrice ? `Buy on ${offer.storeName} at ₹${offer.price.toLocaleString('en-IN')}` : `Open ${offer.storeName}`}</span><ExternalLink className="h-3.5 w-3.5" /></a>
-        </div>;
-      })}
-    </div>
-  </section>;
+          <p className="mt-1 text-xs text-olive-700 sm:text-sm">
+            Local-first observations for {targetVariant}
+            {liveUpdatedLabel ? ` · Snapshot: ${liveUpdatedLabel}` : ''}. Provenance is labeled on
+            every offer.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {productId && (
+            <button
+              type="button"
+              onClick={() => setShowAddForm((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-olive-300 bg-white px-3.5 py-2 text-xs font-semibold text-olive-800 transition hover:bg-olive-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Log Price Observation
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleImportSnapshot()}
+            disabled={isSyncingSnapshot}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-olive-300 bg-ivory-200 px-3.5 py-2 text-xs font-semibold text-olive-900 transition hover:bg-ivory-300 disabled:opacity-60"
+          >
+            <Database className="h-3.5 w-3.5" />
+            {isSyncingSnapshot ? 'Importing...' : 'Import Local Snapshot'}
+          </button>
+          <button
+            type="button"
+            onClick={handleManualSyncWorker}
+            disabled={isSyncingWorker}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-olive-800 px-3.5 py-2 text-xs font-semibold text-ivory transition hover:bg-olive-900 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncingWorker ? 'animate-spin' : ''}`} />
+            {isSyncingWorker ? 'Syncing Worker...' : 'Optional Worker Sync'}
+          </button>
+        </div>
+      </div>
+
+      {workerStatusMsg && (
+        <div className="rounded-xl border border-olive-200 bg-ivory-200/70 px-4 py-2 text-xs text-olive-800">
+          {workerStatusMsg}
+        </div>
+      )}
+
+      {manualMsg && (
+        <div className="rounded-xl border border-terracotta-200 bg-terracotta-50 px-4 py-2 text-xs font-medium text-terracotta-800">
+          {manualMsg}
+        </div>
+      )}
+
+      {showAddForm && (
+        <form
+          onSubmit={handleSaveManualObservation}
+          className="flex flex-wrap items-end gap-3 rounded-2xl border border-olive-200 bg-white p-4 shadow-soft-lift"
+        >
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-olive-700 uppercase">
+              Retailer
+            </label>
+            <select
+              value={manualStore}
+              onChange={(e) => setManualStore(e.target.value)}
+              className="rounded-xl border border-olive-200 bg-ivory-100 px-3 py-2 text-xs font-medium text-olive-900"
+            >
+              <option value="Nykaa">Nykaa</option>
+              <option value="Tira">Tira</option>
+              <option value="Purplle">Purplle</option>
+              <option value="Amazon India">Amazon India</option>
+              <option value="Myntra">Myntra</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-olive-700 uppercase">
+              Observed Price (INR)
+            </label>
+            <input
+              type="number"
+              required
+              min={1}
+              step="1"
+              value={manualPrice}
+              onChange={(e) => setManualPrice(e.target.value)}
+              placeholder="e.g. 449"
+              className="w-36 rounded-xl border border-olive-200 bg-ivory-100 px-3 py-2 text-xs font-mono text-olive-900"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-xl bg-terracotta-500 px-4 py-2 text-xs font-semibold text-white hover:bg-terracotta-600"
+          >
+            Save to IndexedDB
+          </button>
+        </form>
+      )}
+
+      {best && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-olive-300 bg-olive-50/90 px-4 py-3">
+          <div>
+            <p className="text-[10px] font-bold tracking-[.12em] text-olive-800 uppercase">
+              Lowest In-Stock Stored Offer
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-olive-950">
+              <span className="price-numeric">{formatINR(best.price)}</span> on {best.storeName}
+              {highest > best.price && (
+                <>
+                  {' '}
+                  · Save <span className="price-numeric">{formatINR(highest - best.price)}</span>{' '}
+                  vs highest listed offer
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-olive-700">
+            <ShieldCheck className="h-4 w-4 text-olive-700" />
+            <span>{offers.length} Indian retailers tracked</span>
+          </div>
+        </div>
+      )}
+
+      {!offers.length && (
+        <div className="rounded-3xl border border-olive-200 bg-white p-8 text-center text-sm text-olive-700">
+          <Store className="mx-auto mb-2 h-5 w-5 text-terracotta-500" />
+          No compatible retailer offers recorded locally for this formulation.
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {offers.map((offer) => {
+          const cleanPrice = sanitizePrice(offer.price);
+          const discount = computeVerifiedDiscount(cleanPrice, offer.originalPrice);
+          const unitCost = computePricePerUnit(cleanPrice, targetVariant);
+          const safeHref = sanitizeExternalUrl(
+            getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl)
+          );
+          const isDirect = isDirectProductUrl(safeHref);
+          const isBestDeal =
+            Boolean(best) &&
+            storeKey(best!.storeName) === storeKey(offer.storeName) &&
+            offer.inStock &&
+            cleanPrice !== null;
+
+          const sourceInfo = classifySourceType(
+            offer.sourceType === 'manually_curated' ? 'user_entered' : offer.sourceType
+          );
+          const availability = normalizeAvailability(offer.inStock, offer.stockStatus);
+          const formattedDate = formatObservationDate(offer.lastUpdated);
+
+          return (
+            <div
+              key={`${offer.storeId}-${offer.storeName}`}
+              className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 transition sm:flex-row sm:items-center ${
+                isBestDeal
+                  ? 'border-olive-600 bg-olive-50/70 shadow-xs'
+                  : 'border-olive-200/80 bg-white'
+              }`}
+            >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-bold text-olive-950">{offer.storeName}</span>
+                  {isBestDeal && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-olive-800 px-2.5 py-0.5 text-[10px] font-bold text-ivory">
+                      <Crown className="h-3 w-3 text-terracotta-300" />
+                      Lowest Stored
+                    </span>
+                  )}
+                  <span className="rounded-full border border-olive-200 bg-ivory-200 px-2.5 py-0.5 text-[10px] font-semibold text-olive-800">
+                    {sourceInfo.label}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                      availability.status === 'in_stock'
+                        ? 'bg-olive-100 text-olive-800'
+                        : availability.status === 'out_of_stock'
+                          ? 'bg-terracotta-100 text-terracotta-800'
+                          : 'bg-ivory-200 text-olive-700'
+                    }`}
+                  >
+                    {availability.label}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-olive-700">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5 text-terracotta-500" />
+                    {formattedDate}
+                  </span>
+                  <span>
+                    {offer.shippingFee === 0
+                      ? 'Free delivery'
+                      : offer.shippingFee !== null
+                        ? `Shipping ${formatINR(offer.shippingFee)}`
+                        : 'Shipping undisclosed'}
+                  </span>
+                  {!isDirect && (
+                    <span className="text-[11px] text-terracotta-700">Search link fallback</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-5 sm:justify-end">
+                <div className="text-right">
+                  <div className="flex items-baseline justify-end gap-2">
+                    <span className="price-numeric text-xl font-bold text-olive-950">
+                      {formatINR(cleanPrice)}
+                    </span>
+                    {discount && (
+                      <span className="rounded-full bg-terracotta-500 px-2 py-0.5 text-[10px] font-bold text-white price-numeric">
+                        -{discount.percent}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-end gap-2 text-[11px] text-olive-600 price-numeric">
+                    {discount && offer.originalPrice && (
+                      <span className="line-through">{formatINR(offer.originalPrice)}</span>
+                    )}
+                    {unitCost && <span>{unitCost.formatted}</span>}
+                  </div>
+                </div>
+
+                {safeHref ? (
+                  <a
+                    href={safeHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-olive-800 px-4 py-2.5 text-xs font-semibold text-ivory transition hover:bg-olive-950"
+                  >
+                    <span>{isDirect ? 'Visit Store' : 'Search Store'}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                ) : (
+                  <span className="rounded-xl border border-olive-200 px-3 py-2 text-xs text-olive-500">
+                    URL unavailable
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }

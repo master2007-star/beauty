@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import {
+  computePricePerUnit,
+  computeVerifiedDiscount,
+  formatINR,
+  formatObservationDate,
+  normalizeAvailability,
+  parseValidDate,
+  sanitizeExternalUrl,
+  sanitizePrice,
+} from '../validation';
+
+describe('validation.ts — Price, Discount, Date & Integrity Guards', () => {
+  it('sanitizes valid positive INR prices and rejects NaN, negative, zero, and null values', () => {
+    expect(sanitizePrice(465)).toBe(465);
+    expect(sanitizePrice('599')).toBe(599);
+    expect(sanitizePrice(0)).toBeNull();
+    expect(sanitizePrice(-120)).toBeNull();
+    expect(sanitizePrice(Number.NaN)).toBeNull();
+    expect(sanitizePrice(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(sanitizePrice(undefined)).toBeNull();
+
+    expect(formatINR(465)).toBe('₹465');
+    expect(formatINR(-10)).toBe('Price unavailable');
+    expect(formatINR(Number.NaN)).toBe('Price unavailable');
+  });
+
+  it('only computes verified discounts when both price and MRP are valid and MRP > price', () => {
+    expect(computeVerifiedDiscount(465, 595)).toEqual({ amount: 130, percent: 22 });
+    expect(computeVerifiedDiscount(500, 500)).toBeNull();
+    expect(computeVerifiedDiscount(600, 500)).toBeNull();
+    expect(computeVerifiedDiscount(465, undefined)).toBeNull();
+    expect(computeVerifiedDiscount(465, Number.NaN)).toBeNull();
+    expect(computeVerifiedDiscount(0, 595)).toBeNull();
+  });
+
+  it('computes dynamic price per gram/ml accurately and handles invalid sizes safely', () => {
+    expect(computePricePerUnit(465, '50 g')?.formatted).toBe('₹9.30 / g');
+    expect(computePricePerUnit(599, '30 ml')?.formatted).toBe('₹19.97 / ml');
+    expect(computePricePerUnit(0, '50 g')).toBeNull();
+    expect(computePricePerUnit(465, 'Free size')).toBeNull();
+  });
+
+  it('rejects relative, malformed, and invalid timestamps with "Date unavailable"', () => {
+    expect(parseValidDate('10 mins ago')).toBeNull();
+    expect(parseValidDate('Just now')).toBeNull();
+    expect(parseValidDate('invalid-date')).toBeNull();
+    expect(parseValidDate('')).toBeNull();
+    expect(parseValidDate(undefined)).toBeNull();
+    expect(parseValidDate(new Date('not-a-date'))).toBeNull();
+
+    expect(formatObservationDate('10 mins ago')).toBe('Date unavailable');
+    expect(formatObservationDate('not-a-date')).toBe('Date unavailable');
+    expect(formatObservationDate('2026-10-30')).toContain('2026');
+    expect(formatObservationDate('29 Nov 2026, 06:30 PM IST')).toContain('2026');
+  });
+
+  it('enforces explicit unknown availability and sanitizes URLs safely', () => {
+    expect(normalizeAvailability(undefined, undefined)).toEqual({
+      status: 'unknown',
+      label: 'Availability unknown',
+    });
+    expect(normalizeAvailability(false)).toEqual({
+      status: 'out_of_stock',
+      label: 'Out of Stock',
+    });
+    expect(sanitizeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeExternalUrl('https://www.nykaa.com/product')).toBe(
+      'https://www.nykaa.com/product'
+    );
+  });
+});

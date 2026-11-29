@@ -6,6 +6,7 @@ import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
 import { OfficialProductLink } from './OfficialProductLink';
 import { usePriceTracker } from '../hooks/usePriceTracker';
+import { computePricePerUnit, computeVerifiedDiscount, formatINR, sanitizePrice } from '../lib/validation';
 
 interface ProductCardProps {
   product: Product;
@@ -31,16 +32,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const targetPrice = getTargetPrice(product.id);
   const targetReached = isTargetReached(product.id);
 
-  // Find lowest price store
-  const lowestOffer = product.storeOffers.reduce(
-    (min, o) => (o.price < min.price ? o : min),
-    product.storeOffers[0]
-  );
-  const savingsAmount = product.originalPrice ? product.originalPrice - product.price : 0;
-  const savingsPct =
-    product.originalPrice && product.originalPrice > product.price
-      ? Math.round((savingsAmount / product.originalPrice) * 100)
-      : 0;
+  // Find lowest in-stock valid price store
+  const validOffers = product.storeOffers.filter((o) => sanitizePrice(o.price) !== null);
+  const lowestOffer =
+    validOffers.reduce(
+      (min, o) => ((sanitizePrice(o.price) ?? Infinity) < (sanitizePrice(min?.price) ?? Infinity) ? o : min),
+      validOffers[0]
+    ) ?? product.storeOffers[0];
+  const discountCalc = computeVerifiedDiscount(product.price, product.originalPrice);
+  const savingsAmount = discountCalc?.amount ?? 0;
+  const savingsPct = discountCalc?.percent ?? 0;
+  const unitPrice = computePricePerUnit(product.price, product.quantity);
   const hasAlternative = Boolean(product.dupeId);
   const productUrl = `/product/${product.slug || product.id}`;
 
@@ -152,7 +154,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             {product.brandTier}
           </span>
           <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/85 text-espresso-600 border border-rose-100 backdrop-blur-xs">
-            {product.priceStatus === 'live' ? 'Live Price' : 'Verified Price'}
+            {product.priceStatus === 'live' ? 'Synced Snapshot' : 'Catalog Baseline'}
           </span>
         </div>
       </div>
@@ -207,18 +209,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <div className="pt-3 mt-3 border-t border-rose-100/70">
           <div className="flex items-baseline justify-between">
             <div>
-              <span className="text-[11px] text-espresso-400 block font-normal">
-                {product.priceStatus ? 'Current lowest price' : 'Lowest live price'}
+              <span className="text-[11px] text-olive-600 block font-normal">
+                {lowestOffer?.sourceType === 'verified_live' || lowestOffer?.sourceType === 'live'
+                  ? 'Verified lowest price'
+                  : 'Lowest stored offer'}
+                {unitPrice ? ` · ${unitPrice.formatted}` : ''}
               </span>
               <div className="flex items-baseline space-x-2">
-                <span className="text-xl font-extrabold text-espresso-900 font-sans tabular-nums">
-                  {product.price > 0
-                    ? `₹${product.price.toLocaleString('en-IN')}`
-                    : 'Price unavailable'}
+                <span className="text-xl font-extrabold text-espresso-900 font-mono tabular-nums">
+                  {formatINR(product.price)}
                 </span>
-                {product.originalPrice && product.originalPrice > product.price && (
-                  <span className="text-xs text-espresso-400 line-through tabular-nums">
-                    ₹{product.originalPrice.toLocaleString('en-IN')}
+                {discountCalc && product.originalPrice && (
+                  <span className="text-xs text-espresso-400 line-through font-mono tabular-nums">
+                    {formatINR(product.originalPrice)}
                   </span>
                 )}
               </div>
@@ -226,8 +229,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
             {/* Savings percentage pill */}
             {savingsPct > 0 && (
-              <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 shadow-2xs">
-                Save ₹{savingsAmount.toLocaleString('en-IN')} • {savingsPct}% OFF
+              <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 shadow-2xs price-numeric">
+                Save {formatINR(savingsAmount)} • {savingsPct}% OFF
               </span>
             )}
           </div>
@@ -236,7 +239,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {isTracked && targetPrice && !targetReached && (
             <div className="mt-2 flex items-center justify-between text-[11px] text-amber-800 bg-amber-50/80 px-2.5 py-1 rounded-lg border border-amber-200/80">
               <span>Your Alert Target:</span>
-              <span className="font-bold">₹{targetPrice.toLocaleString('en-IN')}</span>
+              <span className="font-bold price-numeric">{formatINR(targetPrice)}</span>
             </div>
           )}
 

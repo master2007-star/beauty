@@ -1,0 +1,291 @@
+import { z } from 'zod';
+import type {
+  AvailabilityStatus,
+  ObservationSourceType,
+  Product,
+  RetailerOffer,
+  VerificationStatus,
+} from '../types';
+
+export const ObservationSourceTypeSchema = z.enum([
+  'verified_retailer',
+  'imported_historical',
+  'user_entered',
+  'sample_demo',
+  'unknown',
+]);
+
+export const VerificationStatusSchema = z.enum([
+  'verified',
+  'imported',
+  'self_reported',
+  'sample',
+  'unverified',
+]);
+
+export const AvailabilityStatusSchema = z.enum([
+  'in_stock',
+  'limited_stock',
+  'out_of_stock',
+  'unknown',
+]);
+
+export const PriceObservationSchema = z.object({
+  id: z.string().min(1),
+  productId: z.string().min(1),
+  retailer: z.string().min(1),
+  observedPrice: z.number().finite().positive().nullable(),
+  originalMrp: z.number().finite().positive().nullable().optional(),
+  currency: z.literal('INR'),
+  observedAt: z.string().nullable(),
+  sourceType: ObservationSourceTypeSchema,
+  verificationStatus: VerificationStatusSchema,
+  availability: AvailabilityStatusSchema,
+  variant: z.string().optional(),
+  url: z.string().nullable().optional(),
+  note: z.string().optional(),
+});
+
+export const WishlistItemSchema = z.object({
+  productId: z.string().min(1),
+  addedAt: z.string().min(1),
+  targetPrice: z.number().finite().positive().nullable(),
+  alertEnabled: z.boolean(),
+  note: z.string().optional(),
+});
+
+export const ProductCatalogSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  brand: z.string().min(1),
+  category: z.enum(['skincare', 'makeup', 'haircare', 'bodycare']),
+  quantity: z.string().min(1),
+  price: z.number().finite().nonnegative(),
+  originalPrice: z.number().finite().positive().optional(),
+  barcode: z.string().optional(),
+});
+
+/**
+ * Validate positive finite monetary values in INR. Returns null for missing/invalid/NaN/negative prices.
+ */
+export function sanitizePrice(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num * 100) / 100;
+}
+
+export function formatINR(value: unknown): string {
+  const valid = sanitizePrice(value);
+  if (valid === null) return 'Price unavailable';
+  const rounded = Number.isInteger(valid) ? valid : Math.round(valid);
+  return `₹${rounded.toLocaleString('en-IN')}`;
+}
+
+/**
+ * Strictly parse ISO dates or well-formed date strings.
+ * Rejects relative text ("10 mins ago", "Just now") and Invalid Dates.
+ */
+export function parseValidDate(input: unknown): Date | null {
+  if (input instanceof Date) {
+    return Number.isNaN(input.getTime()) ? null : input;
+  }
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input) || input <= 0) return null;
+    const d = new Date(input);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  // Reject vague or relative strings that cannot anchor a historical point
+  if (/ago|just now|recent|today|yesterday|unknown|unavailable|n\/a/i.test(trimmed)) {
+    return null;
+  }
+
+  // Require at least a 4-digit year so arbitrary strings like "123" don't parse into 1970
+  if (!/\b(19|20)\d{2}\b/.test(trimmed)) {
+    return null;
+  }
+
+  // Handle "DD Mon YYYY, HH:MM AM/PM IST" cleanly by replacing trailing " IST" with "+05:30"
+  const normalized = trimmed.replace(/\s+IST$/i, ' +0530');
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  const year = parsed.getUTCFullYear();
+  if (year < 2020 || year > 2100) return null;
+  return parsed;
+}
+
+export function toIsoOrNull(input: unknown): string | null {
+  const d = parseValidDate(input);
+  return d ? d.toISOString() : null;
+}
+
+export function formatObservationDate(input: unknown): string {
+  const d = parseValidDate(input);
+  if (!d) return 'Date unavailable';
+  return d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/**
+ * Only calculates verified discounts when BOTH price and MRP are positive, finite, and MRP > price.
+ */
+export function computeVerifiedDiscount(
+  priceInput: unknown,
+  mrpInput: unknown
+): { amount: number; percent: number } | null {
+  const price = sanitizePrice(priceInput);
+  const mrp = sanitizePrice(mrpInput);
+  if (price === null || mrp === null || mrp <= price) {
+    return null;
+  }
+  const amount = Math.round(mrp - price);
+  const percent = Math.round(((mrp - price) / mrp) * 100);
+  if (amount <= 0 || percent <= 0 || percent >= 100) return null;
+  return { amount, percent };
+}
+
+export interface ParsedQuantity {
+  amount: number;
+  unit: 'g' | 'ml';
+  raw: string;
+}
+
+export function parseQuantityUnit(quantity: unknown): ParsedQuantity | null {
+  if (typeof quantity !== 'string') return null;
+  const match = quantity.trim().match(/(\d+(?:\.\d+)?)\s*(ml|g|gm|grams?)\b/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const rawUnit = match[2].toLowerCase();
+  const unit: 'g' | 'ml' = rawUnit.startsWith('g') ? 'g' : 'ml';
+  return { amount, unit, raw: `${amount} ${unit}` };
+}
+
+export function computePricePerUnit(
+  priceInput: unknown,
+  quantityInput: unknown
+): { perUnit: number; unit: 'g' | 'ml'; formatted: string } | null {
+  const price = sanitizePrice(priceInput);
+  const qty = parseQuantityUnit(quantityInput);
+  if (price === null || !qty) return null;
+  const perUnit = Math.round((price / qty.amount) * 100) / 100;
+  return {
+    perUnit,
+    unit: qty.unit,
+    formatted: `₹${perUnit.toFixed(2)} / ${qty.unit}`,
+  };
+}
+
+export function sanitizeExternalUrl(url: unknown): string | null {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeAvailability(
+  inStock: unknown,
+  stockStatus?: unknown
+): { status: AvailabilityStatus; label: string } {
+  if (typeof stockStatus === 'string') {
+    const lower = stockStatus.trim().toLowerCase();
+    if (lower.includes('out of stock')) return { status: 'out_of_stock', label: 'Out of Stock' };
+    if (lower.includes('limited')) return { status: 'limited_stock', label: 'Limited Stock' };
+    if (lower.includes('in stock')) return { status: 'in_stock', label: 'In Stock' };
+    if (lower.includes('unknown') || lower.includes('unavailable')) {
+      return { status: 'unknown', label: 'Availability unknown' };
+    }
+  }
+  if (inStock === true) return { status: 'in_stock', label: 'In Stock' };
+  if (inStock === false) return { status: 'out_of_stock', label: 'Out of Stock' };
+  return { status: 'unknown', label: 'Availability unknown' };
+}
+
+export function classifySourceType(raw?: string): {
+  sourceType: ObservationSourceType;
+  verificationStatus: VerificationStatus;
+  label: string;
+} {
+  switch (raw) {
+    case 'live':
+    case 'verified_live':
+    case 'verified_retailer':
+      return {
+        sourceType: 'verified_retailer',
+        verificationStatus: 'verified',
+        label: 'Verified retailer observation',
+      };
+    case 'cached':
+    case 'partner_feed':
+    case 'imported_historical':
+      return {
+        sourceType: 'imported_historical',
+        verificationStatus: 'imported',
+        label: 'Imported historical observation',
+      };
+    case 'user_entered':
+      return {
+        sourceType: 'user_entered',
+        verificationStatus: 'self_reported',
+        label: 'User-entered price',
+      };
+    case 'demo':
+    case 'manually_curated':
+    case 'sample_demo':
+      return {
+        sourceType: 'sample_demo',
+        verificationStatus: 'sample',
+        label: 'Sample catalogue baseline',
+      };
+    default:
+      return {
+        sourceType: 'unknown',
+        verificationStatus: 'unverified',
+        label: 'Unknown source',
+      };
+  }
+}
+
+export function isDirectProductUrl(url: string | null): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    // Retailer search pages (/search?q= or /s?k=) are search fallbacks, not direct SKU pages
+    if (parsed.pathname.includes('/search') || (parsed.pathname === '/s' && parsed.searchParams.has('k'))) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function extractGtinFromProduct(product: Product): string | undefined {
+  if (product.barcode && /^\d{8,14}$/.test(product.barcode.trim())) {
+    return product.barcode.trim();
+  }
+  if (product.officialUrl) {
+    const match = product.officialUrl.match(/\b(\d{13}|\d{12}|\d{8})\b/);
+    if (match) return match[1];
+  }
+  return undefined;
+}
+
+export function isOfferSearchFallback(offer: RetailerOffer): boolean {
+  const safe = sanitizeExternalUrl(offer.purchaseUrl);
+  return !isDirectProductUrl(safe);
+}

@@ -2,8 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 
-import { useCatalogue } from '../context/PriceContext';
+import { useCatalogue } from '../hooks/useCatalogue';
 import { CATEGORIES_DATA } from '../data/categories';
+import { searchProductsLocal } from '../lib/matching';
+import { computeVerifiedDiscount, sanitizePrice } from '../lib/validation';
 import type { Product, ProductCategory, Subcategory } from '../types';
 
 import { Hero } from '../components/Hero';
@@ -67,7 +69,11 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
 
   // Filter & Sort Products
   const filteredProducts = useMemo(() => {
-    return PRODUCTS_DATA.filter((product) => {
+    const basePool = searchQuery.trim()
+      ? searchProductsLocal(PRODUCTS_DATA, searchQuery)
+      : PRODUCTS_DATA;
+
+    return basePool.filter((product) => {
       if (activeCategory !== 'all' && product.category !== activeCategory) return false;
       if (activeSubcategory !== 'all' && product.subcategory !== activeSubcategory) return false;
       if (selectedBrand !== 'all' && product.brand !== selectedBrand) return false;
@@ -78,7 +84,7 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
             (o.storeId.toLowerCase() === selectedStore ||
               o.storeName.toLowerCase().includes(selectedStore)) &&
             o.inStock &&
-            o.price > 0
+            sanitizePrice(o.price) !== null
         );
         if (!hasStore) return false;
       }
@@ -93,32 +99,21 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
         }
       }
 
-      if (selectedBudget === 'under-500' && product.price > 500) return false;
-      if (selectedBudget === '500-1000' && (product.price < 500 || product.price > 1000)) return false;
-      if (selectedBudget === '1000-2500' && (product.price < 1000 || product.price > 2500)) return false;
-      if (selectedBudget === 'above-2500' && product.price < 2500) return false;
+      const validPrice = sanitizePrice(product.price);
+      if (selectedBudget === 'under-500' && (validPrice === null || validPrice > 500)) return false;
+      if (selectedBudget === '500-1000' && (validPrice === null || validPrice < 500 || validPrice > 1000)) return false;
+      if (selectedBudget === '1000-2500' && (validPrice === null || validPrice < 1000 || validPrice > 2500)) return false;
+      if (selectedBudget === 'above-2500' && (validPrice === null || validPrice < 2500)) return false;
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchesName = product.name.toLowerCase().includes(q);
-        const matchesBrand = product.brand.toLowerCase().includes(q);
-        const matchesCategory = product.category.toLowerCase().includes(q);
-        const matchesSubcat = product.subcategory.toLowerCase().includes(q);
-        const matchesIngredients = product.keyIngredients.some((i) => i.toLowerCase().includes(q));
-        const matchesSkin = product.skinType ? product.skinType.toLowerCase().includes(q) : false;
-        if (!matchesName && !matchesBrand && !matchesCategory && !matchesSubcat && !matchesIngredients && !matchesSkin) {
-          return false;
-        }
-      }
       return true;
     }).sort((a, b) => {
-      if (sortBy === 'price-asc') return a.price - b.price;
-      if (sortBy === 'price-desc') return b.price - a.price;
+      if (sortBy === 'price-asc') return (sanitizePrice(a.price) ?? Infinity) - (sanitizePrice(b.price) ?? Infinity);
+      if (sortBy === 'price-desc') return (sanitizePrice(b.price) ?? 0) - (sanitizePrice(a.price) ?? 0);
       if (sortBy === 'name-asc') return a.name.localeCompare(b.name);
       if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
       if (sortBy === 'best-deal') {
-        const aScore = a.dealScore || (a.originalPrice ? a.originalPrice - a.price : 0);
-        const bScore = b.dealScore || (b.originalPrice ? b.originalPrice - b.price : 0);
+        const aScore = a.dealScore ?? computeVerifiedDiscount(a.price, a.originalPrice)?.percent ?? 0;
+        const bScore = b.dealScore ?? computeVerifiedDiscount(b.price, b.originalPrice)?.percent ?? 0;
         return bScore - aScore;
       }
       return (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0);
@@ -126,7 +121,9 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
   }, [PRODUCTS_DATA, activeCategory, activeSubcategory, selectedBrand, selectedStore, selectedSkinType, selectedBudget, searchQuery, sortBy]);
 
   const bestDeals = useMemo(() => {
-    return PRODUCTS_DATA.filter((p) => p.isBestDeal || (p.originalPrice && p.originalPrice > p.price));
+    return PRODUCTS_DATA.filter(
+      (p) => p.isBestDeal || computeVerifiedDiscount(p.price, p.originalPrice) !== null
+    );
   }, [PRODUCTS_DATA]);
 
   const scrollToSection = (sectionId: string) => {

@@ -14,7 +14,7 @@ import {
   Clock,
   X,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import type { Routine, RoutineItem } from '../types';
 import {
   getUserRoutines,
@@ -28,7 +28,7 @@ export const RoutinesPage: React.FC = () => {
 
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [activeRoutineType, setActiveRoutineType] = useState<'AM' | 'PM'>('AM');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(user));
   const [disclaimer, setDisclaimer] = useState<string>('');
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -56,12 +56,19 @@ export const RoutinesPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      loadRoutines();
-    } else {
+    if (!user) return;
+    let active = true;
+    void getUserRoutines().then((res) => {
+      if (!active) return;
+      if (res.error) setActionError(res.error);
+      if (res.routines) setRoutines(res.routines);
+      if (res.disclaimer) setDisclaimer(res.disclaimer);
       setLoading(false);
-    }
-  }, [user, loadRoutines]);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const activeRoutine = routines.find((r) => r.routine_type === activeRoutineType) || routines[0];
 

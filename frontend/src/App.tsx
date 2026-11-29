@@ -1,37 +1,75 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 
-import { PriceProvider, useCatalogue } from './context/PriceContext';
+import { PriceProvider } from './context/PriceContext';
+import { useCatalogue } from './hooks/useCatalogue';
 import type { Product, ProductCategory, Subcategory } from './types';
 
-// Context
+// Context & Hooks
 import { AuthProvider } from './context/AuthContext';
-
-// Hooks
+import { useAuth } from './hooks/useAuth';
 import { useWishlist } from './hooks/useWishlist';
 import { usePriceTracker, PriceTrackerProvider } from './hooks/usePriceTracker';
 
-// Components & Pages
+// Core Above-The-Fold Shell
 import { Navbar } from './components/Navbar';
 import { ScrollToTop } from './components/ScrollToTop';
-import { WishlistDrawer } from './components/WishlistDrawer';
-import { ProductDetailModal } from './components/ProductDetailModal';
-import { PriceTrackingModal } from './components/PriceTrackingModal';
-import { UniversalSearchModal } from './components/UniversalSearchModal';
-import { AuthModal } from './components/AuthModal';
 import { Footer } from './components/Footer';
-
 import { DiscoveryHomePage } from './pages/DiscoveryHomePage';
-import { ProductDetailPage } from './pages/ProductDetailPage';
-import { WatchlistPage } from './pages/WatchlistPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { RoutinesPage } from './pages/RoutinesPage';
-import { NotFoundPage } from './pages/NotFoundPage';
+
+// Lazy-Loaded Routes & Interactive Modals/Drawers
+const ProductDetailPage = lazy(() =>
+  import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
+);
+const CompareProductsPage = lazy(() =>
+  import('./pages/CompareProductsPage').then((m) => ({ default: m.CompareProductsPage }))
+);
+const WatchlistPage = lazy(() =>
+  import('./pages/WatchlistPage').then((m) => ({ default: m.WatchlistPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const RoutinesPage = lazy(() =>
+  import('./pages/RoutinesPage').then((m) => ({ default: m.RoutinesPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
+const WishlistDrawer = lazy(() =>
+  import('./components/WishlistDrawer').then((m) => ({ default: m.WishlistDrawer }))
+);
+const ProductDetailModal = lazy(() =>
+  import('./components/ProductDetailModal').then((m) => ({ default: m.ProductDetailModal }))
+);
+const PriceTrackingModal = lazy(() =>
+  import('./components/PriceTrackingModal').then((m) => ({ default: m.PriceTrackingModal }))
+);
+const UniversalSearchModal = lazy(() =>
+  import('./components/UniversalSearchModal').then((m) => ({ default: m.UniversalSearchModal }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const BarcodeScannerModal = lazy(() =>
+  import('./components/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
+);
+const BeautyAssistantDrawer = lazy(() =>
+  import('./components/BeautyAssistantDrawer').then((m) => ({ default: m.BeautyAssistantDrawer }))
+);
+
+const RouteLoadingFallback = (
+  <div className="min-h-[50vh] flex items-center justify-center p-12 text-xs text-olive-700">
+    Loading page…
+  </div>
+);
 
 export const AppContent: React.FC = () => {
   const { products: PRODUCTS_DATA } = useCatalogue();
+  const { isAuthModalOpen } = useAuth();
   const navigate = useNavigate();
+
   // Navigation & Filter State
   const [activeCategory, setActiveCategory] = useState<ProductCategory | 'all'>('all');
   const [activeSubcategory, setActiveSubcategory] = useState<Subcategory | 'all'>('all');
@@ -42,6 +80,8 @@ export const AppContent: React.FC = () => {
   const [wishlistDrawerTab, setWishlistDrawerTab] = useState<'watchlist' | 'alerts'>('watchlist');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchInitialQuery, setSearchInitialQuery] = useState('');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [trackingProductForModal, setTrackingProductForModal] = useState<Product | null>(null);
 
   // Hooks
@@ -86,6 +126,8 @@ export const AppContent: React.FC = () => {
           setSearchInitialQuery('');
           setIsSearchOpen(true);
         }}
+        onOpenScanner={() => setIsScannerOpen(true)}
+        onOpenAssistant={() => setIsAssistantOpen(true)}
         onSelectCategory={(cat) => {
           setActiveCategory(cat);
           setActiveSubcategory('all');
@@ -96,120 +138,151 @@ export const AppContent: React.FC = () => {
 
       {/* Dynamic Route View */}
       <div className="flex-1 pt-[var(--site-header-height,5rem)]">
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <DiscoveryHomePage
-                wishlist={wishlist}
-                toggleWishlist={toggleWishlist}
-                isWishlisted={isWishlisted}
-                onSelectProduct={(p) => {
-                  const route = p.slug || p.id;
-                  try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
-                  navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
-                }}
-                activeCategory={activeCategory}
-                setActiveCategory={setActiveCategory}
-                activeSubcategory={activeSubcategory}
-                setActiveSubcategory={setActiveSubcategory}
-                onOpenUniversalSearch={(q) => {
-                  setSearchInitialQuery(q || '');
-                  setIsSearchOpen(true);
-                }}
-                onOpenPriceTracker={(p) => setTrackingProductForModal(p)}
-              />
-            }
-          />
+        <Suspense fallback={RouteLoadingFallback}>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <DiscoveryHomePage
+                  wishlist={wishlist}
+                  toggleWishlist={toggleWishlist}
+                  isWishlisted={isWishlisted}
+                  onSelectProduct={(p) => {
+                    const route = p.slug || p.id;
+                    try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
+                    navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
+                  }}
+                  activeCategory={activeCategory}
+                  setActiveCategory={setActiveCategory}
+                  activeSubcategory={activeSubcategory}
+                  setActiveSubcategory={setActiveSubcategory}
+                  onOpenUniversalSearch={(q) => {
+                    setSearchInitialQuery(q || '');
+                    setIsSearchOpen(true);
+                  }}
+                  onOpenPriceTracker={(p) => setTrackingProductForModal(p)}
+                />
+              }
+            />
 
-          <Route path="/product/:slugOrId" element={<ProductDetailPage />} />
-
-          <Route path="/watchlist" element={<WatchlistPage />} />
-
-          <Route path="/profile" element={<ProfilePage />} />
-
-          <Route path="/routines" element={<RoutinesPage />} />
-
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+            <Route path="/product/:slugOrId" element={<ProductDetailPage />} />
+            <Route path="/compare" element={<CompareProductsPage />} />
+            <Route path="/watchlist" element={<WatchlistPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/routines" element={<RoutinesPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </div>
 
       {/* Slide-out Wishlist & Price Alerts Drawer */}
       <AnimatePresence>
         {isWishlistOpen && (
-          <WishlistDrawer
-            isOpen={isWishlistOpen}
-            onClose={() => setIsWishlistOpen(false)}
-            initialTab={wishlistDrawerTab}
-            wishlistIds={wishlist}
-            allProducts={PRODUCTS_DATA}
-            onRemoveFromWishlist={toggleWishlist}
-            onClearWishlist={clearWishlist}
-            onViewProduct={(p) => {
-              setIsWishlistOpen(false);
-              navigate(`/product/${p.slug || p.id}`);
-            }}
-            onExploreProducts={() => {
-              setIsWishlistOpen(false);
-              scrollToSection('catalog');
-            }}
-            onOpenPriceTrackerModal={(p) => setTrackingProductForModal(p)}
-          />
+          <Suspense fallback={null}>
+            <WishlistDrawer
+              isOpen={isWishlistOpen}
+              onClose={() => setIsWishlistOpen(false)}
+              initialTab={wishlistDrawerTab}
+              wishlistIds={wishlist}
+              allProducts={PRODUCTS_DATA}
+              onRemoveFromWishlist={toggleWishlist}
+              onClearWishlist={clearWishlist}
+              onViewProduct={(p) => {
+                setIsWishlistOpen(false);
+                navigate(`/product/${p.slug || p.id}`);
+              }}
+              onExploreProducts={() => {
+                setIsWishlistOpen(false);
+                scrollToSection('catalog');
+              }}
+              onOpenPriceTrackerModal={(p) => setTrackingProductForModal(p)}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 
       {/* 5-Store Universal Quick-Compare Search Modal */}
       <AnimatePresence>
         {isSearchOpen && (
-          <UniversalSearchModal
-            isOpen={isSearchOpen}
-            onClose={() => setIsSearchOpen(false)}
-            initialQuery={searchInitialQuery}
-            onSelectProduct={(p) => {
-              const route = p.slug || p.id;
-              try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
-              navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
-            }}
-          />
+          <Suspense fallback={null}>
+            <UniversalSearchModal
+              isOpen={isSearchOpen}
+              onClose={() => setIsSearchOpen(false)}
+              initialQuery={searchInitialQuery}
+              onSelectProduct={(p) => {
+                const route = p.slug || p.id;
+                try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
+                navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
+              }}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 
       {/* Price-Drop Alert & Target Price Modal */}
       <AnimatePresence>
         {trackingProductForModal && (
-          <PriceTrackingModal
-            isOpen={Boolean(trackingProductForModal)}
-            onClose={() => setTrackingProductForModal(null)}
-            product={trackingProductForModal}
-            existingRecord={getTrackedRecord(trackingProductForModal.id)}
-            onSaveTarget={(target, note) => {
-              startTracking(trackingProductForModal.id, target, note);
-            }}
-            onRemoveTracking={() => {
-              stopTracking(trackingProductForModal.id);
-            }}
-          />
+          <Suspense fallback={null}>
+            <PriceTrackingModal
+              isOpen={Boolean(trackingProductForModal)}
+              onClose={() => setTrackingProductForModal(null)}
+              product={trackingProductForModal}
+              existingRecord={getTrackedRecord(trackingProductForModal.id)}
+              onSaveTarget={(target, note) => {
+                startTracking(trackingProductForModal.id, target, note);
+              }}
+              onRemoveTracking={() => {
+                stopTracking(trackingProductForModal.id);
+              }}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 
       {/* Quick Product Detail Modal (for comparison triggers) */}
       <AnimatePresence>
         {selectedProduct && (
-          <ProductDetailModal
-            product={
-              PRODUCTS_DATA.find((product) => product.id === selectedProduct.id) ||
-              selectedProduct
-            }
-            onClose={() => setSelectedProduct(null)}
-            isWishlisted={isWishlisted(selectedProduct.id)}
-            onToggleWishlist={toggleWishlist}
-            onSelectAlternative={handleSelectAlternativeProduct}
-          />
+          <Suspense fallback={null}>
+            <ProductDetailModal
+              product={
+                PRODUCTS_DATA.find((product) => product.id === selectedProduct.id) ||
+                selectedProduct
+              }
+              onClose={() => setSelectedProduct(null)}
+              isWishlisted={isWishlisted(selectedProduct.id)}
+              onToggleWishlist={toggleWishlist}
+              onSelectAlternative={handleSelectAlternativeProduct}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 
       {/* Auth Modal (Sign In / Register) */}
-      <AuthModal />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal />
+        </Suspense>
+      )}
+
+      {/* On-Device ZXing Barcode Scanner Modal */}
+      {isScannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            isOpen={isScannerOpen}
+            onClose={() => setIsScannerOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Local Rule-Based AI Beauty Assistant Drawer */}
+      {isAssistantOpen && (
+        <Suspense fallback={null}>
+          <BeautyAssistantDrawer
+            isOpen={isAssistantOpen}
+            onClose={() => setIsAssistantOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Global Editorial Footer */}
       <Footer />
@@ -219,16 +292,18 @@ export const AppContent: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <ScrollToTop />
-      <AuthProvider>
-        <PriceProvider>
-          <PriceTrackerProvider>
-            <AppContent />
-          </PriceTrackerProvider>
-        </PriceProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <ScrollToTop />
+        <AuthProvider>
+          <PriceProvider>
+            <PriceTrackerProvider>
+              <AppContent />
+            </PriceTrackerProvider>
+          </PriceProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </MotionConfig>
   );
 };
 

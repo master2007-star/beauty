@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Tag, Sparkles, ArrowRight, Heart } from 'lucide-react';
+import { computeVerifiedDiscount, formatINR, formatObservationDate } from '../lib/validation';
 import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
 
@@ -39,7 +40,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
           <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-champagne-100/80 border border-champagne-300/80 text-espresso-700 text-xs shrink-0 self-start md:self-auto">
             <Sparkles className="w-4 h-4 text-rose-600 shrink-0" />
             <span className="font-medium">
-              <strong>LIVE VERIFIED:</strong> Real-time price tracking and comparison across Indian beauty retailers.
+              <strong>STORED CATALOGUE DEALS:</strong> Local INR discount verification across tracked Indian beauty retailers.
             </span>
           </div>
         </div>
@@ -47,8 +48,11 @@ export const DealSection: React.FC<DealSectionProps> = ({
         {/* Deals Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {deals.slice(0, 6).map((deal, idx) => {
-            const savings = deal.originalPrice ? deal.originalPrice - deal.price : 0;
-            const savingsPct = deal.originalPrice ? Math.round((savings / deal.originalPrice) * 100) : 0;
+            const discount = computeVerifiedDiscount(deal.price, deal.originalPrice);
+            const savingsPct = discount?.percent ?? 0;
+            const expiryFormatted = deal.dealExpiresAt
+              ? formatObservationDate(deal.dealExpiresAt)
+              : null;
             const wish = isWishlisted(deal.id);
 
             return (
@@ -110,11 +114,11 @@ export const DealSection: React.FC<DealSectionProps> = ({
                   <div className="mt-4 pt-3 border-t border-rose-100">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[11px] font-semibold text-espresso-500 uppercase tracking-wider block">
-                        Live Store Comparison:
+                        Stored Retailer Offers:
                       </span>
-                      {deal.dealExpiresAt && (
+                      {expiryFormatted && expiryFormatted !== 'Date unavailable' && (
                         <span className="text-[10px] text-espresso-400">
-                          Expires: {deal.dealExpiresAt}
+                          Window ends: {expiryFormatted}
                         </span>
                       )}
                     </div>
@@ -141,8 +145,8 @@ export const DealSection: React.FC<DealSectionProps> = ({
                               </span>
                             )}
                           </div>
-                          <span className="font-sans font-bold">
-                            ₹{offer.price.toLocaleString('en-IN')}
+                          <span className="price-numeric font-bold">
+                            {formatINR(offer.price)}
                           </span>
                         </div>
                       ))}
@@ -155,12 +159,12 @@ export const DealSection: React.FC<DealSectionProps> = ({
                   <div>
                     <span className="text-[11px] text-espresso-400 block">Lowest Deal</span>
                     <div className="flex items-baseline space-x-2">
-                      <span className="text-2xl font-bold font-sans text-espresso-900">
-                        ₹{deal.price.toLocaleString('en-IN')}
+                      <span className="text-2xl font-bold price-numeric text-espresso-900">
+                        {formatINR(deal.price)}
                       </span>
-                      {deal.originalPrice && (
-                        <span className="text-xs text-espresso-400 line-through">
-                          ₹{deal.originalPrice.toLocaleString('en-IN')}
+                      {discount && deal.originalPrice && (
+                        <span className="text-xs price-numeric text-espresso-400 line-through">
+                          {formatINR(deal.originalPrice)}
                         </span>
                       )}
                     </div>

@@ -13,7 +13,8 @@ import {
   MessageSquareQuote,
   ShieldCheck,
 } from 'lucide-react';
-import type { Product, ReviewItem } from '../types';
+import type { Product } from '../types';
+import { computeVerifiedDiscount, formatINR, formatObservationDate, sanitizePrice } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 import { OfficialProductLink } from './OfficialProductLink';
 import { getRetailerProductUrl, isProductSearchUrl } from '../utils/productLinks';
@@ -160,24 +161,31 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                 {/* Price Summary */}
                 <div className="flex flex-wrap items-baseline gap-3">
-                  <span className="text-3xl font-sans font-extrabold text-espresso-950">
-                    {product.price > 0 ? `₹${product.price.toLocaleString('en-IN')}` : product.priceStatus === 'checking' ? 'Checking price…' : 'Live price unavailable'}
-                  </span>
-                  {product.originalPrice && product.originalPrice > product.price && (
-                    <span className="text-sm font-sans text-espresso-400 line-through">
-                      ₹{product.originalPrice.toLocaleString('en-IN')}
-                    </span>
-                  )}
-                  {product.originalPrice && product.originalPrice > product.price && (
-                    <span className="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200">
-                      Save ₹{(product.originalPrice - product.price).toLocaleString('en-IN')} ({Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF)
-                    </span>
-                  )}
-                  {product.costPerUnit && (
-                    <span className="text-xs font-semibold text-espresso-600 bg-champagne-100/80 px-2.5 py-1 rounded-full border border-champagne-300">
-                      Unit: {product.costPerUnit}
-                    </span>
-                  )}
+                  {(() => {
+                    const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+                    return (
+                      <>
+                        <span className="text-3xl price-numeric font-extrabold text-espresso-950">
+                          {product.price > 0 ? formatINR(product.price) : product.priceStatus === 'checking' ? 'Checking price…' : 'Price unavailable'}
+                        </span>
+                        {discount && product.originalPrice && (
+                          <span className="text-sm price-numeric text-espresso-400 line-through">
+                            {formatINR(product.originalPrice)}
+                          </span>
+                        )}
+                        {discount && (
+                          <span className="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 price-numeric">
+                            Save {formatINR(discount.amount)} ({discount.percent}% OFF)
+                          </span>
+                        )}
+                        {product.costPerUnit && (
+                          <span className="text-xs font-semibold text-espresso-600 bg-champagne-100/80 px-2.5 py-1 rounded-full border border-champagne-300">
+                            Unit: {product.costPerUnit}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
 
                 <p className="text-sm text-espresso-600 leading-relaxed">
@@ -215,9 +223,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
               <div className="rounded-2xl border border-rose-200 overflow-hidden bg-white shadow-soft-lift divide-y divide-rose-100">
                 {sortedOffers.map((offer, idx) => {
+                  const cleanOfferPrice = sanitizePrice(offer.price);
                   const hasKnownShipping = offer.shippingFee !== null && offer.shippingFee !== undefined;
                   const couponVal = offer.couponDiscount || 0;
-                  const total = hasKnownShipping ? offer.price + (offer.shippingFee || 0) - couponVal : null;
+                  const total =
+                    cleanOfferPrice !== null && hasKnownShipping
+                      ? cleanOfferPrice + (offer.shippingFee || 0) - couponVal
+                      : null;
+                  const formattedUpdated = offer.lastUpdated
+                    ? formatObservationDate(offer.lastUpdated)
+                    : null;
 
                   return (
                     <div
@@ -256,10 +271,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               <Truck className="w-3.5 h-3.5 text-espresso-400" />
                               <span>{offer.deliveryDays}</span>
                             </span>
-                            {offer.lastUpdated && (
+                            {formattedUpdated && formattedUpdated !== 'Date unavailable' && (
                               <span className="flex items-center space-x-1 text-espresso-400 text-[11px]">
                                 <Clock className="w-3 h-3" />
-                                <span>Checked {offer.lastUpdated}</span>
+                                <span>Recorded {formattedUpdated}</span>
                               </span>
                             )}
                           </div>
@@ -279,8 +294,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       {/* Price, Shipping & Total Cost Breakdown */}
                       <div className="flex items-center justify-between sm:justify-end space-x-6">
                         <div className="text-left sm:text-right">
-                          <span className="text-xs text-espresso-400 block font-normal">
-                            Base: ₹{offer.price.toLocaleString('en-IN')}
+                          <span className="text-xs text-espresso-400 block font-normal price-numeric">
+                            Base: {formatINR(cleanOfferPrice)}
                           </span>
 
                           <span className="text-[11px] text-espresso-500 block">
@@ -292,11 +307,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           </span>
 
                           <div className="mt-0.5">
-                            <span className="text-base font-extrabold font-sans text-espresso-950">
+                            <span className="text-base font-extrabold price-numeric text-espresso-950">
                               {total !== null ? (
-                                `₹${total.toLocaleString('en-IN')} Total`
+                                `${formatINR(total)} Total`
+                              ) : cleanOfferPrice !== null ? (
+                                `${formatINR(cleanOfferPrice)} (Excl. Shipping)`
                               ) : (
-                                `₹${offer.price.toLocaleString('en-IN')} (Excl. Shipping)`
+                                'Price unavailable'
                               )}
                             </span>
                           </div>
@@ -367,70 +384,57 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
 
               <div className="space-y-3">
-                {(product.reviews && product.reviews.length > 0 ? product.reviews : [
-                  {
-                    id: `rev-${product.id}-1`,
-                    author: 'Kavita N.',
-                    platform: sortedOffers[0]?.storeName || 'Nykaa',
-                    rating: product.rating ? Math.round(product.rating) : 5,
-                    date: '14 Oct 2026',
-                    verifiedBuyer: true,
-                    title: `Excellent authentic ${product.subcategory}`,
-                    comment: `Purchased this on ${sortedOffers[0]?.storeName || 'Nykaa'}. Formula is 100% authentic with sealed packaging and batch code verified. Suits my ${product.skinType || 'skin'} perfectly without any irritation.`,
-                    sourceUrl: sortedOffers[0]?.purchaseUrl || getRetailerProductUrl(product, 'Nykaa'),
-                  },
-                  {
-                    id: `rev-${product.id}-2`,
-                    author: 'Rhea D.',
-                    platform: sortedOffers[1]?.storeName || 'Tira',
-                    rating: 5,
-                    date: '24 Oct 2026',
-                    verifiedBuyer: true,
-                    title: 'Worth every rupee — great daily results',
-                    comment: `Delivered in 2 days. The ${product.quantity} pack is great value compared to department stores. Will definitely repurchase via PriceWise Beauty.`,
-                    sourceUrl: sortedOffers[1]?.purchaseUrl || getRetailerProductUrl(product, 'Tira'),
-                  },
-                ] as ReviewItem[]).map((rev) => (
-                  <div key={rev.id} className="bg-white p-4 rounded-2xl border border-rose-100 shadow-2xs space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center space-x-2">
-                        <div className="flex text-champagne-500">
-                          {Array.from({ length: rev.rating }).map((_, i) => (
-                            <Star key={i} className="w-3.5 h-3.5 fill-champagne-500" />
-                          ))}
+                {product.reviews && product.reviews.length > 0 ? (
+                  product.reviews.map((rev) => (
+                    <div key={rev.id} className="bg-white p-4 rounded-2xl border border-rose-100 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center space-x-2">
+                          <div className="flex text-champagne-500">
+                            {Array.from({ length: rev.rating }).map((_, i) => (
+                              <Star key={i} className="w-3.5 h-3.5 fill-champagne-500" />
+                            ))}
+                          </div>
+                          <span className="text-xs font-bold text-espresso-800">{rev.title}</span>
                         </div>
-                        <span className="text-xs font-bold text-espresso-800">{rev.title}</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-ivory-100 text-espresso-700 border border-rose-100">
-                          {rev.platform}
-                        </span>
-                        {rev.verifiedBuyer && (
-                          <span className="text-[10px] font-semibold text-sage-700 bg-sage-50 px-2 py-0.5 rounded-md border border-sage-200">
-                            ✓ Verified Buyer
+                        <div className="flex items-center space-x-2">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-ivory-100 text-espresso-700 border border-rose-100">
+                            {rev.platform}
                           </span>
-                        )}
+                          {rev.dataStatus === 'demo' ? (
+                            <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                              Archived Sample
+                            </span>
+                          ) : rev.verifiedBuyer ? (
+                            <span className="text-[10px] font-semibold text-sage-700 bg-sage-50 px-2 py-0.5 rounded-md border border-sage-200">
+                              ✓ Verified Buyer
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-espresso-600 leading-relaxed italic">
+                        "{rev.comment}"
+                      </p>
+
+                      <div className="flex items-center justify-between text-[11px] text-espresso-400 pt-1 border-t border-rose-50">
+                        <span>{rev.author} • {rev.date}</span>
+                        <a
+                          href={getRetailerProductUrl(product, rev.platform, rev.sourceUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-rose-600 hover:text-rose-700 font-semibold flex items-center space-x-1"
+                        >
+                          <span>View on {rev.platform}</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
                       </div>
                     </div>
-
-                    <p className="text-xs text-espresso-600 leading-relaxed italic">
-                      "{rev.comment}"
-                    </p>
-
-                    <div className="flex items-center justify-between text-[11px] text-espresso-400 pt-1 border-t border-rose-50">
-                      <span>{rev.author} • {rev.date}</span>
-                      <a
-                        href={getRetailerProductUrl(product, rev.platform, rev.sourceUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-rose-600 hover:text-rose-700 font-semibold flex items-center space-x-1"
-                      >
-                        <span>View on {rev.platform}</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </a>
-                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-rose-100 bg-white p-4 text-xs text-espresso-600">
+                    No customer reviews are stored offline for this product. Open any retailer link above to read current verified buyer reviews directly on store pages.
                   </div>
-                ))}
+                )}
               </div>
             </div>
 
@@ -444,8 +448,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <span className="text-xs font-bold uppercase tracking-wider text-espresso-800 block">
                         Cheapest Alternative Available
                       </span>
-                      <p className="text-xs text-espresso-700 mt-0.5">
-                        Save ₹{matchedDupe.priceDifference.toLocaleString('en-IN')} ({matchedDupe.percentageSaved}% savings) with {matchedDupe.similarityScore}% formula similarity.
+                      <p className="text-xs text-espresso-700 mt-0.5 price-numeric">
+                        Save {formatINR(matchedDupe.priceDifference)} ({matchedDupe.percentageSaved}% savings) with {matchedDupe.similarityScore}% formula similarity.
                       </p>
                       <p className="text-[11px] text-espresso-500 italic mt-0.5">
                         {matchedDupe.similarityExplanation}

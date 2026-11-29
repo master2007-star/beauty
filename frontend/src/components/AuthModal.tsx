@@ -1,26 +1,26 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sparkles, Mail, Lock, User, AlertCircle, ArrowRight } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 
-export const AuthModal: React.FC = () => {
-  const { isAuthModalOpen, closeAuthModal, authModalMode, login, register } = useAuth();
-  const [mode, setMode] = useState<'login' | 'register'>(authModalMode);
-  
+const AuthModalForm: React.FC<{
+  initialMode: 'login' | 'register';
+  closeAuthModal: () => void;
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  register: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; error?: string }>;
+}> = ({ initialMode, closeAuthModal, login, register }) => {
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+
   // Form state
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Sync mode when opened from external context
-  React.useEffect(() => {
-    setMode(authModalMode);
-    setError(null);
-  }, [authModalMode, isAuthModalOpen]);
-
-  if (!isAuthModalOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,6 +217,20 @@ export const AuthModal: React.FC = () => {
         </motion.div>
       </div>
     </AnimatePresence>
+  );
+};
+
+export const AuthModal: React.FC = () => {
+  const { isAuthModalOpen, closeAuthModal, authModalMode, login, register } = useAuth();
+  if (!isAuthModalOpen) return null;
+  return (
+    <AuthModalForm
+      key={`${authModalMode}-${isAuthModalOpen}`}
+      initialMode={authModalMode}
+      closeAuthModal={closeAuthModal}
+      login={login}
+      register={register}
+    />
   );
 };
 

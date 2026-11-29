@@ -112,6 +112,7 @@ export interface PriceTrendPoint {
 export interface Product {
   id: string;
   slug?: string; // Canonical URL-friendly slug (e.g. 'watermelon-cooling-sunscreen-spf-50')
+  barcode?: string; // GTIN / EAN / UPC when verified
   name: string;
   brand: string;
   brandTier: 'Luxury' | 'Premium' | 'Affordable' | 'Drugstore';
@@ -330,4 +331,49 @@ export interface WebCompareResponse {
   bestPrice: number | null;
   results: WebCompareResult[];
 }
+
+export type ObservationSourceType =
+  | 'verified_retailer'
+  | 'imported_historical'
+  | 'user_entered'
+  | 'sample_demo'
+  | 'unknown';
+
+export type VerificationStatus =
+  | 'verified'
+  | 'imported'
+  | 'self_reported'
+  | 'sample'
+  | 'unverified';
+
+export type AvailabilityStatus =
+  | 'in_stock'
+  | 'limited_stock'
+  | 'out_of_stock'
+  | 'unknown';
+
+export interface LocalPriceObservation {
+  id: string;
+  productId: string;
+  retailer: string;
+  observedPrice: number | null;
+  originalMrp?: number | null;
+  currency: 'INR';
+  observedAt: string | null;
+  sourceType: ObservationSourceType;
+  verificationStatus: VerificationStatus;
+  availability: AvailabilityStatus;
+  variant?: string;
+  url?: string | null;
+  note?: string;
+}
+
+export interface LocalWishlistRecord {
+  productId: string;
+  addedAt: string;
+  targetPrice: number | null;
+  alertEnabled: boolean;
+  note?: string;
+}
+
 

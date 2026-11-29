@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Sparkles, Heart, Search, Menu, X, Bell, User as UserIcon, LogOut } from 'lucide-react';
+import { Sparkles, Heart, Search, Menu, X, Bell, User as UserIcon, LogOut, ScanBarcode, Bot } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 
 import type { ProductCategory } from '../types';
 
@@ -14,6 +14,8 @@ interface NavbarProps {
   onSelectCategory?: (category: ProductCategory | 'all') => void;
   onScrollToSection?: (sectionId: string) => void;
   onOpenSearch?: () => void;
+  onOpenScanner?: () => void;
+  onOpenAssistant?: () => void;
   activeCategory?: ProductCategory | 'all';
 }
 
@@ -25,6 +27,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectCategory,
   onScrollToSection,
   onOpenSearch,
+  onOpenScanner,
+  onOpenAssistant,
   activeCategory = 'all',
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -86,8 +90,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             : 'bg-ivory py-5 border-b border-rose-100/60'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2">
             {/* Logo */}
             <Link
               to="/"
@@ -97,23 +101,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onScrollToSection('hero');
                 }
               }}
-              className="text-left group flex items-center space-x-2 focus:outline-hidden"
+              className="text-left group flex items-center space-x-2 shrink-0 focus:outline-hidden"
             >
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-rose-300 to-rose-500 flex items-center justify-center text-ivory font-serif font-bold text-lg shadow-xs group-hover:scale-105 transition-transform">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-rose-300 to-rose-500 flex items-center justify-center text-ivory font-serif font-bold text-base sm:text-lg shadow-xs group-hover:scale-105 transition-transform shrink-0">
                 P
               </div>
-              <div>
-                <span className="font-editorial text-2xl sm:text-3xl font-bold tracking-tight text-espresso-700 block leading-none">
+              <div className="min-w-0">
+                <span className="font-editorial text-lg sm:text-2xl font-bold tracking-tight text-espresso-700 block leading-none whitespace-nowrap">
                   PriceWise <span className="font-serif italic font-normal text-rose-500">Beauty</span>
                 </span>
-                <span className="text-[9px] tracking-widest uppercase text-espresso-400 font-sans block mt-0.5">
+                <span className="hidden sm:block text-[9px] tracking-widest uppercase text-espresso-400 font-sans mt-0.5 whitespace-nowrap">
                   India • Editorial Price Intelligence
                 </span>
               </div>
             </Link>
 
             {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center space-x-7">
+            <nav className="hidden lg:flex items-center space-x-5">
               <button
                 onClick={() => handleNavClick('all', 'catalog')}
                 className={`text-sm tracking-wide font-medium transition-colors hover:text-rose-600 ${
@@ -166,6 +170,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               </Link>
 
               <Link
+                to="/compare"
+                className="text-sm tracking-wide font-medium text-espresso-600 hover:text-rose-600 transition-colors"
+              >
+                Compare
+              </Link>
+
+              <Link
                 to="/watchlist"
                 className="text-sm tracking-wide font-medium text-espresso-600 hover:text-rose-600 transition-colors"
               >
@@ -173,8 +184,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </Link>
             </nav>
 
-            {/* Actions: Search, Alerts, Wishlist, User Auth */}
-            <div className="flex items-center space-x-2 sm:space-x-2.5">
+            {/* Actions: Search, Barcode Scanner, Assistant, Alerts, Wishlist, User Auth */}
+            <div className="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
               {onOpenSearch && (
                 <button
                   onClick={onOpenSearch}
@@ -186,6 +197,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               )}
 
+              {onOpenScanner && (
+                <button
+                  type="button"
+                  onClick={onOpenScanner}
+                  aria-label="Scan barcode"
+                  title="Scan barcode / GTIN locally"
+                  className="hidden sm:inline-flex p-2 rounded-full bg-white border border-rose-200/70 hover:border-rose-400 text-espresso-700 hover:text-terracotta-600 transition-all shadow-xs"
+                >
+                  <ScanBarcode className="w-4 h-4" />
+                </button>
+              )}
+
+              {onOpenAssistant && (
+                <button
+                  type="button"
+                  onClick={onOpenAssistant}
+                  aria-label="Open local AI beauty assistant"
+                  title="Local rule-based beauty assistant"
+                  className="hidden sm:inline-flex p-2 rounded-full bg-olive-800 border border-olive-900 hover:bg-olive-950 text-ivory transition-all shadow-xs"
+                >
+                  <Bot className="w-4 h-4" />
+                </button>
+              )}
+
               {/* Price Alerts Button with Badge */}
               {onOpenPriceAlerts ? (
                 <button
@@ -193,11 +228,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={onOpenPriceAlerts}
                   aria-label="View price-drop alerts"
                   title="View active price alerts and target hit drops"
-                  className="relative p-2 rounded-full bg-white border border-rose-200/70 hover:border-rose-400 text-espresso-600 hover:text-rose-600 transition-all shadow-xs"
+                  className="hidden sm:inline-flex relative p-2 rounded-full bg-white border border-rose-200/70 hover:border-rose-400 text-espresso-600 hover:text-rose-600 transition-all shadow-xs"
                 >
                   <Bell className="w-4 h-4 text-espresso-600" />
                   {unreadAlertCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-rose-500 text-ivory text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs animate-pulse">
+                    <span className="absolute -top-1 -right-1 bg-rose-500 text-ivory text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                       {unreadAlertCount}
                     </span>
                   )}
@@ -206,11 +241,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Link
                   to="/watchlist"
                   aria-label="View price alerts"
-                  className="relative p-2 rounded-full bg-white border border-rose-200/70 hover:border-rose-400 text-espresso-600 hover:text-rose-600 transition-all shadow-xs"
+                  className="hidden sm:inline-flex relative p-2 rounded-full bg-white border border-rose-200/70 hover:border-rose-400 text-espresso-600 hover:text-rose-600 transition-all shadow-xs"
                 >
                   <Bell className="w-4 h-4 text-espresso-600" />
                   {unreadAlertCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-rose-500 text-ivory text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs animate-pulse">
+                    <span className="absolute -top-1 -right-1 bg-rose-500 text-ivory text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                       {unreadAlertCount}
                     </span>
                   )}
@@ -306,9 +341,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <button
                   onClick={() => openAuthModal('login')}
-                  className="px-3 py-1.5 rounded-full bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-ivory text-xs font-semibold shadow-xs hover:shadow-md transition-all flex items-center space-x-1"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-ivory text-[11px] sm:text-xs font-semibold shadow-xs hover:shadow-md transition-all flex items-center space-x-1 whitespace-nowrap shrink-0"
                 >
-                  <UserIcon className="w-3.5 h-3.5" />
+                  <UserIcon className="hidden sm:inline w-3.5 h-3.5 shrink-0" />
                   <span>Sign In</span>
                 </button>
               )}
@@ -316,7 +351,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Mobile Menu Button */}
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 md:hidden text-espresso-700 hover:text-rose-600 focus:outline-hidden"
+                className="p-2 lg:hidden text-espresso-700 hover:text-rose-600 focus:outline-hidden"
                 aria-label="Toggle navigation menu"
               >
                 {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -333,7 +368,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed inset-x-0 top-18 z-30 bg-ivory border-b border-rose-200 shadow-xl p-6 md:hidden glass-panel"
+            className="fixed inset-x-0 top-[var(--site-header-height,4.25rem)] max-h-[calc(100vh-4.25rem)] overflow-y-auto z-30 bg-ivory border-b border-rose-200 shadow-xl p-6 lg:hidden glass-panel"
           >
             <div className="flex flex-col space-y-3.5">
               <button
@@ -368,6 +403,37 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 Skin Profile & Preferences
               </Link>
+              <Link
+                to="/compare"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-left font-medium text-espresso-800 hover:text-rose-600 py-1"
+              >
+                Compare Products (Side-by-Side)
+              </Link>
+              {onOpenScanner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenScanner();
+                  }}
+                  className="text-left font-medium text-espresso-800 hover:text-rose-600 py-1"
+                >
+                  Scan Barcode / GTIN
+                </button>
+              )}
+              {onOpenAssistant && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAssistant();
+                  }}
+                  className="text-left font-medium text-olive-900 hover:text-terracotta-600 py-1"
+                >
+                  AI Beauty Assistant (Local Rules)
+                </button>
+              )}
               <Link
                 to="/watchlist"
                 onClick={() => setMobileMenuOpen(false)}

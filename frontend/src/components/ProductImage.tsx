@@ -7,7 +7,7 @@ interface ProductImageProps extends ImgHTMLAttributes<HTMLImageElement> {
 }
 
 /** Shared product media: fill the frame without stretching and recover from failed loads. */
-export function ProductImage({ src, alt, className = '', compact: _compact, onError, ...props }: ProductImageProps) {
+export function ProductImage({ src, alt, className = '', compact: _compact, loading = 'lazy', onError, ...props }: ProductImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const unavailable = !src || failedSrc === src;
 
@@ -24,6 +24,7 @@ export function ProductImage({ src, alt, className = '', compact: _compact, onEr
       ) : (
         <img
           {...props}
+          loading={loading}
           src={src.startsWith('/images/') ? `${import.meta.env.BASE_URL}${src.slice(1)}` : src}
           alt={alt}
           decoding="async"

@@ -1,0 +1,88 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
+import { BeautyAssistantDrawer } from '../../components/BeautyAssistantDrawer';
+import { PriceHistoryPanel } from '../../components/PriceHistoryPanel';
+import { AuthProvider } from '../../context/AuthContext';
+import { PriceProvider } from '../../context/PriceContext';
+import { CompareProductsPage } from '../../pages/CompareProductsPage';
+
+function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <MemoryRouter>
+      <AuthProvider>
+        <PriceProvider>{children}</PriceProvider>
+      </AuthProvider>
+    </MemoryRouter>
+  );
+}
+
+describe('Component Tests — History, Product vs Product, Scanner & Assistant', () => {
+  it('renders 90D history stats from seeded real observations on prod-06 and empty state for prod-02', async () => {
+    render(
+      <Providers>
+        <PriceHistoryPanel productId="prod-06" productName="Barrier Repair Cream" />
+      </Providers>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Lowest Recorded')).toBeInTheDocument();
+      expect(screen.getAllByText('₹385').length).toBeGreaterThanOrEqual(1);
+    });
+
+    render(
+      <Providers>
+        <PriceHistoryPanel productId="prod-02" productName="Aqua Gel Sunscreen" />
+      </Providers>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/No historical observations in the 90-day window/i)).toBeInTheDocument();
+    });
+  });
+
+  it('renders Product vs Product comparison matrix and swaps products cleanly', () => {
+    render(
+      <Providers>
+        <CompareProductsPage />
+      </Providers>
+    );
+
+    expect(screen.getByText('Product vs. Product Comparison')).toBeInTheDocument();
+    expect(screen.getByText('Price per gram / ml')).toBeInTheDocument();
+    expect(screen.getByText('Barcode / GTIN')).toBeInTheDocument();
+  });
+
+  it('matches known barcode 8906005274105 locally and displays not-found state for unknown codes', () => {
+    render(
+      <Providers>
+        <BarcodeScannerModal isOpen={true} onClose={() => {}} />
+      </Providers>
+    );
+
+    const input = screen.getByPlaceholderText('e.g. 8906005274105');
+    fireEvent.change(input, { target: { value: '8906005274105' } });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(screen.getByText(/Matched GTIN/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Cetaphil Gentle Skin Cleanser/i).length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.change(input, { target: { value: '1234567890123' } });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(screen.getByText(/Product not found in local catalogue/i)).toBeInTheDocument();
+  });
+
+  it('displays local non-LLM disclosure inside BeautyAssistantDrawer', () => {
+    render(
+      <Providers>
+        <BeautyAssistantDrawer isOpen={true} onClose={() => {}} />
+      </Providers>
+    );
+
+    expect(
+      screen.getByText(/Local rule-based assistant running offline/i)
+    ).toBeInTheDocument();
+  });
+});

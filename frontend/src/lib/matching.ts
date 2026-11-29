@@ -1,0 +1,373 @@
+import Fuse from 'fuse.js';
+import type { Product } from '../types';
+import { extractGtinFromProduct, parseQuantityUnit } from './validation';
+
+export type MatchVerdict =
+  | 'exact_barcode'
+  | 'verified_match'
+  | 'possible_match'
+  | 'brand_mismatch'
+  | 'size_mismatch'
+  | 'variant_mismatch'
+  | 'no_match';
+
+export interface ProductMatchCandidate {
+  barcode?: string;
+  brand?: string;
+  productId?: string;
+  name?: string;
+  quantity?: string;
+  variant?: string;
+  url?: string | null;
+}
+
+export interface ProductMatchResult {
+  verdict: MatchVerdict;
+  compatible: boolean;
+  score: number;
+  matchedBy: 'barcode' | 'identifier' | 'brand_name_size' | 'none';
+  reasons: string[];
+}
+
+export function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s%+.]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenizeSignificant(value: string): string[] {
+  const stopWords = new Set(['for', 'with', 'and', 'the', 'all', 'skin', 'face', 'in', 'ml', 'g']);
+  return normalizeText(value)
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !stopWords.has(w));
+}
+
+function getBrandTokens(brand: string): string[] {
+  return normalizeText(brand)
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && t !== 'new' && t !== 'york' && t !== 'cosmetics');
+}
+
+function brandsAreCompatible(expectedBrand: string, candidateText: string): boolean {
+  const expectedNorm = normalizeText(expectedBrand);
+  const candNorm = normalizeText(candidateText);
+  if (!expectedNorm || !candNorm) return true;
+  if (candNorm.includes(expectedNorm) || expectedNorm.includes(candNorm)) return true;
+  const tokens = getBrandTokens(expectedBrand);
+  return tokens.length > 0 && tokens.every((t) => candNorm.includes(t));
+}
+
+/**
+ * Inspect a retailer URL slug or title against the catalog brand to catch scraper cross-brand mixups
+ * (e.g., a Hyphen product URL attached to a Dot & Key product).
+ */
+export function urlMatchesProductBrand(url: string | null | undefined, brand: string, productName?: string): boolean {
+  if (!url) return true;
+  try {
+    const parsed = new URL(url);
+    // Search URLs carry the query explicitly; we inspect direct product paths
+    if (parsed.pathname.includes('/search') || parsed.pathname === '/s') return true;
+    const slugText = decodeURIComponent(parsed.pathname).replace(/[-_/]+/g, ' ').toLowerCase();
+    const brandTokens = getBrandTokens(brand);
+    if (brandTokens.length === 0) return true;
+
+    const brandHit = brandTokens.some((token) => slugText.includes(token));
+    if (brandHit) return true;
+
+    // Also allow if the full distinctive product name words appear in the slug (brand omitted in URL)
+    if (productName) {
+      const nameTokens = tokenizeSignificant(productName).slice(0, 3);
+      const hits = nameTokens.filter((t) => slugText.includes(t)).length;
+      if (hits >= Math.min(2, nameTokens.length)) return true;
+    }
+
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export function checkSizesCompatible(
+  sizeA: string | undefined,
+  sizeB: string | undefined
+): { compatible: boolean; reason?: string } {
+  if (!sizeA || !sizeB) {
+    return { compatible: true };
+  }
+  const parsedA = parseQuantityUnit(sizeA);
+  const parsedB = parseQuantityUnit(sizeB);
+  if (!parsedA || !parsedB) {
+    return { compatible: true };
+  }
+  if (parsedA.unit !== parsedB.unit) {
+    return {
+      compatible: false,
+      reason: `Unit mismatch (${parsedA.raw} vs ${parsedB.raw})`,
+    };
+  }
+  const maxAmt = Math.max(parsedA.amount, parsedB.amount);
+  const diffRatio = Math.abs(parsedA.amount - parsedB.amount) / maxAmt;
+  if (diffRatio > 0.15) {
+    return {
+      compatible: false,
+      reason: `Size mismatch (${parsedA.raw} vs ${parsedB.raw})`,
+    };
+  }
+  return { compatible: true };
+}
+
+/**
+ * Deterministic 6-step Product Matching Engine:
+ * 1. Barcode/GTIN -> 2. Brand -> 3. Product ID -> 4. Name -> 5. Size -> 6. Variant.
+ */
+export function evaluateProductMatch(
+  product: Product,
+  candidate: ProductMatchCandidate
+): ProductMatchResult {
+  const reasons: string[] = [];
+  const productGtin = extractGtinFromProduct(product);
+
+  // 1. Barcode / GTIN priority
+  if (candidate.barcode && productGtin) {
+    const cleanCand = candidate.barcode.trim();
+    if (cleanCand === productGtin) {
+      return {
+        verdict: 'exact_barcode',
+        compatible: true,
+        score: 1,
+        matchedBy: 'barcode',
+        reasons: [`Exact GTIN/Barcode match (${productGtin})`],
+      };
+    }
+    return {
+      verdict: 'no_match',
+      compatible: false,
+      score: 0,
+      matchedBy: 'barcode',
+      reasons: [`Barcode mismatch (expected ${productGtin}, got ${cleanCand})`],
+    };
+  }
+
+  // 2. Strict brand check (title/brand & URL slug)
+  if (candidate.brand && !brandsAreCompatible(product.brand, candidate.brand)) {
+    return {
+      verdict: 'brand_mismatch',
+      compatible: false,
+      score: 0,
+      matchedBy: 'none',
+      reasons: [`Brand mismatch: expected "${product.brand}", got "${candidate.brand}"`],
+    };
+  }
+  if (candidate.url && !urlMatchesProductBrand(candidate.url, product.brand, product.name)) {
+    return {
+      verdict: 'brand_mismatch',
+      compatible: false,
+      score: 0,
+      matchedBy: 'none',
+      reasons: [`Retailer URL path does not match ${product.brand} ${product.name}`],
+    };
+  }
+
+  // 3. Identifier check
+  const idMatch =
+    Boolean(candidate.productId) &&
+    (candidate.productId === product.id || candidate.productId === product.slug);
+  if (idMatch) {
+    const sizeCheck = checkSizesCompatible(product.quantity, candidate.quantity);
+    if (!sizeCheck.compatible) {
+      return {
+        verdict: 'size_mismatch',
+        compatible: false,
+        score: 0.4,
+        matchedBy: 'identifier',
+        reasons: [sizeCheck.reason ?? 'Incompatible product size'],
+      };
+    }
+    return {
+      verdict: 'verified_match',
+      compatible: true,
+      score: 0.96,
+      matchedBy: 'identifier',
+      reasons: ['Matched by canonical product identifier and compatible size'],
+    };
+  }
+
+  // 4. Product Name similarity
+  const expectedTokens = tokenizeSignificant(product.name);
+  const candText = candidate.name || '';
+  const candTokens = tokenizeSignificant(candText);
+  if (candTokens.length === 0) {
+    return {
+      verdict: 'no_match',
+      compatible: false,
+      score: 0,
+      matchedBy: 'none',
+      reasons: ['Insufficient product name information to match'],
+    };
+  }
+
+  const overlapCount = expectedTokens.filter((t) => candTokens.includes(t)).length;
+  const overlapScore = expectedTokens.length > 0 ? overlapCount / expectedTokens.length : 0;
+
+  if (overlapScore < 0.45) {
+    return {
+      verdict: 'no_match',
+      compatible: false,
+      score: overlapScore,
+      matchedBy: 'none',
+      reasons: [`Product name overlap too low (${Math.round(overlapScore * 100)}%)`],
+    };
+  }
+
+  // 5. Product Size check
+  const sizeCheck = checkSizesCompatible(product.quantity, candidate.quantity);
+  if (!sizeCheck.compatible) {
+    return {
+      verdict: 'size_mismatch',
+      compatible: false,
+      score: overlapScore * 0.5,
+      matchedBy: 'brand_name_size',
+      reasons: [sizeCheck.reason ?? 'Incompatible size'],
+    };
+  }
+
+  // 6. Variant / formulation check (e.g., SPF 50 vs SPF 30, or % concentration)
+  const pctExpected = product.name.match(/\b\d+%/g) ?? [];
+  const pctCandidate = candText.match(/\b\d+%/g) ?? [];
+  if (pctExpected.length > 0 && pctCandidate.length > 0) {
+    const samePct = pctExpected.every((p) => pctCandidate.includes(p));
+    if (!samePct) {
+      return {
+        verdict: 'variant_mismatch',
+        compatible: false,
+        score: overlapScore * 0.5,
+        matchedBy: 'brand_name_size',
+        reasons: [`Concentration mismatch (${pctExpected.join(',')} vs ${pctCandidate.join(',')})`],
+      };
+    }
+  }
+
+  if (candidate.variant && product.name.includes(' - ')) {
+    const expectedShade = product.name.split(' - ').pop()?.toLowerCase().trim();
+    if (expectedShade && !candidate.variant.toLowerCase().includes(expectedShade)) {
+      reasons.push(`Variant difference detected (${expectedShade} vs ${candidate.variant})`);
+      return {
+        verdict: 'variant_mismatch',
+        compatible: false,
+        score: overlapScore * 0.65,
+        matchedBy: 'brand_name_size',
+        reasons,
+      };
+    }
+  }
+
+  const isStrong = overlapScore >= 0.7;
+  return {
+    verdict: isStrong ? 'verified_match' : 'possible_match',
+    compatible: true,
+    score: Math.min(0.95, 0.5 + overlapScore * 0.45),
+    matchedBy: 'brand_name_size',
+    reasons: [
+      isStrong
+        ? 'Matched on brand, formulation tokens, and compatible size'
+        : 'Partial name match on compatible brand and size',
+    ],
+  };
+}
+
+export function findProductByBarcode(products: Product[], rawCode: string): Product | undefined {
+  const cleaned = rawCode.replace(/\D/g, '').trim();
+  if (!cleaned || cleaned.length < 8) return undefined;
+  return products.find((p) => extractGtinFromProduct(p) === cleaned);
+}
+
+export function searchProductsLocal(products: Product[], query: string): Product[] {
+  const trimmed = query.trim();
+  if (!trimmed) return products;
+
+  // Priority 1: Exact barcode lookup if numeric 8-14 digits
+  if (/^\d{8,14}$/.test(trimmed)) {
+    const exact = findProductByBarcode(products, trimmed);
+    if (exact) return [exact];
+  }
+
+  // Priority 2: Fuse.js ranked fuzzy search across combined identity, brand, name, subcategory, actives
+  const searchable = products.map((p) => ({
+    product: p,
+    barcode: extractGtinFromProduct(p) ?? '',
+    fullText: `${p.brand} ${p.name} ${p.subcategory} ${p.quantity}`,
+    brand: p.brand,
+    id: p.id,
+    name: p.name,
+    subcategory: p.subcategory,
+    ingredients: p.keyIngredients.join(' '),
+  }));
+
+  const fuse = new Fuse(searchable, {
+    includeScore: true,
+    threshold: 0.42,
+    ignoreLocation: true,
+    keys: [
+      { name: 'barcode', weight: 0.35 },
+      { name: 'fullText', weight: 0.3 },
+      { name: 'brand', weight: 0.15 },
+      { name: 'name', weight: 0.12 },
+      { name: 'ingredients', weight: 0.05 },
+      { name: 'subcategory', weight: 0.03 },
+    ],
+  });
+
+  const fuseHits = fuse.search(trimmed).map((r) => r.item.product);
+  if (fuseHits.length > 0) return fuseHits;
+
+  // Fallback token-intersection ranking for multi-word out-of-order queries
+  const tokens = tokenizeSignificant(trimmed);
+  if (tokens.length === 0) return [];
+  return products
+    .map((p) => {
+      const hay = normalizeText(`${p.brand} ${p.name} ${p.subcategory} ${p.keyIngredients.join(' ')}`);
+      const matched = tokens.filter((t) => hay.includes(t)).length;
+      return { product: p, score: matched / tokens.length };
+    })
+    .filter((row) => row.score >= 0.5)
+    .sort((a, b) => b.score - a.score)
+    .map((row) => row.product);
+}
+
+export function checkCompareCompatibility(productA: Product, productB: Product): {
+  sizeCompatible: boolean;
+  unitSame: boolean;
+  categorySame: boolean;
+  warnings: string[];
+} {
+  const warnings: string[] = [];
+  const sizeA = parseQuantityUnit(productA.quantity);
+  const sizeB = parseQuantityUnit(productB.quantity);
+  const categorySame = productA.category === productB.category;
+
+  if (!categorySame) {
+    warnings.push(`Different categories (${productA.category} vs ${productB.category}).`);
+  }
+
+  let sizeCompatible = true;
+  let unitSame = true;
+
+  if (sizeA && sizeB) {
+    if (sizeA.unit !== sizeB.unit) {
+      unitSame = false;
+      sizeCompatible = false;
+      warnings.push(`Incompatible measurement units (${sizeA.raw} vs ${sizeB.raw}).`);
+    } else if (Math.abs(sizeA.amount - sizeB.amount) / Math.max(sizeA.amount, sizeB.amount) > 0.25) {
+      sizeCompatible = false;
+      warnings.push(
+        `Different pack sizes (${sizeA.raw} vs ${sizeB.raw}) — use ₹ per ${sizeA.unit} for fair comparison.`
+      );
+    }
+  } else {
+    warnings.push('One or both products lack structured numeric pack size data.');
+  }
+
+  return { sizeCompatible, unitSame, categorySame, warnings };
+}

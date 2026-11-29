@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useMemo } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Heart,
@@ -9,9 +9,10 @@ import {
   Sparkles,
   Star,
   AlertTriangle,
+  Bot,
 } from 'lucide-react';
 
-import { useCatalogue } from '../context/PriceContext';
+import { useCatalogue } from '../hooks/useCatalogue';
 import { ProductImage } from '../components/ProductImage';
 import { OfficialProductLink } from '../components/OfficialProductLink';
 import { ALTERNATIVES_DATA } from '../data/alternatives';
@@ -20,9 +21,17 @@ import { PriceTrackingModal } from '../components/PriceTrackingModal';
 import { BeautyUsageGuide } from '../components/BeautyUsageGuide';
 import { ReviewIntelligenceHub } from '../components/ReviewIntelligenceHub';
 import { LiveRetailerPriceComparison } from '../components/LiveRetailerPriceComparison';
+import { PriceHistoryPanel } from '../components/PriceHistoryPanel';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
+import { computePricePerUnit, computeVerifiedDiscount, formatINR } from '../lib/validation';
 import type { Product } from '../types';
+
+const BeautyAssistantDrawer = lazy(() =>
+  import('../components/BeautyAssistantDrawer').then((m) => ({
+    default: m.BeautyAssistantDrawer,
+  }))
+);
 
 export const ProductDetailPage: React.FC = () => {
   const { products: PRODUCTS_DATA } = useCatalogue();
@@ -38,6 +47,7 @@ export const ProductDetailPage: React.FC = () => {
 
   // Modal State
   const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Lookup product
@@ -204,51 +214,55 @@ export const ProductDetailPage: React.FC = () => {
             {/* Price Box */}
             <div className="bg-white p-5 rounded-3xl border border-rose-200/80 shadow-soft-lift space-y-3">
               {isTracked && trackingRecord?.targetPrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
-                <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-white border border-emerald-300 flex items-center justify-between text-xs text-emerald-950 shadow-xs animate-pulse">
+                <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-white border border-emerald-300 flex items-center justify-between text-xs text-emerald-950 shadow-xs">
                   <div className="flex items-center space-x-2">
                     <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span>
-                      <strong>Price Drop Hit! Target Reached:</strong> Current lowest ₹{product.price.toLocaleString('en-IN')} meets your alert threshold of ₹{trackingRecord.targetPrice.toLocaleString('en-IN')}.
+                    <span className="price-numeric">
+                      <strong>Price Drop Hit! Target Reached:</strong> Current lowest {formatINR(product.price)} meets your alert threshold of {formatINR(trackingRecord.targetPrice)}.
                     </span>
                   </div>
                 </div>
               )}
 
-              <span className="text-xs font-bold uppercase tracking-wider text-espresso-400 block">
-                Lowest Available Offer
+              <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
+                Lowest Stored Offer {computePricePerUnit(product.price, product.quantity)?.formatted ? `· ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}
               </span>
 
-              <div className="flex items-baseline space-x-3">
-                <span className="text-3xl sm:text-4xl font-sans font-extrabold text-espresso-950">
-                  {product.price > 0 ? `₹${product.price.toLocaleString('en-IN')}` : product.priceStatus === 'checking' ? 'Checking price…' : 'Live price unavailable'}
-                </span>
+              {(() => {
+                const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+                return (
+                  <div className="flex items-baseline space-x-3">
+                    <span className="text-3xl sm:text-4xl price-numeric font-extrabold text-olive-950">
+                      {formatINR(product.price)}
+                    </span>
 
-                {product.originalPrice && product.originalPrice > product.price && (
-                  <span className="text-base font-sans text-espresso-400 line-through">
-                    ₹{product.originalPrice.toLocaleString('en-IN')}
-                  </span>
-                )}
+                    {discount && product.originalPrice && (
+                      <span className="text-base price-numeric text-olive-500 line-through">
+                        {formatINR(product.originalPrice)}
+                      </span>
+                    )}
 
-                {product.originalPrice && product.originalPrice > product.price && (
-                  <span className="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200">
-                    Save ₹{(product.originalPrice - product.price).toLocaleString('en-IN')} (
-                    {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF)
-                  </span>
-                )}
-              </div>
+                    {discount && (
+                      <span className="text-xs font-bold text-terracotta-700 bg-terracotta-50 px-2.5 py-1 rounded-full border border-terracotta-200 price-numeric">
+                        Save {formatINR(discount.amount)} ({discount.percent}% OFF)
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
 
-              {/* Action Buttons: Wishlist, Price Alert, Share */}
+              {/* Action Buttons: Wishlist, Price Alert, Assistant, Share */}
               <div className="pt-2 flex flex-wrap gap-2.5">
                 <OfficialProductLink product={product} className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 hover:bg-rose-50" />
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product.id)}
                   className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition-all border ${wishlisted
-                      ? 'bg-rose-50 text-rose-600 border-rose-300'
-                      : 'bg-white hover:bg-rose-50/60 text-espresso-700 border-rose-200'
+                      ? 'bg-terracotta-50 text-terracotta-700 border-terracotta-300'
+                      : 'bg-white hover:bg-ivory-100 text-olive-800 border-olive-200'
                     }`}
                 >
-                  <Heart className={`w-4 h-4 ${wishlisted ? 'fill-rose-500 text-rose-500' : ''}`} />
+                  <Heart className={`w-4 h-4 ${wishlisted ? 'fill-terracotta-500 text-terracotta-500' : ''}`} />
                   <span>{wishlisted ? 'Saved in Wishlist' : 'Add to Wishlist'}</span>
                 </button>
 
@@ -256,20 +270,29 @@ export const ProductDetailPage: React.FC = () => {
                   type="button"
                   onClick={() => setIsTrackerModalOpen(true)}
                   className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition-all border ${isTracked
-                      ? 'bg-sage-50 text-sage-800 border-sage-300'
-                      : 'bg-espresso-800 hover:bg-espresso-950 text-ivory border-espresso-900'
+                      ? 'bg-olive-50 text-olive-800 border-olive-300'
+                      : 'bg-olive-800 hover:bg-olive-950 text-ivory border-olive-900'
                     }`}
                 >
                   <Bell className="w-4 h-4" />
                   <span>
-                    {isTracked ? `Tracking (₹${trackingRecord?.targetPrice})` : 'Set Price-Drop Alert'}
+                    {isTracked ? `Tracking (${formatINR(trackingRecord?.targetPrice)})` : 'Set Price-Drop Alert'}
                   </span>
                 </button>
 
                 <button
                   type="button"
+                  onClick={() => setIsAssistantOpen(true)}
+                  className="px-4 py-2.5 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-olive-900 border border-olive-200 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+                >
+                  <Bot className="w-4 h-4 text-terracotta-600" />
+                  <span>Ask Assistant</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleShare}
-                  className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-ivory-100 text-espresso-600 border border-rose-200 text-xs font-semibold flex items-center space-x-1.5 transition-colors"
+                  className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-ivory-100 text-olive-700 border border-olive-200 text-xs font-semibold flex items-center space-x-1.5 transition-colors"
                   title="Copy shareable link"
                 >
                   <Share2 className="w-3.5 h-3.5" />
@@ -299,8 +322,9 @@ export const ProductDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Phase 6: Automatic Multi-Retailer Live Price Comparison (No Manual Button) */}
+        {/* Multi-Retailer Local Price Comparison */}
         <LiveRetailerPriceComparison
+          product={product}
           productId={product.id}
           slug={product.slug || slugOrId || ''}
           productName={product.name}
@@ -308,6 +332,9 @@ export const ProductDetailPage: React.FC = () => {
           targetVariant={product.quantity}
           fallbackOffers={product.storeOffers}
         />
+
+        {/* Phase 5: 7/30/90-day Stored Price History */}
+        <PriceHistoryPanel productId={product.id} productName={product.name} />
 
         {/* Beauty Product Usage Guide & Ingredient Intelligence */}
         <BeautyUsageGuide product={product} />
@@ -322,8 +349,8 @@ export const ProductDetailPage: React.FC = () => {
                   <span className="text-xs font-bold uppercase tracking-wider text-espresso-800 block">
                     Cheapest Alternative Available
                   </span>
-                  <p className="text-xs text-espresso-800 mt-0.5">
-                    Save ₹{matchedDupe.priceDifference.toLocaleString('en-IN')} ({matchedDupe.percentageSaved}% savings) with {matchedDupe.similarityScore}% formula similarity.
+                  <p className="text-xs text-espresso-800 mt-0.5 price-numeric">
+                    Save {formatINR(matchedDupe.priceDifference)} ({matchedDupe.percentageSaved}% savings) with {matchedDupe.similarityScore}% formula similarity.
                   </p>
                   <p className="text-[11px] text-espresso-600 italic mt-0.5">
                     {matchedDupe.similarityExplanation}
@@ -363,6 +390,17 @@ export const ProductDetailPage: React.FC = () => {
         onSaveTarget={(target, note) => startTracking(product.id, target, note)}
         onRemoveTracking={() => stopTracking(product.id)}
       />
+
+      {/* Phase 6: Local Rule-Based Beauty Assistant Drawer */}
+      {isAssistantOpen && (
+        <Suspense fallback={null}>
+          <BeautyAssistantDrawer
+            isOpen={isAssistantOpen}
+            onClose={() => setIsAssistantOpen(false)}
+            focusedProduct={product}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

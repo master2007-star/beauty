@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 :root {
-  --color-canvas: #FAF7F5;
-  --color-surface: #F3EAE6;
-  --color-ink: #1E1918;
-  --color-terracotta: #B86B5E;
-  --color-emerald: #1E6B52;
+  --color-canvas: #FAF7F2;
+  --color-surface: #F2EDE3;
+  --color-ink: #1F261E;
+  --color-olive: #2E3B2B;
+  --color-terracotta: #B86B52;
+  --color-emerald: #2E5A44;
 }
 
 @layer base {
@@ -21,30 +22,31 @@
   body {
     background-color: var(--color-canvas);
     color: var(--color-ink);
-    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    font-family: 'Geist', system-ui, -apple-system, sans-serif;
   }
 
-  /* Custom beauty editorial headings */
+  /* Editorial serif display headings */
   h1, h2, h3, .font-editorial {
-    font-family: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+    font-family: 'Playfair Display', Georgia, serif;
     letter-spacing: -0.015em;
   }
 
-  /* Tabular figures for pricing and numerical comparisons */
+  /* JetBrains Mono & tabular figures for INR pricing and numerical comparisons */
   .tabular-nums, .price-numeric {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
   }
 
   /* Themed focus rings for strict WCAG AA keyboard accessibility */
   *:focus-visible {
-    outline: 2px solid #B86B5E;
+    outline: 2px solid #B86B52;
     outline-offset: 2px;
   }
 
   /* Editorial text selection */
   ::selection {
-    background-color: #E8CAD0;
-    color: #1E1918;
+    background-color: #E9CEC3;
+    color: #1F261E;
   }
 }
 
@@ -60,45 +62,44 @@
   }
 }
 
-/* Custom Editorial Scrollbar */
+/* Editorial Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #FAF7F5;
+  background: #FAF7F2;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #E8CAD0;
+  background: #D4C8B6;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #C98991;
+  background: #2E3B2B;
 }
 
-/* Luxury surfaces and subtle atmospheric borders */
+/* Editorial surfaces & subtle borders */
 .glass-panel {
-  background: rgba(250, 247, 245, 0.88);
+  background: rgba(250, 247, 242, 0.9);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(184, 107, 94, 0.15);
+  border: 1px solid rgba(46, 59, 43, 0.12);
 }
 
 .luxury-border {
-  border: 1px solid rgba(214, 188, 138, 0.3);
+  border: 1px solid rgba(46, 59, 43, 0.14);
 }
 
 .champagne-gradient {
-  background: linear-gradient(135deg, #FAF7F5 0%, #F3EAE6 50%, #FAF7F5 100%);
+  background: linear-gradient(135deg, #FAF7F2 0%, #F2EDE3 55%, #FAF7F2 100%);
 }
 
 .rose-gradient {
-  background: linear-gradient(135deg, #FAF3F4 0%, #F4E5E7 100%);
+  background: linear-gradient(135deg, #FBF5F2 0%, #F5E7E1 100%);
 }
 
-/* Shimmer Loading Animation */
 @keyframes shimmer {
   100% {
     transform: translateX(100%);
