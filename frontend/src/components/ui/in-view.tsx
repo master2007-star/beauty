@@ -1,11 +1,11 @@
 'use client';
-import { type ReactNode, useRef, useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
 import {
   motion,
   useInView,
-  type Variant,
-  type Transition,
-  type UseInViewOptions,
+  Variant,
+  Transition,
+  UseInViewOptions,
 } from 'motion/react';
 
 export type InViewProps = {
