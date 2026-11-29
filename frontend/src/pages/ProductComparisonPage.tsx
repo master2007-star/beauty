@@ -76,10 +76,10 @@ export function ProductComparisonPage() {
     setCheckingLive(true);
     setLiveMessage(null);
     try {
-      const res = await getAutoLiveComparison(product);
-      if (res && res.retailers.length > 0) {
+      const res = await getAutoLiveComparison(undefined, product.slug || slug, true);
+      if (res && res.offers.length > 0) {
         setLiveMessage(
-          `Checked ${res.retailers.length} retailers (${res.summary.liveOffersCount} live offers).`
+          `Checked ${res.summary.retailersChecked} retailers (${res.summary.retailersRetrieved} live offers retrieved).`
         );
       } else {
         setLiveMessage('Live backend bridge unavailable; displaying verified catalog offers.');

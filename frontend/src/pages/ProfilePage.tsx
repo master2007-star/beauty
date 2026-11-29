@@ -1,12 +1,13 @@
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/context/contextObjects';
+import type { UserProfile } from '@/types';
 import { getUserProfile, updateUserProfile } from '@/utils/api';
 
 export function ProfilePage() {
   const { user, isAuthenticated, logout } = useAuth();
-  const [skinType, setSkinType] = useState('combination');
-  const [budgetTier, setBudgetTier] = useState('mid_range');
+  const [skinType, setSkinType] = useState<UserProfile['skin_type']>('combination');
+  const [budgetMax, setBudgetMax] = useState<number>(2000);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -14,7 +15,7 @@ export function ProfilePage() {
     if (!isAuthenticated) return;
     getUserProfile().then(({ profile }) => {
       if (profile?.skin_type) setSkinType(profile.skin_type);
-      if (profile?.budget_tier) setBudgetTier(profile.budget_tier);
+      if (typeof profile?.budget_max === 'number') setBudgetMax(profile.budget_max);
     });
   }, [isAuthenticated]);
 
@@ -24,7 +25,7 @@ export function ProfilePage() {
     setStatusMsg(null);
     const res = await updateUserProfile({
       skin_type: skinType,
-      budget_tier: budgetTier,
+      budget_max: budgetMax,
     });
     setSaving(false);
     setStatusMsg(
@@ -75,7 +76,7 @@ export function ProfilePage() {
                 </label>
                 <select
                   value={skinType}
-                  onChange={(e) => setSkinType(e.target.value)}
+                  onChange={(e) => setSkinType(e.target.value as UserProfile['skin_type'])}
                   className="w-full rounded-xl border border-[#49353D]/20 bg-[#F5F0EB]/60 px-4 py-2.5 text-sm text-[#242124]"
                 >
                   <option value="oily">Oily</option>
@@ -83,21 +84,22 @@ export function ProfilePage() {
                   <option value="combination">Combination</option>
                   <option value="sensitive">Sensitive</option>
                   <option value="normal">Normal</option>
+                  <option value="unsure">Unsure</option>
                 </select>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold tracking-wider text-[#49353D] uppercase">
-                  Budget Preference
+                  Maximum Budget Preference (INR)
                 </label>
                 <select
-                  value={budgetTier}
-                  onChange={(e) => setBudgetTier(e.target.value)}
+                  value={budgetMax}
+                  onChange={(e) => setBudgetMax(Number(e.target.value))}
                   className="w-full rounded-xl border border-[#49353D]/20 bg-[#F5F0EB]/60 px-4 py-2.5 text-sm text-[#242124]"
                 >
-                  <option value="budget">Budget-Friendly</option>
-                  <option value="mid_range">Mid-Range</option>
-                  <option value="luxury">Prestige &amp; Luxury</option>
+                  <option value={800}>Budget-Friendly (Up to ₹800)</option>
+                  <option value={2000}>Mid-Range (Up to ₹2,000)</option>
+                  <option value={5000}>Prestige &amp; Luxury (Up to ₹5,000+)</option>
                 </select>
               </div>
 
