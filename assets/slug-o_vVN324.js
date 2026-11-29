@@ -1,0 +1,1 @@
+var e=e=>`${e.brand?`${e.brand}-`:``}${e.name}`.toLowerCase().replace(/[^a-z0-9]+/g,`-`).replace(/(^-|-$)+/g,``)||e.id,t=(t,n)=>{if(!n)return;let r=n.trim().toLowerCase();return t.find(t=>!!(t.id.toLowerCase()===r||t.slug&&t.slug.toLowerCase()===r||e(t)===r||t.name.toLowerCase().replace(/[^a-z0-9]+/g,`-`).replace(/(^-|-$)+/g,``)===r))};export{e as n,t};
