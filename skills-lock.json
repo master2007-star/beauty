@@ -1,0 +1,229 @@
+{
+  "version": 2,
+  "skills": {
+    "07-responsive-design": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/07-responsive-design/SKILL.md",
+      "computedHash": "7da474ffc737a827c954900c93d805b1cfe8c0f25366cca164f990b2c470c478"
+    },
+    "09-design-systems": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/09-design-systems/SKILL.md",
+      "computedHash": "7e86cfa3ff3128e8c760a8b6128d10c23c5dd116debaafafa9de49c45d0033f0"
+    },
+    "11-accessibility": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/11-accessibility/SKILL.md",
+      "computedHash": "c34056c1b1c1f17ff931d832d6b60bc23e82bd0deceaf1d5d365fe84897453da"
+    },
+    "17-frontend-performance": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/17-frontend-performance/SKILL.md",
+      "computedHash": "b17de50eca4163f494a5272838cb97cf3436b2488573e5c5977b9d89f3c3bf43"
+    },
+    "22-gsap": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/22-gsap/SKILL.md",
+      "computedHash": "40b8eccda7e38a2d673691eb8081ad27a4fd642a5106d30cea14026359a0ea73"
+    },
+    "23-gsap-scrolltrigger": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/23-gsap-scrolltrigger/SKILL.md",
+      "computedHash": "17e7789414cf310c5bba24d0b5886defc0c06e736d07b507ba97f79ce4c0ea71"
+    },
+    "26-motion-react": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/26-motion-react/SKILL.md",
+      "computedHash": "22879b7473b5f264531e1aee89eaeee5bf668241548f1209ce051d364c857dce"
+    },
+    "3d-web-experience": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/3d-web-experience/SKILL.md",
+      "computedHash": "1cbd3f7e059c0f981ac141e3bfe04864791abb8ccd8b51749666edf6792d98f5"
+    },
+    "41-threejs": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/41-threejs/SKILL.md",
+      "computedHash": "a858008cc440684eb2ae10c35354926349d3502e6ab80cb6397516740efbb230"
+    },
+    "42-react-three-fiber": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/42-react-three-fiber/SKILL.md",
+      "computedHash": "00e982a482405475662de01170ad626caa3429e23fd8c1eab0f270ef36a3ddbc"
+    },
+    "48-3d-scroll-storytelling": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/48-3d-scroll-storytelling/SKILL.md",
+      "computedHash": "7767018bc5d6a09f10f7a96d9188039b158c25bf87524f7db028101446e81222"
+    },
+    "50-motion-accessibility": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/50-motion-accessibility/SKILL.md",
+      "computedHash": "1e5eff2e65f188474dfd745314cda34fefe0967b01d84a365b3b89ff55b75006"
+    },
+    "51-animation-performance": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/51-animation-performance/SKILL.md",
+      "computedHash": "1050ec535c8fb4554f2ac174c2a140c1331f4c802f19f77f32b3670a80d1dd45"
+    },
+    "55-frontend-testing": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/55-frontend-testing/SKILL.md",
+      "computedHash": "ed08c5727c75ac3af9e372bc7277759986b1ceeaa6f1262d08e717483e54695b"
+    },
+    "57-web-vitals": {
+      "source": "JustineBijuPaul/frontend-ai-skills",
+      "commit": "f52d23c5b8f51caefccb97ea2bc88f6db7bc6120",
+      "sourceType": "github",
+      "skillPath": "skills/57-web-vitals/SKILL.md",
+      "computedHash": "101c9afb1e2a0732ee7a2fad6a60b1ed55b9d05430fed75a8dedb11864d05495"
+    },
+    "design-quality-testing": {
+      "source": "devdanalmag/antigravity-designer",
+      "commit": "a5525e94af30cd2084bbf28224ed8a13f6fee9a8",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/design-quality-testing/SKILL.md",
+      "computedHash": "24e21e8061e032b6442c939100b3bc60699eff43b5f7c1d3ff4a7dd61fe34ca8"
+    },
+    "design-system": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/design-system/SKILL.md",
+      "computedHash": "a8659dc93133a89175b5b3d9bb8d0407ac019cc34a698f1357a45b99e46edb9c"
+    },
+    "frontend-design": {
+      "source": "Jiangyige/antigravity-skills",
+      "commit": "8500c7dd91f5165af9471dd16083d38bbb459ce8",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "a7c81a25c7ea1972f7049cd0282545c72ae92237c1b45ba7b1370fab498f5f9b"
+    },
+    "performance-optimization": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/performance-optimization/SKILL.md",
+      "computedHash": "d810efd64cac9a439043473fdb16bb175576d94d48e8a6025a9b98477ed86698"
+    },
+    "threejs-animation": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-animation/SKILL.md",
+      "computedHash": "9fd7f8af4e56fcb386466e43c0cacc21594672b5c12602af2039cebef40b0078"
+    },
+    "threejs-fundamentals": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-fundamentals/SKILL.md",
+      "computedHash": "f0b603bc038b03e253b367eadac005c7a8688164438fcd44f1e5d8fdc33670d9"
+    },
+    "threejs-lighting": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-lighting/SKILL.md",
+      "computedHash": "a9121f5291c08d0096f74ccc076c3723e3d5a01a907615a155566b443e41c81e"
+    },
+    "threejs-materials": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-materials/SKILL.md",
+      "computedHash": "fc258c1ee425c716e20c995789e88611bb4dc6c6b1a766e6a7e8063fc5bc7a7a"
+    },
+    "ui-components-and-states": {
+      "source": "devdanalmag/antigravity-designer",
+      "commit": "a5525e94af30cd2084bbf28224ed8a13f6fee9a8",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/ui-components-and-states/SKILL.md",
+      "computedHash": "6f01c0bff6c7d0e47177a420c114ea799b9ef4f484572994e5e8d0e93c82c2e9"
+    },
+    "ui-layout-and-density": {
+      "source": "devdanalmag/antigravity-designer",
+      "commit": "a5525e94af30cd2084bbf28224ed8a13f6fee9a8",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/ui-layout-and-density/SKILL.md",
+      "computedHash": "4874e8140d11d6d7b45d6b05031f45e157f4b9a5126372a01afb0633d14503c6"
+    },
+    "ui-motion": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/ui-motion/SKILL.md",
+      "computedHash": "ff48e2025762ca9b1ce8e97efbf0f75f553c8dc514d36bce58f078c26af609d4"
+    },
+    "ui-ux-pro-max": {
+      "source": "sickn33/agentic-awesome-skills",
+      "commit": "ee8ccaad5d3e1ffc7b31dd236e54e0aadf0bba3b",
+      "sourceType": "github",
+      "skillPath": "skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "d5603f0cf12c8d27d0d779baebb6b5f3afe5e85c6baa499e33131b90502a844e"
+    },
+    "vercel-composition-patterns": {
+      "source": "vercel-labs/agent-skills",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "sourceType": "github",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-skills",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "sourceType": "github",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299"
+    },
+    "vercel-react-view-transitions": {
+      "source": "vercel-labs/agent-skills",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "sourceType": "github",
+      "skillPath": "skills/react-view-transitions/SKILL.md",
+      "computedHash": "d5bdffc1f132ae0d6d9260c260ae206d48cd83cb148e3e3b75fc1a3b94b249fa"
+    },
+    "web-design-guidelines": {
+      "source": "vercel-labs/agent-skills",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "sourceType": "github",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71"
+    },
+    "webapp-testing": {
+      "source": "lmottta/antigravity-skills",
+      "commit": "612f3a9daf54ed05b05a273194d795af7ed9fa2a",
+      "sourceType": "github",
+      "skillPath": "skills/webapp-testing/SKILL.md",
+      "computedHash": "1e40e2b6a42f42d410447b334b03c830f437a044407ba95392f3adc54caafe85"
+    }
+  }
+}
