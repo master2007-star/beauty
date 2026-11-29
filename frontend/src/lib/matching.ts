@@ -234,8 +234,8 @@ export function evaluateProductMatch(
   }
 
   // 6. Variant / formulation check (e.g., SPF 50 vs SPF 30, or % concentration)
-  const pctExpected = product.name.match(/\b\d+%/g) ?? [];
-  const pctCandidate = candText.match(/\b\d+%/g) ?? [];
+  const pctExpected: string[] = product.name.match(/\b\d+%/g) ?? [];
+  const pctCandidate: string[] = candText.match(/\b\d+%/g) ?? [];
   if (pctExpected.length > 0 && pctCandidate.length > 0) {
     const samePct = pctExpected.every((p) => pctCandidate.includes(p));
     if (!samePct) {

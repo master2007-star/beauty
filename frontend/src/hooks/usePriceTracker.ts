@@ -437,7 +437,7 @@ function PriceTrackerProviderInner({
   accountKey: string;
   alertKey: string;
   user: User | null;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const value = useTrackerState({ accountKey, alertKey, user });
   return createElement(TrackerContext.Provider, { value }, children);

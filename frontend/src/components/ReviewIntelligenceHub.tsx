@@ -49,7 +49,7 @@ export const ReviewIntelligenceHub: React.FC<ReviewIntelligenceHubProps> = ({ pr
         averageRating: null,
         reviewCount: null,
         ratingScale: 5,
-        dataSource: match ? 'Not collected offline — inspect retailer listing' : 'Data Unavailable',
+        dataSource: 'Data Unavailable' as const,
         lastUpdated: 'Date unavailable',
         productUrl: getRetailerProductUrl(product, plat, match?.purchaseUrl),
         isAvailable: false,
