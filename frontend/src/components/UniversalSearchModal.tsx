@@ -17,7 +17,7 @@ import type { Product, RetailerOffer } from '../types';
 import { ProductImage } from './ProductImage';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { searchProductsLocal } from '../lib/matching';
-import { computeVerifiedDiscount, formatINR } from '../lib/validation';
+import { computeVerifiedDiscount, decodeHtmlEntities, formatINR } from '../lib/validation';
 import {
   detectQueryIntent,
   getRetailersForCategory,
@@ -73,8 +73,8 @@ const normalize = (value: string) =>
   value.toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 
 function asProduct(item: WorkerSearchProduct): Product {
-  const title = item.title.trim() || 'Consumer Product';
-  const brand = item.brand.trim() || 'India';
+  const title = decodeHtmlEntities(item.title.trim()) || 'Beauty Product';
+  const brand = decodeHtmlEntities(item.brand.trim()) || 'Beauty';
   const query = `${brand} ${title}`.trim();
   const intent = detectQueryIntent(`${query} ${item.category}`);
   const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
@@ -134,14 +134,15 @@ function sameProduct(a: Product, b: Product) {
   const left = normalize(`${a.brand} ${a.name}`);
   const right = normalize(`${b.brand} ${b.name}`);
   if (!left || !right) return false;
-  if (left === right || left.includes(right) || right.includes(left)) return true;
+  if (left === right) return true;
   const aBrand = normalize(a.brand);
   const bBrand = normalize(b.brand);
   if (aBrand && bBrand && aBrand !== bBrand) return false;
-  const leftTokens = new Set(left.split(' '));
-  const rightTokens = new Set(right.split(' '));
+  const leftTokens = new Set(left.split(' ').filter((t) => t.length > 2));
+  const rightTokens = new Set(right.split(' ').filter((t) => t.length > 2));
+  if (leftTokens.size === 0 || rightTokens.size === 0) return false;
   const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
-  return overlap / Math.max(1, Math.min(leftTokens.size, rightTokens.size)) >= 0.8;
+  return overlap / Math.max(leftTokens.size, rightTokens.size) >= 0.85;
 }
 
 async function fetchLocalSnapshot(query: string): Promise<WorkerSearchProduct[]> {

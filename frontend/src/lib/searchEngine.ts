@@ -6,6 +6,7 @@ import {
   registerDiscoveredRetailer,
 } from './retailers';
 import {
+  decodeHtmlEntities,
   sanitizeExternalUrl,
   sanitizePrice,
   toIsoOrNull,
@@ -190,7 +191,12 @@ export async function searchUniversalProducts(
         options.signal,
         10000
       );
-      const products = Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
+      const rawProducts = Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
+      const products: WorkerSearchProduct[] = rawProducts.map((p) => ({
+        ...p,
+        title: decodeHtmlEntities(String(p.title || '')),
+        brand: decodeHtmlEntities(String(p.brand || '')),
+      }));
       const intent = detectQueryIntent(trimmed);
       for (const p of products) {
         for (const store of p.availableStores || []) {
@@ -222,7 +228,7 @@ export async function fetchLiveRetailerOffers(params: {
   signal?: AbortSignal;
   forceRefresh?: boolean;
 }): Promise<LiveCompareFetchResult> {
-  const trimmed = params.query.trim();
+  const trimmed = decodeHtmlEntities(params.query.trim());
   const cacheKey = `${(params.productId || '').toLowerCase()}::${trimmed.toLowerCase()}`;
   const now = Date.now();
 
@@ -288,11 +294,12 @@ export async function fetchLiveRetailerOffers(params: {
         const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
         const isLive = row.source === 'live';
 
+        const cleanTitle = decodeHtmlEntities(String(row.title || params.product?.name || trimmed));
         accepted.push({
           storeId: id,
           storeName: displayName,
           retailerDomain: domain,
-          title: row.title,
+          title: cleanTitle,
           price: cleanPrice,
           originalPrice: mrp,
           shippingFee: null,

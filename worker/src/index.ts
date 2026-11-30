@@ -149,7 +149,7 @@ async function getSearchProducts(query: string, geminiApiKey?: string): Promise<
     // Universal Indian web discovery + Gemini Google Search grounding
     const detectedCategory = detectProductCategory(query);
     const [universalDiscovery, geminiProducts] = await Promise.all([
-      discoverUniversalRetailerOffers(query, detectedCategory).catch(() => ({
+      discoverUniversalRetailerOffers(query, detectedCategory, { allowMultiplePerDomain: true }).catch(() => ({
         offers: [] as RetailerCompareResult[],
         statuses: [] as RetailerStatusEntry[],
       })),
@@ -217,8 +217,20 @@ async function getSearchProducts(query: string, geminiApiKey?: string): Promise<
   return rankSearchProducts([...products.values()], query).slice(0, 60);
 }
 
+export function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&amp;/gi, '&')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function normalizeProductText(value: string): string {
-  return value.toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  return decodeHtmlEntities(value).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Keep search results unique and put products with a valid available price first. */
@@ -361,8 +373,8 @@ async function fetchWebSnippets(
         const rawUrl = match[1];
         const uddgMatch = rawUrl.match(/uddg=([^&]+)/);
         const url = uddgMatch ? decodeURIComponent(uddgMatch[1]) : rawUrl;
-        const title = match[2].replace(/<[^>]+>/g, '').trim();
-        const snippet = match[3].replace(/<[^>]+>/g, '').trim();
+        const title = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, ''));
+        const snippet = decodeHtmlEntities(match[3].replace(/<[^>]+>/g, ''));
         if (url.startsWith('http')) {
           results.push({ url, title, snippet });
         }
@@ -950,7 +962,8 @@ async function fetchMyntra(query: string): Promise<RetailerCompareResult | null>
  */
 async function discoverUniversalRetailerOffers(
   query: string,
-  category: string
+  category: string,
+  options: { allowMultiplePerDomain?: boolean } = {}
 ): Promise<{ offers: RetailerCompareResult[]; statuses: RetailerStatusEntry[] }> {
   const offers: RetailerCompareResult[] = [];
   const statuses: RetailerStatusEntry[] = [];
@@ -975,13 +988,14 @@ async function discoverUniversalRetailerOffers(
 
   for (const s of allSnippets) {
     const merchant = identifyRetailerFromUrl(s.url);
-    if (!merchant || seenDomains.has(merchant.domain)) continue;
+    if (!merchant) continue;
+    if (!options.allowMultiplePerDomain && seenDomains.has(merchant.domain)) continue;
     seenDomains.add(merchant.domain);
 
     const { price, mrp } = extractPricesFromText(`${s.title} ${s.snippet}`);
-    const cleanTitle = s.title
-      .replace(/[\-–|:]\s*(Flipkart|Amazon\.in|Croma|Reliance Digital|Vijay Sales|Tata CLiQ|Myntra|Ajio|Nykaa|Tira|Purplle|MDComputers|PrimeABGB|Vedant Computers).*$/i, '')
-      .trim();
+    const cleanTitle = decodeHtmlEntities(
+      s.title.replace(/[\-–|:]\s*(Flipkart|Amazon\.in|Croma|Reliance Digital|Vijay Sales|Tata CLiQ|Myntra|Ajio|Nykaa|Tira|Purplle|MDComputers|PrimeABGB|Vedant Computers).*$/i, '')
+    );
 
     if (price && price > 0) {
       const discountPercent = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
@@ -1305,7 +1319,7 @@ function getEdgeCache(): Cache | null {
 function buildEdgeCacheKey(origin: string, endpoint: 'search' | 'compare', normalizedQuery: string, productId = ''): Request {
   const qs = new URLSearchParams({ q: normalizedQuery });
   if (productId) qs.set('id', productId);
-  return new Request(`${origin}/__edge_cache/${endpoint}?${qs.toString()}`, { method: 'GET' });
+  return new Request(`${origin}/__edge_cache/v3.2/${endpoint}?${qs.toString()}`, { method: 'GET' });
 }
 
 export default {
@@ -1327,7 +1341,8 @@ export default {
           {
             status: 'ok',
             service: 'PriceWise Beauty Edge Compare API',
-            version: '3.1.0',
+            version: '3.2.0',
+            geminiConfigured: Boolean(env?.GEMINI_API_KEY),
             runtime: 'Cloudflare Worker (Edge)',
             endpoints: ['/api/search?q=<query>', '/api/compare?title=<product title>&id=<catalogue id>'],
             supportedRetailers: [
@@ -1474,6 +1489,13 @@ export default {
         ].filter((result): result is RetailerCompareResult => Boolean(result))
       );
 
+      const retrievedRetailerKeys = new Set(
+        normalized.results.map((r) => r.retailer.toLowerCase().replace(/[^a-z0-9]/g, ''))
+      );
+      const filteredStatuses = universalDiscovery.statuses.filter(
+        (s) => s.status === 'retrieved' || !retrievedRetailerKeys.has(s.retailer.toLowerCase().replace(/[^a-z0-9]/g, ''))
+      );
+
       const responsePayload: CompareApiResponse = {
         query: q,
         category,
@@ -1483,7 +1505,7 @@ export default {
         savings: normalized.savings,
         results: normalized.results,
         discoveredRetailers: [...new Set(normalized.results.map((r) => r.retailer))],
-        retailerStatuses: universalDiscovery.statuses,
+        retailerStatuses: filteredStatuses,
       };
 
       const response = new Response(JSON.stringify(responsePayload, null, 2), {

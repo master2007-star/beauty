@@ -15,6 +15,7 @@ import {
   getSearchHistory,
   recordSearchHistory,
 } from '../searchEngine';
+import { decodeHtmlEntities } from '../validation';
 import type { Product } from '../../types';
 
 const makeBeautyProduct = (overrides: Partial<Product> = {}): Product => ({
@@ -147,5 +148,11 @@ describe('Beauty-Only Indian Shopping & Retailer Registry', () => {
     expect(getSearchHistory()).toEqual(['Minimalist Niacinamide', 'Dot & Key Sunscreen']);
     clearSearchHistory();
     expect(getSearchHistory()).toEqual([]);
+  });
+
+  it('decodes HTML entities in product titles and brands', () => {
+    expect(decodeHtmlEntities('Dot &amp; Key Watermelon&#39;s &quot;SPF 50&quot;')).toBe(
+      'Dot & Key Watermelon\'s "SPF 50"'
+    );
   });
 });
