@@ -29,7 +29,6 @@ import re
 import sys
 import time
 import urllib.parse
-import urllib.robotparser
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from time import monotonic
