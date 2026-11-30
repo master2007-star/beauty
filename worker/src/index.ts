@@ -291,7 +291,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const links = [...(existing?.retailerLinks || []), { retailer: entry.retailer, url, source: validPrice ? 'live' as const : 'retailer_api' as const, price: validPrice, mrp: mrp || null, inStock, availabilityStatus, updatedAt: new Date().toISOString() }];
       products.set(key, {
         id: key, title: existing?.title || title, brand: existing?.brand || brand,
-        category: existing?.category || 'general', imageUrl: existing?.imageUrl || imageUrl,
+        category: existing?.category || inferIndianProductCategory(query + ' ' + title), imageUrl: existing?.imageUrl || imageUrl,
         lowestPrice, mrp: Math.max(existing?.mrp || 0, mrp || 0) || null,
         discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : existing?.discountPercent || 0,
         availableStores: [...new Set([...(existing?.availableStores || []), entry.retailer])],
@@ -353,7 +353,15 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const key = existing?.id || id;
       const current = products.get(key);
       const duplicateLink = (current?.retailerLinks || []).some((link) => link.url === snippet.url);
-      const links = duplicateLink ? current!.retailerLinks : [...(current?.retailerLinks || []), { retailer, url: snippet.url, source: 'web_discovery' as const }];
+      const currencyEvidence = /₹|\\bRs\\.?\\s*\\d|\\bINR\\s*\\d/i.test(evidenceText);
+      const indexed = currencyEvidence ? extractPricesFromText(evidenceText) : { price: null, mrp: null };
+      const availabilityStatus = availabilityFromText(evidenceText);
+      const discoveryLink: RetailerLink = {
+        retailer, url: snippet.url, source: 'web_discovery',
+        price: indexed.price, mrp: indexed.mrp, inStock: availabilityStatus === 'in_stock',
+        availabilityStatus, updatedAt: 'Unknown',
+      };
+      const links = duplicateLink ? current!.retailerLinks : [...(current?.retailerLinks || []), discoveryLink];
       products.set(key, {
         id: key, title: current?.title || title, brand: current?.brand || '',
         category: current?.category || inferIndianProductCategory(query + ' ' + title), imageUrl: current?.imageUrl || null,
@@ -362,7 +370,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         availableStores: [...new Set([...(current?.availableStores || []), retailer])],
         productUrl: current?.productUrl || snippet.url,
         retailerLinks: links,
-        source: current?.source === 'live' ? 'live' : current?.source === 'snapshot' ? 'snapshot' : 'discovery',
+        source: current?.source === 'live' ? 'live' : indexed.price ? 'discovery' : current?.source === 'snapshot' ? 'snapshot' : 'discovery',
       });
     }
   }
