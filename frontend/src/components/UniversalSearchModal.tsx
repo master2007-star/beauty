@@ -209,7 +209,6 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
       lowestPrice, mrp, discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
       availableStores: [...new Set(valid.map((offer) => String(offer.storeName || offer.storeId || '')).filter(Boolean))],
       productUrl: lowest?.resolvedUrl ? String(lowest.resolvedUrl) : lowest?.purchaseUrl ? String(lowest.purchaseUrl) : null,
-      retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true })),
       retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true, availabilityStatus: offer.inStock === true ? 'in_stock' : offer.inStock === false ? 'unknown' : 'unknown' })),
       source: 'snapshot' as const,
     }];
@@ -281,12 +280,19 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
     }
   }, [query, workerApiUrl]);
 
-  useEffect(() => {
-    if (query.trim().length < 2) {
+  const handleQueryChange = (value: string) => {
+    setQuery(value);
+    if (value.trim().length < 2) {
       searchController.current?.abort();
       setRemoteProducts([]);
       setSearchError(false);
       setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (query.trim().length < 2) {
+      searchController.current?.abort();
       return;
     }
     const timer = window.setTimeout(() => { void triggerOptionalWorkerSearch(); }, 450);
@@ -368,7 +374,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
               <div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#B86B5E] via-[#C98991] to-[#1E1918] text-sm font-bold text-white">5S</span><div className="min-w-0"><h2 id="universal-search-title" className="font-editorial text-xl font-bold leading-none text-[#1E1918] sm:text-2xl">Search products across Indian stores</h2><p className="mt-1 text-[9px] uppercase tracking-[.13em] text-stone-500 sm:text-[10px]">Live discovery · Retailer links · INR price comparison</p></div></div>
               <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={() => setIsEditingApi((value) => !value)} aria-label="Search API settings" aria-expanded={isEditingApi} className={`grid h-11 w-11 place-items-center rounded-full border transition-colors ${isEditingApi ? 'border-rose-300 bg-rose-50 text-[#B86B5E]' : 'border-transparent text-stone-500 hover:bg-stone-100'}`}><Settings className="h-4 w-4" /></button><button type="button" onClick={onClose} aria-label="Close search" className="grid h-11 w-11 place-items-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-900"><X className="h-5 w-5" /></button></div>
             </div>
-            <label className="flex min-h-12 items-center gap-3 rounded-2xl border-2 border-stone-200 bg-white px-4 shadow-inner transition-colors focus-within:border-[#B86B5E] focus-within:ring-2 focus-within:ring-[#B86B5E]/20"><Search aria-hidden="true" className="h-5 w-5 shrink-0 text-stone-400" /><span className="sr-only">Search products across Indian stores</span><input ref={inputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search phones, laptops, beauty, fashion, appliances…" className="min-w-0 flex-1 bg-transparent py-3 text-sm font-medium text-[#1E1918] outline-none placeholder:text-stone-400 sm:text-base" />{query && <button type="button" onClick={() => { setQuery(''); inputRef.current?.focus(); }} aria-label="Clear search" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-800"><X className="h-4 w-4" /></button>}<kbd className="hidden rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-[10px] font-bold text-stone-400 sm:block">ESC</kbd></label>
+            <label className="flex min-h-12 items-center gap-3 rounded-2xl border-2 border-stone-200 bg-white px-4 shadow-inner transition-colors focus-within:border-[#B86B5E] focus-within:ring-2 focus-within:ring-[#B86B5E]/20"><Search aria-hidden="true" className="h-5 w-5 shrink-0 text-stone-400" /><span className="sr-only">Search products across Indian stores</span><input ref={inputRef} value={query} onChange={(event) => handleQueryChange(event.target.value)} placeholder="Search phones, laptops, beauty, fashion, appliances…" className="min-w-0 flex-1 bg-transparent py-3 text-sm font-medium text-[#1E1918] outline-none placeholder:text-stone-400 sm:text-base" />{query && <button type="button" onClick={() => { setQuery(''); inputRef.current?.focus(); }} aria-label="Clear search" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-800"><X className="h-4 w-4" /></button>}<kbd className="hidden rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-[10px] font-bold text-stone-400 sm:block">ESC</kbd></label>
             {isEditingApi && <div className="mt-3 space-y-2 rounded-2xl border border-stone-200 bg-stone-50 p-3"><div className="flex flex-col gap-2 sm:flex-row"><input type="url" aria-label="Cloudflare Worker URL" value={tempApiUrl} onChange={(event) => { setTempApiUrl(event.target.value); setApiStatus('idle'); }} className="min-h-10 min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 text-[11px] text-[#1E1918]" placeholder={DEFAULT_WORKER_URL} /><button type="button" onClick={testApiConnection} disabled={apiStatus === 'testing'} className="min-h-10 rounded-xl bg-stone-200 px-4 text-[11px] font-semibold text-[#1E1918] disabled:opacity-60">{apiStatus === 'testing' ? 'Testing…' : 'Test'}</button><button type="button" onClick={saveApiUrl} className="min-h-10 rounded-xl bg-[#1E1918] px-4 text-[11px] font-semibold text-white">Save endpoint</button></div><p role="status" className="text-[10px] text-stone-500">{apiStatus === 'valid' ? 'Worker is reachable.' : apiStatus === 'invalid' ? 'Worker could not be reached; local catalogue fallback remains available.' : 'Searches call the Worker /search endpoint. The saved price snapshot is used if it is offline.'}</p></div>}
             <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px]">
               <span className="mr-1 flex items-center gap-1 font-semibold text-stone-500"><span className={`h-1.5 w-1.5 rounded-full ${isLoading ? 'animate-pulse bg-[#B86B5E]' : 'bg-[#1E6B52]'}`} />{isLoading ? 'Searching stores and catalogue' : 'Store coverage'}</span>
