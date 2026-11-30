@@ -1,3 +1,4 @@
+import { identifyRetailer, isIndianMarketListing, isProductListingUrl, inferIndianProductCategory, incompatibleHardware } from './retailers';
 /**
  * PriceWise Beauty - Cloudflare Worker Edge Search & Live Price Comparison API
  *
@@ -63,33 +64,7 @@ interface SearchProduct {
 }
 
 function getRetailerFromUrl(value: string): string | null {
-  try {
-    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, '');
-    const known: Array<[string, string[]]> = [
-      ['Amazon India', ['amazon.in']], ['Flipkart', ['flipkart.com']],
-      ['Croma', ['croma.com']], ['Reliance Digital', ['reliancedigital.in']],
-      ['Vijay Sales', ['vijaysales.com']], ['Tata CLiQ', ['tatacliq.com']],
-      ['Myntra', ['myntra.com']], ['AJIO', ['ajio.com']],
-      ['Nykaa', ['nykaa.com']], ['Tira', ['tirabeauty.com']],
-      ['Purplle', ['purplle.com']], ['JioMart', ['jiomart.com']],
-      ['Meesho', ['meesho.com']], ['Snapdeal', ['snapdeal.com']],
-      ['BigBasket', ['bigbasket.com']], ['Blinkit', ['blinkit.com']],
-      ['Zepto', ['zeptonow.com']],
-    ];
-    for (const [name, domains] of known) {
-      if (domains.some((domain) => host === domain || host.endsWith('.' + domain))) return name;
-    }
-    if (!host.endsWith('.in') && !host.endsWith('.com')) return null;
-    const ignored = ['google.', 'bing.', 'duckduckgo.', 'yahoo.', 'youtube.', 'facebook.', 'instagram.', 'wikipedia.', 'reddit.'];
-    if (ignored.some((part) => host.includes(part))) return null;
-    const labels = host.split('.');
-    const root = labels.length > 2 && ['co', 'com', 'net', 'org'].includes(labels[labels.length - 2])
-      ? labels[labels.length - 3] : labels[labels.length - 2];
-    if (!root || root.length < 3) return null;
-    return root.split(/[-_]/).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
-  } catch {
-    return null;
-  }
+  return identifyRetailer(value)?.name || null;
 }
 
 async function isAllowedByRobots(url: string): Promise<boolean> {
@@ -145,6 +120,7 @@ async function scrapePublicProductPage(url: string, query: string, retailer: str
     const finalRetailer = getRetailerFromUrl(finalUrl);
     if (!finalRetailer || finalRetailer.toLowerCase() !== retailer.toLowerCase()) return null;
     const html = await response.text();
+    if (!isIndianMarketListing(finalUrl, html.slice(0, 16000)) || !isProductListingUrl(finalUrl)) return null;
     const scripts = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
     const nodes: any[] = [];
     for (const script of scripts.slice(0, 12)) {
@@ -330,7 +306,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const lowestPrice = currentLowest ? Math.min(currentLowest, scraped.price) : scraped.price;
       products.set(key, {
         id: key, title: current?.title || scraped.title, brand: current?.brand || scraped.brand,
-        category: current?.category || 'general', imageUrl: current?.imageUrl || scraped.imageUrl,
+        category: current?.category || inferIndianProductCategory(query + ' ' + scraped.title), imageUrl: current?.imageUrl || scraped.imageUrl,
         lowestPrice, mrp: scraped.mrp || current?.mrp || null,
         discountPercent: scraped.mrp && scraped.mrp > lowestPrice ? Math.round((scraped.mrp - lowestPrice) / scraped.mrp * 100) : 0,
         availableStores: [...new Set([...(current?.availableStores || []), scraped.retailer])],
@@ -341,7 +317,8 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
     // Search-engine snippets discover merchant pages only; snippets never become a price or stock fact.
     for (const snippet of snippets) {
       const retailer = getRetailerFromUrl(snippet.url);
-      if (!retailer || !snippet.url.startsWith('https://')) continue;
+      const evidenceText = `${snippet.title || ''} ${snippet.snippet || ''}`;
+      if (!retailer || !isIndianMarketListing(snippet.url, evidenceText) || !isProductListingUrl(snippet.url)) continue;
       const title = String(snippet.title || '').replace(/\s*[|–-]\s*(?:buy|shop|online|price|India).*$/i, '').trim();
       if (!hasRelevantQueryMatch(title, tokens, 0.35)) continue;
       const id = 'web-' + normalizeProductText(title).replace(/\s+/g, '-');
@@ -356,7 +333,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const links = duplicateLink ? current!.retailerLinks : [...(current?.retailerLinks || []), { retailer, url: snippet.url, source: 'web_discovery' as const }];
       products.set(key, {
         id: key, title: current?.title || title, brand: current?.brand || '',
-        category: current?.category || 'general', imageUrl: current?.imageUrl || null,
+        category: current?.category || inferIndianProductCategory(query + ' ' + title), imageUrl: current?.imageUrl || null,
         lowestPrice: current?.lowestPrice || null, mrp: current?.mrp || null,
         discountPercent: current?.discountPercent || 0,
         availableStores: [...new Set([...(current?.availableStores || []), retailer])],
@@ -383,6 +360,7 @@ export function rankSearchProducts(products: SearchProduct[], query = ''): Searc
     const candidateText = normalizeProductText(`${candidate.brand} ${title}`);
     if (tokens.length && tokens.filter((token) => candidateText.includes(token)).length / tokens.length < 0.35) continue;
     const duplicateIndex = unique.findIndex((item) => {
+      if (incompatibleHardware(`${item.brand} ${item.title}`, `${candidate.brand} ${candidate.title}`)) return false;
       const left = normalizeProductText(`${item.brand} ${item.title}`);
       const right = candidateText;
       if (left === right || left.includes(right) || right.includes(left)) return true;
