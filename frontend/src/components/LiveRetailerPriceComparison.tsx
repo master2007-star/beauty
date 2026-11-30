@@ -253,7 +253,10 @@ export function LiveRetailerPriceComparison({
   }, [fallbackOffers, storedObservations, workerOffers]);
 
   const validOffers = offers.filter(
-    (offer) => offer.inStock && sanitizePrice(offer.price) !== null
+    (offer) =>
+      (offer.sourceType === 'verified_live' || offer.sourceType === 'live' || offer.sourceType === 'partner_feed') &&
+      offer.inStock &&
+      sanitizePrice(offer.price) !== null
   );
   const best = validOffers[0];
   const highest = validOffers.length
@@ -376,7 +379,7 @@ export function LiveRetailerPriceComparison({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-olive-300 bg-olive-50/90 px-4 py-3">
           <div>
             <p className="text-[10px] font-bold tracking-[.12em] text-olive-800 uppercase">
-              Lowest In-Stock Stored Offer
+              Lowest Verified Live In-Stock Price
             </p>
             <p className="mt-0.5 text-sm font-semibold text-olive-950">
               <span className="price-numeric">{formatINR(best.price)}</span> on {best.storeName}
@@ -399,7 +402,13 @@ export function LiveRetailerPriceComparison({
       {!offers.length && (
         <div className="rounded-3xl border border-olive-200 bg-white p-8 text-center text-sm text-olive-700">
           <Store className="mx-auto mb-2 h-5 w-5 text-terracotta-500" />
-          No compatible retailer offers recorded locally for this formulation.
+          No retailer listings have been found for this product yet.
+        </div>
+      )}
+
+      {offers.length > 0 && !best && (
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-5 text-amber-900">
+          No live retailer quote has confirmed both a current price and in-stock status. Cached, indexed and manual observations below are shown for reference only.
         </div>
       )}
 
