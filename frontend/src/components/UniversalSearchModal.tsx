@@ -275,6 +275,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
         }
       }
     } finally {
+      window.clearTimeout(timeout);
       if (!controller.signal.aborted) setIsLoading(false);
     }
   }, [query, workerApiUrl]);
