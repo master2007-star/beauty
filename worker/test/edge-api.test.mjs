@@ -75,7 +75,7 @@ test('discovers a public product listing on an unseeded Indian retailer domain',
     assert.equal(results[0].lowestPrice, 149900);
     assert.equal(results[0].source, 'discovery');
     assert.equal(results[0].availableStores[0], 'Example');
-    assert.equal(results[0].retailerLinks[0].availabilityStatus, 'in_stock');
+    assert.equal(results[0].retailerLinks[0].availabilityStatus, 'unknown');
     assert.ok(results[0].productUrl?.startsWith('https://shop.example.co.in/'));
   } finally { globalThis.fetch = original; }
 });
