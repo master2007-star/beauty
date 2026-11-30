@@ -1,6 +1,6 @@
-import { identifyRetailer, isIndianMarketListing, isProductListingUrl, inferIndianProductCategory, incompatibleHardware } from './retailers';
+import { identifyRetailer, isIndianMarketListing, isProductListingUrl, inferIndianProductCategory, incompatibleHardware } from './retailers.ts';
 /**
- * PriceWise Beauty - Cloudflare Worker Edge Search & Live Price Comparison API
+ * PriceWise India - Universal Shopping Discovery & Live Price Comparison API
  *
  * Provides GET /compare?q=<query> with CORS enabled.
  * Concurrently queries live product matches and INR (₹) prices across:
@@ -10,7 +10,7 @@ import { identifyRetailer, isIndianMarketListing, isProductListingUrl, inferIndi
  * - Purplle (Budget & K-Beauty)
  * - Myntra (Fashion & Beauty)
  *
- * Merges live web results with the GitHub live-prices.json snapshot fallback to guarantee zero empty states.
+ * Combines retailer APIs, robots-permitted product-page data, indexed discovery and a clearly marked cached snapshot.
  * Returns normalized, lowest-price-first JSON.
  */
 
@@ -72,7 +72,7 @@ export function availabilityFromFlags(...values: unknown[]): 'in_stock' | 'out_o
     if (value === 1) return 'in_stock';
     if (value === 0) return 'out_of_stock';
     if (typeof value === 'string') {
-      const normalized = value.toLowerCase().replace(/[\\s_-]+/g, '');
+      const normalized = value.toLowerCase().replace(/[\s_-]+/g, '');
       if (/^(true|1|instock|available|readytoship)$/.test(normalized)) return 'in_stock';
       if (/^(false|0|outofstock|soldout|unavailable|discontinued)$/.test(normalized)) return 'out_of_stock';
     }
@@ -81,8 +81,8 @@ export function availabilityFromFlags(...values: unknown[]): 'in_stock' | 'out_o
 }
 
 export function availabilityFromText(text: string): 'in_stock' | 'out_of_stock' | 'unknown' {
-  if (/\\b(out of stock|sold out|currently unavailable|not available|discontinued)\\b/i.test(text)) return 'out_of_stock';
-  if (/\\b(in stock|available now|available to buy|ready to ship)\\b/i.test(text)) return 'in_stock';
+  if (/\b(out of stock|sold out|currently unavailable|not available|discontinued)\b/i.test(text)) return 'out_of_stock';
+  if (/\b(in stock|available now|available to buy|ready to ship)\b/i.test(text)) return 'in_stock';
   return 'unknown';
 }
 
@@ -376,7 +376,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       const key = existing?.id || id;
       const current = products.get(key);
       const duplicateLink = (current?.retailerLinks || []).some((link) => link.url === snippet.url);
-      const currencyEvidence = /₹|\\bRs\\.?\\s*\\d|\\bINR\\s*\\d/i.test(evidenceText);
+      const currencyEvidence = /₹|\bRs\.?\s*\d|\bINR\s*\d/i.test(evidenceText);
       const indexed = currencyEvidence ? extractPricesFromText(evidenceText) : { price: null, mrp: null };
       const availabilityStatus = availabilityFromText(evidenceText);
       const discoveryLink: RetailerLink = {
@@ -1196,7 +1196,7 @@ export default {
       const products = await getSearchProducts(query);
       return new Response(JSON.stringify({ query, total: products.length, products }), {
         status: 200,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300, s-maxage=900' },
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=30, s-maxage=60' },
       });
     }
 
@@ -1266,7 +1266,7 @@ export default {
         headers: {
           ...CORS_HEADERS,
           'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'public, max-age=600, s-maxage=1800',
+          'Cache-Control': 'public, max-age=15, s-maxage=30',
         },
       });
     }
