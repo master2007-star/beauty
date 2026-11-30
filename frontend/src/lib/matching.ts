@@ -19,6 +19,7 @@ export interface ProductMatchCandidate {
   quantity?: string;
   variant?: string;
   url?: string | null;
+  isLiveGrounded?: boolean;
 }
 
 export interface ProductMatchResult {
@@ -38,10 +39,10 @@ export function normalizeText(value: string): string {
 }
 
 function tokenizeSignificant(value: string): string[] {
-  const stopWords = new Set(['for', 'with', 'and', 'the', 'all', 'skin', 'face', 'in', 'ml', 'g']);
+  const stopWords = new Set(['for', 'with', 'and', 'the', 'all', 'skin', 'face', 'in', 'ml', 'g', 'gm', 'pa']);
   return normalizeText(value)
     .split(/\s+/)
-    .filter((w) => w.length >= 2 && !stopWords.has(w));
+    .filter((w) => w.length >= 2 && !stopWords.has(w) && !/^\d+(?:ml|g|gm)?$/.test(w));
 }
 
 function getBrandTokens(brand: string): string[] {
@@ -67,8 +68,15 @@ export function urlMatchesProductBrand(url: string | null | undefined, brand: st
   if (!url) return true;
   try {
     const parsed = new URL(url);
-    // Search URLs carry the query explicitly; we inspect direct product paths
-    if (parsed.pathname.includes('/search') || parsed.pathname === '/s') return true;
+    // Search URLs and opaque ASIN/ID paths (/dp/B0..., /gp/product/..., /p/12345) carry no slug text to inspect
+    if (
+      parsed.pathname.includes('/search') ||
+      parsed.pathname === '/s' ||
+      /^\/(?:dp|gp\/product)\/[A-Z0-9]{10}\b/i.test(parsed.pathname) ||
+      /^\/p\/\d+/.test(parsed.pathname)
+    ) {
+      return true;
+    }
     const slugText = decodeURIComponent(parsed.pathname).replace(/[-_/]+/g, ' ').toLowerCase();
     const brandTokens = getBrandTokens(brand);
     if (brandTokens.length === 0) return true;
@@ -221,16 +229,46 @@ export function evaluateProductMatch(
     };
   }
 
-  // 5. Product Size check
-  const sizeCheck = checkSizesCompatible(product.quantity, candidate.quantity);
-  if (!sizeCheck.compatible) {
+  // 4b. Reject combo/duo packs when searching for a single pack, and reject obvious product-type mismatches
+  const expLowerFull = `${product.name} ${product.subcategory || ''}`.toLowerCase();
+  const candLowerFull = candText.toLowerCase();
+  const isComboExpected = /\b(combo|duo|trio|pack of \d|set of \d|twin pack)\b/.test(expLowerFull);
+  const isComboCandidate = /\b(combo|duo|trio|pack of \d|set of \d|twin pack)\b/.test(candLowerFull);
+  if (!isComboExpected && isComboCandidate) {
     return {
-      verdict: 'size_mismatch',
+      verdict: 'variant_mismatch',
       compatible: false,
-      score: overlapScore * 0.5,
+      score: overlapScore * 0.4,
       matchedBy: 'brand_name_size',
-      reasons: [sizeCheck.reason ?? 'Incompatible size'],
+      reasons: ['Combo/multi-pack listing excluded for single-pack product'],
     };
+  }
+
+  const productTypes = ['sunscreen', 'cleanser', 'serum', 'moisturizer', 'moisturiser', 'toner', 'lipstick', 'mascara', 'foundation', 'shampoo'];
+  const expType = productTypes.find((t) => expLowerFull.includes(t));
+  const candType = productTypes.find((t) => candLowerFull.includes(t));
+  if (expType && candType && expType !== candType && !(expType.startsWith('moistur') && candType.startsWith('moistur'))) {
+    return {
+      verdict: 'no_match',
+      compatible: false,
+      score: 0.1,
+      matchedBy: 'none',
+      reasons: [`Product type mismatch (${expType} vs ${candType})`],
+    };
+  }
+
+  // 5. Product Size check (relaxed for live grounded offers when page title omits volume/SPF)
+  if (!candidate.isLiveGrounded || candidate.quantity) {
+    const sizeCheck = checkSizesCompatible(product.quantity, candidate.quantity);
+    if (!sizeCheck.compatible) {
+      return {
+        verdict: 'size_mismatch',
+        compatible: false,
+        score: overlapScore * 0.5,
+        matchedBy: 'brand_name_size',
+        reasons: [sizeCheck.reason ?? 'Incompatible size'],
+      };
+    }
   }
 
   // 6. Variant / formulation / hardware configuration check

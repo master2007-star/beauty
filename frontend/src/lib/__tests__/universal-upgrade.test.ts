@@ -9,7 +9,7 @@ import {
   UNSUPPORTED_BEAUTY_MESSAGE,
 } from '../retailers';
 import { evaluateProductMatch } from '../matching';
-import { getRetailerProductUrl } from '../../utils/productLinks';
+import { getRetailerProductUrl, isProductSearchUrl } from '../../utils/productLinks';
 import {
   clearSearchHistory,
   getSearchHistory,
@@ -100,11 +100,28 @@ describe('Beauty-Only Indian Shopping & Retailer Registry', () => {
     expect(
       evaluateProductMatch(sunscreen, {
         brand: 'Dot & Key',
-        name: 'Watermelon Cooling Sunscreen SPF 50+',
-        quantity: '50 g',
-        url: 'https://www.nykaa.com/dot-key-watermelon-sunscreen/p/14072071',
+        name: 'Watermelon Cooling Sunscreen',
+        url: 'https://www.amazon.in/dp/B09XYZ1234',
+        isLiveGrounded: true,
       }).compatible
     ).toBe(true);
+
+    expect(
+      evaluateProductMatch(sunscreen, {
+        brand: 'Dot & Key',
+        name: 'Watermelon Cooling Sunscreen SPF 50 Duo Combo',
+        url: 'https://www.purplle.com/product/dot-and-key-duo',
+        isLiveGrounded: true,
+      }).compatible
+    ).toBe(false);
+
+    expect(isProductSearchUrl('https://www.nykaa.com/dot-key/p/14072071')).toBe(false);
+    expect(isProductSearchUrl('https://www.amazon.in/dp/B09XYZ1234')).toBe(false);
+    expect(isProductSearchUrl('https://www.purplle.com/product/dot-key-sunscreen')).toBe(false);
+    expect(isProductSearchUrl('https://www.myntra.com/sunscreen/dot-key/123/buy')).toBe(false);
+    expect(isProductSearchUrl('https://www.dotandkey.com/products/watermelon-sunscreen')).toBe(false);
+    expect(isProductSearchUrl('https://www.amazon.in/s?k=Dot+%26+Key')).toBe(true);
+    expect(isProductSearchUrl('https://www.purplle.com/search?q=Dot+%26+Key')).toBe(true);
   });
 
   it('resolves direct beauty store URLs and falls back safely for invalid URLs', () => {

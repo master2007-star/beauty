@@ -157,7 +157,7 @@ test('matches Gemini grounding chunks by title/uri and unwraps vertexaisearch re
       });
     }
     if (url.includes('vertexaisearch.cloud.google.com/grounding-api-redirect/az-1')) {
-      return new Response(null, { status: 302, headers: { location: 'https://www.amazon.in/dp/B09XYZ1234' } });
+      return new Response(null, { status: 302, headers: { location: 'https://www.amazon.in/dp/B09XYZ1234?utm_source=google&srsltid=12345' } });
     }
     if (url.includes('vertexaisearch.cloud.google.com/grounding-api-redirect/pp-1')) {
       return new Response(null, { status: 302, headers: { location: 'https://www.purplle.com/product/dot-and-key-watermelon-sunscreen' } });

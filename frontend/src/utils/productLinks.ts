@@ -14,14 +14,10 @@ const stores: Record<string, { host: string; search: (query: string) => string }
 
 const dynamicRetailerSearch: Record<string, { host: string; search: (query: string) => string }> = {
   flipkart: { host: 'flipkart.com', search: (q) => `https://www.flipkart.com/search?q=${encodeURIComponent(q)}` },
-  croma: { host: 'croma.com', search: (q) => `https://www.croma.com/searchB?q=${encodeURIComponent(q)}%3Arelevance` },
-  reliancedigital: { host: 'reliancedigital.in', search: (q) => `https://www.reliancedigital.in/search?q=${encodeURIComponent(q)}:relevance` },
-  vijaysales: { host: 'vijaysales.com', search: (q) => `https://www.vijaysales.com/search/${encodeURIComponent(q)}` },
-  tatacliq: { host: 'tatacliq.com', search: (q) => `https://www.tatacliq.com/search/?searchCategory=all&text=${encodeURIComponent(q)}` },
-  ajio: { host: 'ajio.com', search: (q) => `https://www.ajio.com/search/?text=${encodeURIComponent(q)}` },
-  mdcomputers: { host: 'mdcomputers.in', search: (q) => `https://mdcomputers.in/index.php?route=product/search&search=${encodeURIComponent(q)}` },
-  primeabgb: { host: 'primeabgb.com', search: (q) => `https://www.primeabgb.com/?s=${encodeURIComponent(q)}&post_type=product` },
-  vedantcomputers: { host: 'vedantcomputers.com', search: (q) => `https://www.vedantcomputers.com/index.php?route=product/search&search=${encodeURIComponent(q)}` },
+  blinkit: { host: 'blinkit.com', search: (q) => `https://blinkit.com/s/?q=${encodeURIComponent(q)}` },
+  dotandkey: { host: 'dotandkey.com', search: (q) => `https://www.dotandkey.com/search?q=${encodeURIComponent(q)}` },
+  minimalist: { host: 'beminimalist.co', search: (q) => `https://beminimalist.co/search?q=${encodeURIComponent(q)}` },
+  sephora: { host: 'sephora.nnnow.com', search: (q) => `https://sephora.nnnow.com/search?q=${encodeURIComponent(q)}` },
 };
 
 function storeKey(retailer: string) {
@@ -33,7 +29,7 @@ function storeKey(retailer: string) {
 
 /**
  * Keep product URLs on their named retailer; replace homepage or invalid links with an exact-name search
- * or validated dynamic Indian retailer product URL.
+ * or validated beauty retailer product URL.
  */
 export function getRetailerProductUrl(product: ProductIdentity, retailer: string, candidate?: string): string {
   const key = storeKey(retailer);
@@ -59,7 +55,7 @@ export function getRetailerProductUrl(product: ProductIdentity, retailer: string
       }
     }
     if (dynamicStore) return dynamicStore.search(query);
-    return product.officialUrl || stores.amazon.search(query);
+    return product.officialUrl || stores.nykaa.search(query);
   }
 
   try {
@@ -77,8 +73,32 @@ export function getRetailerProductUrl(product: ProductIdentity, retailer: string
 export function isProductSearchUrl(candidate: string): boolean {
   try {
     const url = new URL(candidate);
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    const path = url.pathname.toLowerCase();
+
+    // Direct product URL patterns are NEVER search fallbacks
+    if (
+      (host.endsWith('nykaa.com') && path.includes('/p/')) ||
+      (host.endsWith('tirabeauty.com') && path.includes('/product/')) ||
+      (host.endsWith('amazon.in') && (path.includes('/dp/') || path.includes('/gp/product/'))) ||
+      (host.endsWith('purplle.com') && path.includes('/product/')) ||
+      (host.endsWith('myntra.com') && path.includes('/buy')) ||
+      (host.endsWith('flipkart.com') && path.includes('/p/')) ||
+      (host.endsWith('dotandkey.com') && path.includes('/products/') && !url.searchParams.has('q'))
+    ) {
+      return false;
+    }
+
+    if (
+      path.includes('/search') ||
+      (path === '/s' && url.searchParams.has('k')) ||
+      (path.startsWith('/products') && url.searchParams.has('q'))
+    ) {
+      return true;
+    }
+
     return ['q', 'k', 'search', 'text', 'searchvalue'].some((key) => url.searchParams.has(key))
-      || (url.hostname.endsWith('myntra.com') && url.pathname.split('/').filter(Boolean).length === 1);
+      || (host.endsWith('myntra.com') && path.split('/').filter(Boolean).length === 1);
   } catch {
     return false;
   }

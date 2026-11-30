@@ -270,11 +270,13 @@ export async function fetchLiveRetailerOffers(params: {
         );
 
         if (params.product) {
+          const titleSizeMatch = row.title?.match(/\b(\d+(?:\.\d+)?\s*(?:ml|g|gm))\b/i);
           const match = evaluateProductMatch(params.product, {
             brand: params.product.brand,
             name: row.title || params.product.name,
-            quantity: params.targetVariant || params.product.quantity,
+            quantity: titleSizeMatch ? titleSizeMatch[1] : undefined,
             url,
+            isLiveGrounded: row.source === 'live',
           });
           if (!match.compatible) {
             rejectedCount++;

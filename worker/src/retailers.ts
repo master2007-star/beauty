@@ -116,30 +116,76 @@ export function matchChunkToRetailer(uri: string, title = ''): DiscoveredRetaile
   return null;
 }
 
+const TRACKING_PARAMS = new Set(['srsltid', 'ref', 'tag', 'gclid', 'fbclid']);
+
+export function stripTrackingParams(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (TRACKING_PARAMS.has(key.toLowerCase()) || key.toLowerCase().startsWith('utm_')) {
+        parsed.searchParams.delete(key);
+      }
+    }
+    return parsed.href;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function isDirectBeautyProductUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    if (
+      path.includes('/search') ||
+      (path === '/s' && parsed.searchParams.has('k')) ||
+      (path.startsWith('/products') && parsed.searchParams.has('q'))
+    ) {
+      return false;
+    }
+    if (host.endsWith('nykaa.com') && path.includes('/p/')) return true;
+    if (host.endsWith('tirabeauty.com') && path.includes('/product/')) return true;
+    if (host.endsWith('amazon.in') && (path.includes('/dp/') || path.includes('/gp/product/'))) return true;
+    if (host.endsWith('purplle.com') && path.includes('/product/')) return true;
+    if (host.endsWith('myntra.com') && path.includes('/buy')) return true;
+    if (host.endsWith('flipkart.com') && path.includes('/p/')) return true;
+    if (host.endsWith('dotandkey.com') && path.includes('/products/')) return true;
+    return parsed.pathname !== '/' && parsed.pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Follow/unwrap vertexaisearch.cloud.google.com/grounding-api-redirect/... Location headers
- * to recover the direct retailer product URL.
+ * using GET (up to 3 hops, canceling response body immediately) and strip tracking params.
  */
 export async function unwrapGroundingRedirect(rawUrl: string): Promise<string | null> {
   if (!rawUrl || !rawUrl.startsWith('http')) return null;
   if (!rawUrl.includes('vertexaisearch.cloud.google.com')) {
-    return extractDomain(rawUrl) ? rawUrl : null;
+    return extractDomain(rawUrl) ? stripTrackingParams(rawUrl) : null;
   }
 
-  for (const method of ['HEAD', 'GET'] as const) {
+  let currentUrl = rawUrl;
+  for (let hop = 0; hop < 3; hop++) {
     try {
-      const resp = await fetch(rawUrl, {
-        method,
+      const resp = await fetch(currentUrl, {
+        method: 'GET',
         redirect: 'manual',
         signal: AbortSignal.timeout(2500),
       });
       const loc = resp.headers.get('location');
-      if (loc && loc.startsWith('https://') && extractDomain(loc)) {
-        return loc;
+      void resp.body?.cancel().catch(() => {});
+      if (!loc) break;
+
+      const resolved = loc.startsWith('http') ? loc : new URL(loc, currentUrl).href;
+      if (!resolved.includes('vertexaisearch.cloud.google.com')) {
+        return extractDomain(resolved) ? stripTrackingParams(resolved) : null;
       }
-      if (method === 'HEAD' && resp.status !== 405) break;
+      currentUrl = resolved;
     } catch {
-      // Timeout or network error
+      break;
     }
   }
   return null;

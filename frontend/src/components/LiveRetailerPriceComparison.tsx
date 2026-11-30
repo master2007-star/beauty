@@ -208,8 +208,13 @@ export function LiveRetailerPriceComparison({
     for (const offer of workerOffers || []) {
       const key = storeKey(offer.storeName);
       const existing = chosen.get(key);
-      // Keep user-entered manual observations ahead of cached/snapshot worker rows
-      if (existing?.sourceType === 'manually_curated' && offer.sourceType !== 'verified_live') {
+      // Live grounded offers ALWAYS replace static snapshot/demo/historical entries;
+      // keep user-entered manual observations ahead of non-live rows.
+      if (offer.sourceType === 'verified_live' || offer.sourceType === 'live') {
+        chosen.set(key, offer);
+        continue;
+      }
+      if (existing?.sourceType === 'manually_curated') {
         continue;
       }
       chosen.set(key, offer);

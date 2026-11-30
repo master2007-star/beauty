@@ -37,6 +37,7 @@ export interface RetailerCompareResult {
   url: string;
   productUrl?: string; // backwards compatibility alias
   source: 'live' | 'snapshot';
+  verified?: boolean;
   verificationStatus?: 'verified_live' | 'cached_live' | 'snapshot';
   category?: string;
   updatedAt: string;
@@ -1147,11 +1148,16 @@ async function fetchGeminiLiveCompare(
   category: string,
   apiKey: string
 ): Promise<RetailerCompareResult[]> {
-  const storeHint =
-    'Nykaa, Tira Beauty, Purplle, Myntra, Amazon India, Flipkart, Blinkit, and official Indian beauty D2C brand stores (such as Dot & Key, Minimalist, Plum, Mamaearth)';
+  const batches = [
+    { label: 'Batch A', sites: 'site:nykaa.com OR site:tirabeauty.com', stores: 'Nykaa and Tira Beauty' },
+    { label: 'Batch B', sites: 'site:amazon.in OR site:purplle.com', stores: 'Amazon India and Purplle' },
+    { label: 'Batch C', sites: 'site:myntra.com OR site:flipkart.com OR site:dotandkey.com', stores: 'Myntra, Flipkart, and Dot & Key' },
+  ];
 
-  const prompt = `Search current Indian beauty, skincare, haircare, makeup, fragrance, and personal care prices in INR (₹) for the exact product: "${query}".
-Check ${storeHint}.
+  const settled = await Promise.allSettled(
+    batches.map((batch) => {
+      const prompt = `Search Indian beauty e-commerce listings (${batch.sites}) for the exact beauty product: "${query}".
+Find current INR (₹) prices, MRP, stock availability, and direct product URLs across ${batch.stores}.
 Return ONLY valid JSON (no markdown commentary) with shape:
 {"offers":[{"retailer":"Store Name","title":"Exact beauty product title","price":499,"mrp":595,"inStock":true,"url":"https://..."}]}
 Rules:
@@ -1159,23 +1165,33 @@ Rules:
 - Only include retailers where you found an actual current INR price > 0.
 - Set inStock strictly to true or false based on the live listing.
 - Use the direct retailer product page URL when available.`;
+      return callGeminiWithSearch(prompt, apiKey);
+    })
+  );
 
-  const { text, chunks } = await callGeminiWithSearch(prompt, apiKey);
-  const parsed = extractJsonBlock(text);
-  const rawOffers: any[] = Array.isArray(parsed?.offers) ? parsed.offers : Array.isArray(parsed) ? parsed : [];
+  const allChunks: Array<{ uri: string; title: string; unwrappedUrl: string | null; retailer: ReturnType<typeof matchChunkToRetailer> }> = [];
+  const allRawOffers: any[] = [];
+
+  for (const outcome of settled) {
+    if (outcome.status !== 'fulfilled') continue;
+    allChunks.push(...outcome.value.chunks);
+    const parsed = extractJsonBlock(outcome.value.text);
+    const rows: any[] = Array.isArray(parsed?.offers) ? parsed.offers : Array.isArray(parsed) ? parsed : [];
+    allRawOffers.push(...rows);
+  }
+
   const results: RetailerCompareResult[] = [];
-
-  for (const row of rawOffers) {
+  for (const row of allRawOffers) {
     const price = parsePrice(row?.price);
     const retailerName = String(row?.retailer || '').trim();
-    if (!price || !retailerName) continue;
+    if (!price || price <= 0 || !retailerName) continue;
 
     const mrp = parsePrice(row?.mrp);
     const discountPercent = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
     // Resolve direct URL: prefer unwrapped grounding chunk matching retailer by uri OR title!
     const normStore = retailerName.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const matchingChunk = chunks.find((c) => {
+    const matchingChunk = allChunks.find((c) => {
       if (!c.retailer) return false;
       const rName = c.retailer.name.toLowerCase().replace(/[^a-z0-9]/g, '');
       const rId = c.retailer.id.toLowerCase();
@@ -1203,10 +1219,11 @@ Rules:
       price,
       mrp: mrp && mrp >= price ? mrp : null,
       discountPercent,
-      inStock: row?.inStock !== false,
+      inStock: row?.inStock === false ? false : true,
       url: resolvedUrl,
       productUrl: resolvedUrl,
       source: 'live',
+      verified: true,
       verificationStatus: 'verified_live',
       category,
       updatedAt: new Date().toISOString(),
@@ -1276,8 +1293,23 @@ Return ONLY valid JSON:
 // Cloudflare Worker Fetch Handler
 // ==============================================================================
 
+function getEdgeCache(): Cache | null {
+  try {
+    const cacheStorage = (globalThis as any).caches;
+    return cacheStorage?.default ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function buildEdgeCacheKey(origin: string, endpoint: 'search' | 'compare', normalizedQuery: string, productId = ''): Request {
+  const qs = new URLSearchParams({ q: normalizedQuery });
+  if (productId) qs.set('id', productId);
+  return new Request(`${origin}/__edge_cache/${endpoint}?${qs.toString()}`, { method: 'GET' });
+}
+
 export default {
-  async fetch(request: Request, env?: Env): Promise<Response> {
+  async fetch(request: Request, env?: Env, ctx?: { waitUntil?: (p: Promise<unknown>) => void }): Promise<Response> {
     // Handle CORS Preflight
     if (request.method === 'OPTIONS') {
       return new Response(null, {
@@ -1346,11 +1378,26 @@ export default {
           }
         );
       }
+
+      const edgeCache = getEdgeCache();
+      const cacheKey = query ? buildEdgeCacheKey(url.origin, 'search', normalizeProductText(query)) : null;
+      if (edgeCache && cacheKey) {
+        const cachedResp = await edgeCache.match(cacheKey);
+        if (cachedResp) return cachedResp;
+      }
+
       const products = await getSearchProducts(query, env?.GEMINI_API_KEY);
-      return new Response(JSON.stringify({ query, category: detectProductCategory(query), total: products.length, products }), {
+      const response = new Response(JSON.stringify({ query, category: detectProductCategory(query), total: products.length, products }), {
         status: 200,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300, s-maxage=900' },
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=21600, s-maxage=21600' },
       });
+
+      if (edgeCache && cacheKey && products.length > 0) {
+        const putPromise = edgeCache.put(cacheKey, response.clone());
+        if (ctx?.waitUntil) ctx.waitUntil(putPromise);
+        else await putPromise;
+      }
+      return response;
     }
 
     if (url.pathname === '/compare' || url.pathname === '/api/compare') {
@@ -1388,6 +1435,13 @@ export default {
             headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
           }
         );
+      }
+
+      const edgeCache = getEdgeCache();
+      const cacheKey = buildEdgeCacheKey(url.origin, 'compare', normalizeProductText(q), productId.toLowerCase());
+      if (edgeCache) {
+        const cachedResp = await edgeCache.match(cacheKey);
+        if (cachedResp) return cachedResp;
       }
 
       const category = detectProductCategory(q);
@@ -1432,14 +1486,21 @@ export default {
         retailerStatuses: universalDiscovery.statuses,
       };
 
-      return new Response(JSON.stringify(responsePayload, null, 2), {
+      const response = new Response(JSON.stringify(responsePayload, null, 2), {
         status: 200,
         headers: {
           ...CORS_HEADERS,
           'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'public, max-age=600, s-maxage=1800',
+          'Cache-Control': 'public, max-age=21600, s-maxage=21600',
         },
       });
+
+      if (edgeCache && normalized.results.length > 0) {
+        const putPromise = edgeCache.put(cacheKey, response.clone());
+        if (ctx?.waitUntil) ctx.waitUntil(putPromise);
+        else await putPromise;
+      }
+      return response;
     }
 
     return new Response(
