@@ -58,19 +58,19 @@ export const Hero: React.FC<HeroProps> = ({
   }, [searchInput, PRODUCTS_DATA]);
 
   const trendingTags = [
-    'Samsung Galaxy S26 Ultra',
-    'iPhone 17 Pro Max',
-    'Lenovo LOQ RTX 3050',
-    'Cetaphil Gentle Skin Cleanser',
     'Dot & Key Sunscreen',
-    'Nike Shoes',
+    'Minimalist Niacinamide',
+    'Cetaphil Gentle Skin Cleanser',
+    'Laneige Lip Sleeping Mask',
+    'COSRX Snail Mucin',
+    'Maybelline Sky High',
   ];
 
   const categoryShortcuts = [
-    { label: 'Smartphones', query: 'Samsung Galaxy S26 Ultra' },
-    { label: 'Laptops & RTX', query: 'Lenovo LOQ RTX 3050' },
     { label: 'Skincare', query: 'Dot & Key Sunscreen' },
-    { label: 'Footwear', query: 'Nike Shoes' },
+    { label: 'Makeup', query: 'Maybelline Sky High' },
+    { label: 'Haircare', query: 'Minimalist Hair Serum' },
+    { label: 'Cleansers', query: 'Cetaphil Gentle Skin Cleanser' },
   ];
 
   return (
@@ -94,7 +94,7 @@ export const Hero: React.FC<HeroProps> = ({
               className="glass-surface inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full text-forest-800 text-xs font-semibold tracking-wider uppercase shadow-xs"
             >
               <Sparkles className="w-3.5 h-3.5 text-watermelon-500" />
-              <span>Universal Indian Price Intelligence · INR (₹)</span>
+              <span>Indian Beauty Price Intelligence · INR (₹)</span>
             </motion.div>
 
             {/* Headline */}
@@ -104,7 +104,7 @@ export const Hero: React.FC<HeroProps> = ({
               transition={{ duration: 0.6, delay: 0.08 }}
               className="font-editorial text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-forest-950 leading-[1.08]"
             >
-              Shop Everything India. <br className="hidden sm:inline" />
+              Discover Beauty. <br className="hidden sm:inline" />
               <span className="font-serif italic font-normal text-watermelon-500">
                 Compare Smarter in INR.
               </span>
@@ -117,12 +117,12 @@ export const Hero: React.FC<HeroProps> = ({
               transition={{ duration: 0.6, delay: 0.16 }}
               className="text-base sm:text-lg text-forest-800 max-w-xl mx-auto md:mx-0 font-normal leading-relaxed"
             >
-              Discover live INR prices across Indian retailers for{' '}
-              <strong className="text-forest-950 font-semibold">smartphones, laptops, PC parts, beauty, fashion &amp; more</strong>
-              — with zero paid APIs and verified direct product links.
+              Compare live INR prices across{' '}
+              <strong className="text-forest-950 font-semibold">Nykaa, Tira Beauty, Purplle, Myntra, Amazon India, Flipkart &amp; Blinkit</strong>
+              — for skincare, makeup, haircare &amp; fragrance.
             </motion.p>
 
-            {/* Unified Seamless Rounded Universal Search Bar (single continuous container) */}
+            {/* Unified Seamless Rounded Beauty Search Bar (single continuous container) */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -137,14 +137,14 @@ export const Hero: React.FC<HeroProps> = ({
                     value={searchInput}
                     onFocus={() => setIsFocused(true)}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Search any product in India (S26 Ultra, RTX 3050, Cetaphil)…"
+                    placeholder="Search sunscreen, serum, cleanser, lipstick…"
                     className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-xs sm:text-sm text-forest-950 placeholder-forest-400 outline-none ring-0 focus:outline-none focus:ring-0 font-medium"
                   />
                   <button
                     type="submit"
                     className="px-4 sm:px-5 py-2.5 rounded-full bg-gradient-to-r from-watermelon-500 to-watermelon-600 hover:from-watermelon-600 hover:to-watermelon-700 text-white text-xs sm:text-sm font-semibold tracking-wide transition-all shrink-0 shadow-xs hover:shadow-glow-rose flex items-center space-x-1.5 min-h-[44px]"
                   >
-                    <span>Search India</span>
+                    <span>Search Beauty</span>
                     <Sparkles className="w-3.5 h-3.5 text-lime-200" />
                   </button>
                 </div>

@@ -2,6 +2,7 @@ import { evaluateProductMatch } from './matching';
 import {
   detectQueryIntent,
   extractCanonicalDomain,
+  isNonBeautyQuery,
   registerDiscoveredRetailer,
 } from './retailers';
 import {
@@ -167,7 +168,7 @@ export async function searchUniversalProducts(
   options: { signal?: AbortSignal; forceRefresh?: boolean; workerUrl?: string } = {}
 ): Promise<WorkerSearchProduct[]> {
   const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
+  if (trimmed.length < 2 || isNonBeautyQuery(trimmed)) return [];
 
   const cacheKey = trimmed.toLowerCase();
   const now = Date.now();

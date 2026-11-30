@@ -3,7 +3,9 @@ import {
   extractPublicProductMetadata,
   identifyRetailerFromUrl,
   isBlockedResponse,
+  isNonBeautyQuery,
   matchChunkToRetailer,
+  UNSUPPORTED_BEAUTY_MESSAGE,
   unwrapGroundingRedirect,
 } from './retailers.ts';
 
@@ -953,14 +955,10 @@ async function discoverUniversalRetailerOffers(
   const statuses: RetailerStatusEntry[] = [];
   const seenDomains = new Set<string>();
 
-  const searchQueries = [`${query} price india buy online`];
-  if (category === 'smartphones' || category === 'laptops' || category === 'electronics' || category === 'home-appliances') {
-    searchQueries.push(`${query} site:flipkart.com OR site:croma.com OR site:reliancedigital.in OR site:vijaysales.com OR site:tatacliq.com`);
-  } else if (category === 'pc-components' || category === 'gaming') {
-    searchQueries.push(`${query} site:mdcomputers.in OR site:primeabgb.com OR site:vedantcomputers.com OR site:elitehubs.com OR site:flipkart.com`);
-  } else if (category === 'fashion' || category === 'footwear' || category === 'watches') {
-    searchQueries.push(`${query} site:myntra.com OR site:ajio.com OR site:flipkart.com OR site:tatacliq.com`);
-  }
+  const searchQueries = [
+    `${query} price india buy online`,
+    `${query} site:nykaa.com OR site:tirabeauty.com OR site:purplle.com OR site:myntra.com OR site:blinkit.com OR site:flipkart.com OR site:amazon.in`,
+  ];
 
   const snippetBatches = await Promise.all(
     searchQueries.map((sq) => fetchWebSnippets(sq).catch(() => []))
@@ -1150,15 +1148,14 @@ async function fetchGeminiLiveCompare(
   apiKey: string
 ): Promise<RetailerCompareResult[]> {
   const storeHint =
-    category === 'beauty'
-      ? 'Nykaa, Amazon India, Tira Beauty, Purplle, and Myntra'
-      : 'Amazon India, Flipkart, Croma, Reliance Digital, Vijay Sales, Tata CLiQ, Myntra, Nykaa, and official Indian brand stores';
+    'Nykaa, Tira Beauty, Purplle, Myntra, Amazon India, Flipkart, Blinkit, and official Indian beauty D2C brand stores (such as Dot & Key, Minimalist, Plum, Mamaearth)';
 
-  const prompt = `Search current Indian e-commerce prices in INR (₹) for the exact product: "${query}".
+  const prompt = `Search current Indian beauty, skincare, haircare, makeup, fragrance, and personal care prices in INR (₹) for the exact product: "${query}".
 Check ${storeHint}.
 Return ONLY valid JSON (no markdown commentary) with shape:
-{"offers":[{"retailer":"Store Name","title":"Exact product title","price":499,"mrp":595,"inStock":true,"url":"https://..."}]}
+{"offers":[{"retailer":"Store Name","title":"Exact beauty product title","price":499,"mrp":595,"inStock":true,"url":"https://..."}]}
 Rules:
+- Strictly beauty, skincare, haircare, makeup, fragrance, and personal care products sold in India only.
 - Only include retailers where you found an actual current INR price > 0.
 - Set inStock strictly to true or false based on the live listing.
 - Use the direct retailer product page URL when available.`;
@@ -1224,10 +1221,10 @@ async function fetchGeminiLiveSearch(
   category: string,
   apiKey: string
 ): Promise<SearchProduct[]> {
-  const prompt = `Search Indian online shopping sites for products matching: "${query}".
-Return up to 8 distinct matching products sold in India in INR (₹).
+  const prompt = `Search Indian beauty and personal care stores (Nykaa, Tira Beauty, Purplle, Myntra, Amazon India, Flipkart, Blinkit, and official beauty D2C brand stores) for beauty, skincare, haircare, makeup, or fragrance products matching: "${query}".
+Return up to 8 distinct matching beauty products sold in India in INR (₹). If "${query}" is NOT a beauty, skincare, haircare, makeup, fragrance, or personal care product, return {"products":[]}.
 Return ONLY valid JSON:
-{"products":[{"title":"Exact Product Title","brand":"Brand","lowestPrice":499,"mrp":595,"availableStores":["Amazon India","Nykaa"],"productUrl":"https://..."}]}`;
+{"products":[{"title":"Exact Beauty Product Title","brand":"Brand","lowestPrice":499,"mrp":595,"availableStores":["Nykaa","Tira Beauty","Amazon India"],"productUrl":"https://..."}]}`;
 
   const { text, chunks } = await callGeminiWithSearch(prompt, apiKey);
   const parsed = extractJsonBlock(text);
@@ -1297,15 +1294,24 @@ export default {
         JSON.stringify(
           {
             status: 'ok',
-            service: 'PriceWise India Universal Edge Compare API',
-            version: '3.0.0',
+            service: 'PriceWise Beauty Edge Compare API',
+            version: '3.1.0',
             runtime: 'Cloudflare Worker (Edge)',
-            endpoints: ['/search?q=<query>', '/compare?q=<selected product title>&id=<catalogue id>'],
-            supportedRetailers: 'Dynamic Indian Retailer Discovery (Amazon India, Flipkart, Croma, Reliance Digital, Vijay Sales, Tata CLiQ, Nykaa, Tira Beauty, Purplle, Myntra, Ajio, MDComputers, PrimeABGB, Vedant Computers, Official Brand Stores, and more)',
+            endpoints: ['/api/search?q=<query>', '/api/compare?title=<product title>&id=<catalogue id>'],
+            supportedRetailers: [
+              'Nykaa',
+              'Tira Beauty',
+              'Purplle',
+              'Myntra',
+              'Amazon India',
+              'Flipkart',
+              'Blinkit',
+              'Official Beauty D2C Stores',
+            ],
             resilience: [
-              'Zero-paid-API public search & JSON-LD/OpenGraph extraction',
+              'Gemini 2.5 Flash Google Search grounding + redirect unwrapping',
+              'Direct Store Search APIs with 4.5s timeouts',
               'Multi-layer snippet fallback (DuckDuckGo -> Yahoo -> Bing RSS)',
-              'Respects CAPTCHA/403/429 walls with honest status reporting',
               'GitHub Raw live-prices.json catalog merge',
             ],
           },
@@ -1322,9 +1328,24 @@ export default {
       );
     }
 
-    // Universal Product Search Endpoint: /search?q=<query>
+    // Beauty & Personal Care Product Search Endpoint: /api/search?q=<query>
     if (url.pathname === '/search' || url.pathname === '/api/search') {
       const query = (url.searchParams.get('q') || '').trim();
+      if (query && isNonBeautyQuery(query)) {
+        return new Response(
+          JSON.stringify({
+            query,
+            category: 'unsupported',
+            total: 0,
+            products: [],
+            message: UNSUPPORTED_BEAUTY_MESSAGE,
+          }),
+          {
+            status: 200,
+            headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
+          }
+        );
+      }
       const products = await getSearchProducts(query, env?.GEMINI_API_KEY);
       return new Response(JSON.stringify({ query, category: detectProductCategory(query), total: products.length, products }), {
         status: 200,
@@ -1338,7 +1359,7 @@ export default {
       if (!q) {
         return new Response(
           JSON.stringify({
-            error: "Query parameter 'q' is required. Example: /compare?q=Samsung+Galaxy+S26+Ultra",
+            error: "Query parameter 'q' is required. Example: /api/compare?title=Dot+%26+Key+Sunscreen",
           }),
           {
             status: 400,
@@ -1350,19 +1371,35 @@ export default {
         );
       }
 
-      const category = detectProductCategory(q);
-      const isBeauty = category === 'beauty';
+      if (isNonBeautyQuery(q)) {
+        return new Response(
+          JSON.stringify({
+            query: q,
+            category: 'unsupported',
+            updatedAt: new Date().toISOString(),
+            bestPrice: null,
+            highestPrice: null,
+            savings: 0,
+            results: [],
+            message: UNSUPPORTED_BEAUTY_MESSAGE,
+          }),
+          {
+            status: 200,
+            headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
+          }
+        );
+      }
 
-      // Concurrently query category-relevant store handlers + Gemini Google Search grounding + universal discovery
+      const category = detectProductCategory(q);
+
+      // Concurrently query Indian beauty store handlers + Gemini Google Search grounding + public beauty discovery
       const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches, universalDiscovery, geminiOffers] =
         await Promise.all([
-          isBeauty ? fetchTira(q).catch(() => null) : Promise.resolve(null),
-          isBeauty ? fetchNykaa(q).catch(() => null) : Promise.resolve(null),
+          fetchTira(q).catch(() => null),
+          fetchNykaa(q).catch(() => null),
           fetchAmazon(q).catch(() => null),
-          isBeauty ? fetchPurplle(q).catch(() => null) : Promise.resolve(null),
-          isBeauty || category === 'fashion' || category === 'footwear' || category === 'watches'
-            ? fetchMyntra(q).catch(() => null)
-            : Promise.resolve(null),
+          fetchPurplle(q).catch(() => null),
+          fetchMyntra(q).catch(() => null),
           fetchCatalogMatches(q, productId).catch(() => []),
           discoverUniversalRetailerOffers(q, category).catch(() => ({ offers: [], statuses: [] })),
           env?.GEMINI_API_KEY

@@ -90,28 +90,43 @@ test('GET /api/compare?title and id returns exact selected catalog matches and n
   } finally { restore(); }
 });
 
-test('dynamically identifies Indian retailers and filters non-retailer domains', () => {
-  assert.equal(identifyRetailerFromUrl('https://www.croma.com/samsung-galaxy-s26/p/123')?.name, 'Croma');
-  assert.equal(identifyRetailerFromUrl('https://mdcomputers.in/rtx-3050.html')?.name, 'MDComputers');
-  assert.equal(identifyRetailerFromUrl('https://www.indiatoyshop.in/product/lego-123')?.name, 'Indiatoyshop');
+test('rejects non-beauty queries with empty results and clear beauty-only message', async () => {
+  const resSearch = await worker.fetch(new Request('https://worker.example/api/search?q=iPhone%2017%20Pro%20Max'));
+  assert.equal(resSearch.status, 200);
+  const searchBody = await resSearch.json();
+  assert.deepEqual(searchBody.products, []);
+  assert.equal(searchBody.total, 0);
+  assert.equal(searchBody.message, 'Only beauty, skincare, haircare, and makeup products are supported');
+
+  const resCompare = await worker.fetch(new Request('https://worker.example/api/compare?title=Lenovo%20LOQ%20RTX%203050'));
+  assert.equal(resCompare.status, 200);
+  const compareBody = await resCompare.json();
+  assert.deepEqual(compareBody.results, []);
+  assert.equal(compareBody.message, 'Only beauty, skincare, haircare, and makeup products are supported');
+});
+
+test('dynamically identifies Indian beauty retailers and filters non-retailer domains', () => {
+  assert.equal(identifyRetailerFromUrl('https://www.nykaa.com/dot-key/p/123')?.name, 'Nykaa');
+  assert.equal(identifyRetailerFromUrl('https://blinkit.com/prn/dot-key/prid/507411')?.name, 'Blinkit');
+  assert.equal(identifyRetailerFromUrl('https://www.dotandkey.com/products/watermelon-sunscreen')?.name, 'Dot & Key');
   assert.equal(identifyRetailerFromUrl('https://www.youtube.com/watch?v=123'), null);
   assert.equal(identifyRetailerFromUrl('https://www.flipkart.com/'), null);
 });
 
-test('detects product categories and extracts public JSON-LD INR metadata without bypassing blocks', () => {
-  assert.equal(detectProductCategory('Samsung Galaxy S26 Ultra 256GB'), 'smartphones');
-  assert.equal(detectProductCategory('Lenovo LOQ RTX 3050'), 'laptops');
-  assert.equal(detectProductCategory('Nike Air Force 1 Shoes'), 'footwear');
-  assert.equal(detectProductCategory('Cetaphil Gentle Skin Cleanser'), 'beauty');
+test('detects beauty categories and extracts public JSON-LD INR metadata without bypassing blocks', () => {
+  assert.equal(detectProductCategory('Cetaphil Gentle Skin Cleanser'), 'skincare');
+  assert.equal(detectProductCategory('Maybelline Sky High Mascara'), 'makeup');
+  assert.equal(detectProductCategory('Minimalist Hair Growth Serum'), 'haircare');
+  assert.equal(detectProductCategory('YSL Libre Eau de Parfum'), 'fragrance');
 
   const blocked = isBlockedResponse(403, '<html>Verify you are human</html>');
   assert.equal(blocked.blocked, true);
 
-  const html = `<html><head><script type="application/ld+json">{"@type":"Product","name":"Lenovo LOQ RTX 3050","offers":{"priceCurrency":"INR","price":"69990","highPrice":"89990","availability":"https://schema.org/InStock"}}</script></head></html>`;
+  const html = `<html><head><script type="application/ld+json">{"@type":"Product","name":"Dot & Key Watermelon Sunscreen","offers":{"priceCurrency":"INR","price":"445","highPrice":"595","availability":"https://schema.org/InStock"}}</script></head></html>`;
   const meta = extractPublicProductMetadata(html, parsePrice);
-  assert.equal(meta.title, 'Lenovo LOQ RTX 3050');
-  assert.equal(meta.price, 69990);
-  assert.equal(meta.mrp, 89990);
+  assert.equal(meta.title, 'Dot & Key Watermelon Sunscreen');
+  assert.equal(meta.price, 445);
+  assert.equal(meta.mrp, 595);
   assert.equal(meta.inStock, true);
 });
 

@@ -1,7 +1,6 @@
 /**
- * Dynamic Indian Retailer Registry & Public Product Metadata Extractor
- * Zero-paid-API architecture: identifies Indian merchants, filters out non-retailer
- * blogs/aggregators, and extracts legitimately public JSON-LD / OpenGraph product data.
+ * Indian Beauty & Personal Care Retailer Registry + Public Product Metadata Extractor
+ * Strictly scoped to Beauty, Skincare, Haircare, Makeup, Fragrance, and Personal Care.
  */
 
 export interface DiscoveredRetailer {
@@ -23,50 +22,40 @@ export const NON_RETAILER_DOMAINS = new Set([
 ]);
 
 export const KNOWN_INDIAN_RETAILERS: Record<string, { id: string; name: string }> = {
-  'amazon.in': { id: 'amazon', name: 'Amazon India' },
-  'flipkart.com': { id: 'flipkart', name: 'Flipkart' },
-  'croma.com': { id: 'croma', name: 'Croma' },
-  'reliancedigital.in': { id: 'reliancedigital', name: 'Reliance Digital' },
-  'vijaysales.com': { id: 'vijaysales', name: 'Vijay Sales' },
-  'tatacliq.com': { id: 'tatacliq', name: 'Tata CLiQ' },
   'nykaa.com': { id: 'nykaa', name: 'Nykaa' },
   'tirabeauty.com': { id: 'tira', name: 'Tira Beauty' },
   'purplle.com': { id: 'purplle', name: 'Purplle' },
   'myntra.com': { id: 'myntra', name: 'Myntra' },
-  'ajio.com': { id: 'ajio', name: 'Ajio' },
-  'mdcomputers.in': { id: 'mdcomputers', name: 'MDComputers' },
-  'primeabgb.com': { id: 'primeabgb', name: 'PrimeABGB' },
-  'vedantcomputers.com': { id: 'vedantcomputers', name: 'Vedant Computers' },
-  'elitehubs.com': { id: 'elitehubs', name: 'EliteHubs' },
-  'clarioncomputers.in': { id: 'clarion', name: 'Clarion Computers' },
-  'pcstudio.in': { id: 'pcstudio', name: 'PCStudio' },
-  'samsung.com': { id: 'samsung-in', name: 'Samsung India' },
-  'apple.com': { id: 'apple-in', name: 'Apple India' },
-  'lenovo.com': { id: 'lenovo-in', name: 'Lenovo India' },
-  'hp.com': { id: 'hp-in', name: 'HP India' },
-  'dell.com': { id: 'dell-in', name: 'Dell India' },
-  'nike.com': { id: 'nike-in', name: 'Nike India' },
-  'adidas.co.in': { id: 'adidas-in', name: 'Adidas India' },
-  'puma.com': { id: 'puma-in', name: 'Puma India' },
-  'decathlon.in': { id: 'decathlon-in', name: 'Decathlon India' },
-  'shoppersstop.com': { id: 'shoppersstop', name: 'Shoppers Stop' },
-  'lifestylestores.com': { id: 'lifestyle', name: 'Lifestyle' },
-  'jiomart.com': { id: 'jiomart', name: 'JioMart' },
-  'meesho.com': { id: 'meesho', name: 'Meesho' },
-  'snapdeal.com': { id: 'snapdeal', name: 'Snapdeal' },
-  'firstcry.com': { id: 'firstcry', name: 'FirstCry' },
+  'amazon.in': { id: 'amazon', name: 'Amazon India' },
+  'flipkart.com': { id: 'flipkart', name: 'Flipkart' },
+  'blinkit.com': { id: 'blinkit', name: 'Blinkit' },
   'sephora.nnnow.com': { id: 'sephora', name: 'Sephora India' },
   'sephora.in': { id: 'sephora', name: 'Sephora India' },
-  'boat-lifestyle.com': { id: 'boat', name: 'boAt' },
-  'bajajmall.in': { id: 'bajajmall', name: 'Bajaj Mall' },
-  'ikea.com': { id: 'ikea-in', name: 'IKEA India' },
-  'pepperfry.com': { id: 'pepperfry', name: 'Pepperfry' },
-  'urbanladder.com': { id: 'urbanladder', name: 'Urban Ladder' },
   'dotandkey.com': { id: 'dotandkey', name: 'Dot & Key' },
   'beminimalist.co': { id: 'minimalist', name: 'Minimalist' },
   'mamaearth.in': { id: 'mamaearth', name: 'Mamaearth' },
   'plumgoodness.com': { id: 'plum', name: 'Plum' },
+  'thedermaco.com': { id: 'dermaco', name: 'The Derma Co' },
+  'aqualogica.in': { id: 'aqualogica', name: 'Aqualogica' },
+  'fox-tale.in': { id: 'foxtale', name: 'Foxtale' },
+  'foxtale.in': { id: 'foxtale', name: 'Foxtale' },
+  'cetaphil.in': { id: 'cetaphil', name: 'Cetaphil India' },
+  '1mg.com': { id: '1mg', name: 'Tata 1mg' },
+  'pharmeasy.in': { id: 'pharmeasy', name: 'PharmEasy' },
+  'apollopharmacy.in': { id: 'apollo', name: 'Apollo Pharmacy' },
+  'jiomart.com': { id: 'jiomart', name: 'JioMart' },
+  'firstcry.com': { id: 'firstcry', name: 'FirstCry' },
 };
+
+export const UNSUPPORTED_BEAUTY_MESSAGE =
+  'Only beauty, skincare, haircare, and makeup products are supported';
+
+const NON_BEAUTY_PATTERN =
+  /\b(iphone|samsung galaxy|galaxy s\d|galaxy z|oneplus|pixel \d|redmi|poco|iqoo|smartphone|mobile phone|5g phone|laptop|macbook|thinkpad|ideapad|loq|vivobook|zenbook|rtx\s*\d+|gtx\s*\d+|radeon|ryzen|core i[3579]|motherboard|graphics card|processor|ssd|nvme|ps5|playstation|xbox|nintendo|switch|refrigerator|fridge|washing machine|air conditioner|microwave|television|smart tv|sofa|mattress|car tire|tyre|dashcam|sneaker|running shoe|nike shoe|adidas shoe)\b/i;
+
+export function isNonBeautyQuery(query: string): boolean {
+  return NON_BEAUTY_PATTERN.test(query.trim());
+}
 
 export function extractDomain(rawUrl: string): string | null {
   try {
@@ -75,7 +64,6 @@ export function extractDomain(rawUrl: string): string | null {
     if (parsed.pathname === '/' || parsed.pathname === '') return null;
     const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
     if (!host || NON_RETAILER_DOMAINS.has(host)) return null;
-    // Reject obvious subdomains of non-retailers
     for (const blocked of NON_RETAILER_DOMAINS) {
       if (host.endsWith(`.${blocked}`)) return null;
     }
@@ -95,7 +83,6 @@ export function identifyRetailerFromUrl(rawUrl: string): DiscoveredRetailer | nu
     }
   }
 
-  // Dynamically register any other valid merchant domain
   const base = domain.split('.')[0] || domain;
   const formatted = base.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   return {
@@ -160,19 +147,22 @@ export async function unwrapGroundingRedirect(rawUrl: string): Promise<string | 
 
 export function detectProductCategory(query: string): string {
   const text = query.toLowerCase();
-  if (/iphone|galaxy s\d|galaxy z|oneplus|pixel \d|redmi|poco|iqoo|smartphone|5g/.test(text)) return 'smartphones';
-  if (/laptop|macbook|thinkpad|ideapad|loq|rog|victus|pavilion|inspiron|zenbook/.test(text)) return 'laptops';
-  if (/rtx\s*\d+|gtx\s*\d+|radeon|rx\s*\d+|ryzen|core i\d|motherboard|ssd|nvme|gpu|processor/.test(text)) return 'pc-components';
-  if (/ps5|playstation|xbox|nintendo|switch|controller|dualsense/.test(text)) return 'gaming';
-  if (/shoe|sneaker|air force|jordan|ultraboost|running shoe|footwear/.test(text)) return 'footwear';
-  if (/watch|smartwatch|g-shock|apple watch/.test(text)) return 'watches';
-  if (/shirt|jacket|hoodie|jeans|dress|kurta|t-shirt|apparel|fashion/.test(text)) return 'fashion';
-  if (/fridge|refrigerator|washing machine|air conditioner|microwave|vacuum|purifier|tv/.test(text)) return 'home-appliances';
-  if (/sunscreen|spf|cleanser|serum|moistur|toner|niacinamide|retinol|mucin|lipstick|mascara|foundation|concealer|lip|perfume|shampoo|cetaphil|dot & key|minimalist|nykaa/.test(text)) {
-    return 'beauty';
+  if (/lipstick|foundation|concealer|mascara|blush|eyeliner|highlighter|palette|lip tint|kajal|primer/.test(text)) {
+    return 'makeup';
   }
-  if (/earbuds|airpods|headphone|speaker|tablet|ipad|monitor|camera/.test(text)) return 'electronics';
-  return 'general';
+  if (/shampoo|conditioner|hair serum|hair oil|hair mask|hair growth|scalp/.test(text)) {
+    return 'haircare';
+  }
+  if (/perfume|fragrance|eau de parfum|edt|edp|mist|cologne|deodorant/.test(text)) {
+    return 'fragrance';
+  }
+  if (/body wash|body lotion|scrub|hand cream|body butter/.test(text)) {
+    return 'bodycare';
+  }
+  if (/sunscreen|spf|cleanser|serum|moistur|toner|niacinamide|retinol|mucin|lip balm|lip mask|face wash/.test(text)) {
+    return 'skincare';
+  }
+  return 'beauty';
 }
 
 export interface ExtractedPageProduct {
@@ -186,9 +176,6 @@ export interface ExtractedPageProduct {
   blockReason?: string;
 }
 
-/**
- * Check whether an HTML response is a CAPTCHA / anti-bot wall (never bypass).
- */
 export function isBlockedResponse(status: number, html: string): { blocked: boolean; reason?: string } {
   if (status === 403 || status === 429 || status === 503) {
     return { blocked: true, reason: `HTTP ${status} access restriction` };
@@ -206,9 +193,6 @@ export function isBlockedResponse(status: number, html: string): { blocked: bool
   return { blocked: false };
 }
 
-/**
- * Extract legitimate public JSON-LD (schema.org/Product) and OpenGraph metadata from HTML.
- */
 export function extractPublicProductMetadata(
   html: string,
   parsePriceFn: (val: unknown) => number | null
@@ -220,7 +204,6 @@ export function extractPublicProductMetadata(
   let inStock = true;
   let brand: string | null = null;
 
-  // 1. Parse JSON-LD blocks
   const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let ldMatch: RegExpExecArray | null;
   while ((ldMatch = ldRegex.exec(html)) !== null) {
@@ -260,7 +243,6 @@ export function extractPublicProductMetadata(
     }
   }
 
-  // 2. OpenGraph / meta fallbacks
   const metaContent = (prop: string): string | null => {
     const r1 = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i');
     const r2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i');

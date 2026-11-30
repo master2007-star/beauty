@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   detectQueryIntent,
   extractCanonicalDomain,
+  getRetailersForCategory,
+  isNonBeautyQuery,
   isValidProductUrl,
   registerDiscoveredRetailer,
-  getRetailersForCategory,
+  UNSUPPORTED_BEAUTY_MESSAGE,
 } from '../retailers';
 import { evaluateProductMatch } from '../matching';
 import { getRetailerProductUrl } from '../../utils/productLinks';
@@ -15,130 +17,117 @@ import {
 } from '../searchEngine';
 import type { Product } from '../../types';
 
-const makeTechProduct = (overrides: Partial<Product> = {}): Product => ({
-  id: 'tech-1',
-  name: 'Samsung Galaxy S26 Ultra 256GB',
-  brand: 'Samsung',
-  brandTier: 'Luxury',
-  category: 'smartphones',
-  subcategory: 'Smartphones',
-  quantity: '256GB',
-  price: 129999,
+const makeBeautyProduct = (overrides: Partial<Product> = {}): Product => ({
+  id: 'beauty-1',
+  name: 'Watermelon Cooling Sunscreen SPF 50+ 50g',
+  brand: 'Dot & Key',
+  brandTier: 'Affordable',
+  category: 'skincare',
+  subcategory: 'Sunscreen',
+  quantity: '50 g',
+  price: 445,
   image: '',
-  description: 'Flagship smartphone',
-  keyIngredients: [],
-  howToUse: { routine: 'AM', stepNumber: 1, instructions: 'Standard' },
+  description: 'Cooling sunscreen',
+  keyIngredients: ['Niacinamide', 'Hyaluronic Acid'],
+  howToUse: { routine: 'AM', stepNumber: 4, instructions: 'Apply generously' },
   storeOffers: [],
   ...overrides,
 });
 
-describe('Universal Indian Shopping & Dynamic Retailer Registry', () => {
-  it('detects universal categories, brands, and hardware specs', () => {
-    const phone = detectQueryIntent('Samsung Galaxy S26 Ultra 256GB');
-    expect(phone.category).toBe('smartphones');
-    expect(phone.brand).toBe('Samsung');
-    expect(phone.specs.storage).toBe('256GB');
+describe('Beauty-Only Indian Shopping & Retailer Registry', () => {
+  it('detects beauty categories, brands, and package sizes', () => {
+    const sunscreen = detectQueryIntent('Dot & Key Watermelon Sunscreen 50 g');
+    expect(sunscreen.category).toBe('skincare');
+    expect(sunscreen.subcategory).toBe('Sunscreen');
+    expect(sunscreen.brand).toBe('Dot & Key');
+    expect(sunscreen.specs.size).toBe('50 g');
 
-    const laptop = detectQueryIntent('Lenovo LOQ RTX 3050');
-    expect(laptop.category).toBe('laptops');
-    expect(laptop.brand).toBe('Lenovo');
-    expect(laptop.specs.gpu).toBe('RTX 3050');
+    const makeup = detectQueryIntent('Maybelline Sky High Mascara');
+    expect(makeup.category).toBe('makeup');
+    expect(makeup.subcategory).toBe('Mascara');
 
-    const shoes = detectQueryIntent('Nike Air Force 1 Shoes');
-    expect(shoes.category).toBe('footwear');
-    expect(shoes.brand).toBe('Nike');
+    const hair = detectQueryIntent('Minimalist Hair Growth Serum');
+    expect(hair.category).toBe('haircare');
 
-    const skincare = detectQueryIntent('Cetaphil Gentle Skin Cleanser 250 ml');
-    expect(skincare.category).toBe('skincare');
-    expect(skincare.brand).toBe('Cetaphil');
+    const cleanser = detectQueryIntent('Cetaphil Gentle Skin Cleanser 250 ml');
+    expect(cleanser.category).toBe('skincare');
+    expect(cleanser.brand).toBe('Cetaphil');
   });
 
-  it('dynamically registers valid Indian retailers and rejects non-retailer/homepage URLs', () => {
-    expect(extractCanonicalDomain('https://www.croma.com/samsung-s26/p/1')).toBe('croma.com');
+  it('rejects non-beauty queries such as smartphones, laptops, and appliances', () => {
+    expect(isNonBeautyQuery('iPhone 17 Pro Max')).toBe(true);
+    expect(isNonBeautyQuery('Samsung Galaxy S26 Ultra')).toBe(true);
+    expect(isNonBeautyQuery('Lenovo LOQ RTX 3050')).toBe(true);
+    expect(isNonBeautyQuery('LG Double Door Refrigerator')).toBe(true);
+    expect(isNonBeautyQuery('Dot & Key Sunscreen')).toBe(false);
+    expect(isNonBeautyQuery('Cetaphil Gentle Skin Cleanser')).toBe(false);
+    expect(UNSUPPORTED_BEAUTY_MESSAGE).toBe(
+      'Only beauty, skincare, haircare, and makeup products are supported'
+    );
+  });
+
+  it('registers Indian beauty retailers and rejects non-retailer/homepage URLs', () => {
+    expect(extractCanonicalDomain('https://www.nykaa.com/dot-key/p/123')).toBe('nykaa.com');
+    expect(extractCanonicalDomain('https://blinkit.com/prn/dot-key/prid/507411')).toBe('blinkit.com');
     expect(extractCanonicalDomain('https://www.youtube.com/watch?v=abc')).toBeNull();
-    expect(isValidProductUrl('https://www.flipkart.com/samsung-galaxy/p/itm123')).toBe(true);
-    expect(isValidProductUrl('https://www.flipkart.com/')).toBe(false);
+    expect(isValidProductUrl('https://www.purplle.com/product/dot-and-key-sunscreen')).toBe(true);
+    expect(isValidProductUrl('https://www.nykaa.com/')).toBe(false);
 
     const added = registerDiscoveredRetailer(
-      'https://www.vijaysales.com/p/223344',
-      'Vijay Sales',
-      'smartphones'
+      'https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen',
+      'Dot & Key',
+      'skincare'
     );
-    expect(added?.domain).toBe('vijaysales.com');
+    expect(added?.domain).toBe('dotandkey.com');
 
-    const custom = registerDiscoveredRetailer(
-      'https://shop.customindianstore.in/product/xyz',
-      undefined,
-      'electronics'
-    );
-    expect(custom?.domain).toBe('shop.customindianstore.in');
-    expect(getRetailersForCategory('pc-components').some((r) => r.domain === 'mdcomputers.in')).toBe(true);
+    const skincareStores = getRetailersForCategory('skincare').map((r) => r.name);
+    expect(skincareStores).toContain('Nykaa');
+    expect(skincareStores).toContain('Tira Beauty');
+    expect(skincareStores).toContain('Purplle');
+    expect(skincareStores).toContain('Blinkit');
   });
 
-  it('prevents hardware configuration mismatches in electronics', () => {
-    const s26Ultra = makeTechProduct();
+  it('prevents cross-brand and concentration mismatches in beauty matching', () => {
+    const sunscreen = makeBeautyProduct();
     expect(
-      evaluateProductMatch(s26Ultra, {
-        brand: 'Samsung',
-        name: 'Samsung Galaxy S26 Ultra 512GB',
-        quantity: '512GB',
+      evaluateProductMatch(sunscreen, {
+        brand: 'Hyphen',
+        name: 'All I Need Sunscreen SPF 50',
+        quantity: '50 g',
       }).compatible
     ).toBe(false);
 
     expect(
-      evaluateProductMatch(s26Ultra, {
-        brand: 'Samsung',
-        name: 'Samsung Galaxy S26 256GB',
-        quantity: '256GB',
-      }).compatible
-    ).toBe(false);
-
-    const laptop = makeTechProduct({
-      id: 'lap-1',
-      brand: 'Lenovo',
-      name: 'Lenovo LOQ RTX 3050',
-      category: 'laptops',
-      subcategory: 'Laptops',
-      quantity: '16GB',
-    });
-    expect(
-      evaluateProductMatch(laptop, {
-        brand: 'Lenovo',
-        name: 'Lenovo LOQ RTX 4060',
-        quantity: '16GB',
-      }).compatible
-    ).toBe(false);
-    expect(
-      evaluateProductMatch(laptop, {
-        brand: 'Lenovo',
-        name: 'Lenovo LOQ RTX 3050',
-        quantity: '16GB',
-        url: 'https://www.flipkart.com/lenovo-loq-rtx-3050/p/itm999',
+      evaluateProductMatch(sunscreen, {
+        brand: 'Dot & Key',
+        name: 'Watermelon Cooling Sunscreen SPF 50+',
+        quantity: '50 g',
+        url: 'https://www.nykaa.com/dot-key-watermelon-sunscreen/p/14072071',
       }).compatible
     ).toBe(true);
   });
 
-  it('resolves direct URLs for dynamic retailers and falls back safely for invalid URLs', () => {
+  it('resolves direct beauty store URLs and falls back safely for invalid URLs', () => {
     const direct = getRetailerProductUrl(
-      { brand: 'Lenovo', name: 'LOQ RTX 3050' },
-      'Croma',
-      'https://www.croma.com/lenovo-loq-rtx-3050/p/305001'
+      { brand: 'Dot & Key', name: 'Watermelon Cooling Sunscreen' },
+      'Purplle',
+      'https://www.purplle.com/product/dot-and-key-watermelon-sunscreen'
     );
-    expect(direct).toBe('https://www.croma.com/lenovo-loq-rtx-3050/p/305001');
+    expect(direct).toBe('https://www.purplle.com/product/dot-and-key-watermelon-sunscreen');
 
     const fallback = getRetailerProductUrl(
-      { brand: 'Lenovo', name: 'LOQ RTX 3050' },
-      'Croma',
-      'https://www.croma.com/'
+      { brand: 'Dot & Key', name: 'Watermelon Cooling Sunscreen' },
+      'Nykaa',
+      'https://www.nykaa.com/'
     );
-    expect(fallback).toContain('croma.com/search');
+    expect(fallback).toContain('nykaa.com/search/result/');
   });
 
-  it('persists and clears search history cleanly', () => {
+  it('persists and clears beauty search history cleanly', () => {
     clearSearchHistory();
-    recordSearchHistory('Samsung Galaxy S26 Ultra');
-    recordSearchHistory('Lenovo LOQ RTX 3050');
-    expect(getSearchHistory()).toEqual(['Lenovo LOQ RTX 3050', 'Samsung Galaxy S26 Ultra']);
+    recordSearchHistory('Dot & Key Sunscreen');
+    recordSearchHistory('Minimalist Niacinamide');
+    expect(getSearchHistory()).toEqual(['Minimalist Niacinamide', 'Dot & Key Sunscreen']);
     clearSearchHistory();
     expect(getSearchHistory()).toEqual([]);
   });

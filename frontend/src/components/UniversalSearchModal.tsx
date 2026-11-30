@@ -21,7 +21,9 @@ import { computeVerifiedDiscount, formatINR } from '../lib/validation';
 import {
   detectQueryIntent,
   getRetailersForCategory,
+  isNonBeautyQuery,
   registerDiscoveredRetailer,
+  UNSUPPORTED_BEAUTY_MESSAGE,
 } from '../lib/retailers';
 import {
   clearSearchHistory,
@@ -48,13 +50,23 @@ interface DiscoveryResult {
   source: string;
 }
 
-const UNIVERSAL_TRENDING = [
-  'Samsung Galaxy S26 Ultra',
-  'iPhone 17 Pro Max',
-  'Lenovo LOQ RTX 3050',
-  'Cetaphil Gentle Skin Cleanser',
+const BEAUTY_TRENDING = [
   'Dot & Key Sunscreen',
-  'Nike Shoes',
+  'Minimalist Niacinamide',
+  'Cetaphil Gentle Skin Cleanser',
+  'Laneige Lip Sleeping Mask',
+  'COSRX Snail Mucin',
+  'Maybelline Sky High',
+];
+
+const BEAUTY_RETAILER_NAMES = [
+  'Nykaa',
+  'Tira Beauty',
+  'Purplle',
+  'Myntra',
+  'Amazon India',
+  'Flipkart',
+  'Blinkit',
 ];
 
 const normalize = (value: string) =>
@@ -99,7 +111,7 @@ function asProduct(item: WorkerSearchProduct): Product {
     brandTier: 'Premium',
     category: intent.category,
     subcategory: intent.subcategory,
-    quantity: intent.specs.storage || intent.specs.size || 'Standard',
+    quantity: intent.specs.size || 'Standard',
     price: item.lowestPrice && item.lowestPrice > 0 ? item.lowestPrice : 0,
     originalPrice: item.mrp && item.mrp > 0 ? item.mrp : undefined,
     image: item.imageUrl || '',
@@ -252,10 +264,13 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
     };
   }, [query, workerApiUrl]);
 
+  const isUnsupportedQuery = isNonBeautyQuery(query);
+
   const localResults = useMemo(() => {
+    if (isUnsupportedQuery) return [];
     if (!query.trim()) return products.filter((product) => product.isTrending).slice(0, 8);
     return searchProductsLocal(products, query);
-  }, [products, query]);
+  }, [isUnsupportedQuery, products, query]);
 
   const discoveryResults = useMemo(() => {
     const rows: DiscoveryResult[] = localResults.map((product) => ({
@@ -265,7 +280,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
       source: product.storeOffers.some((offer) => offer.sourceType === 'live') ? 'Live catalogue' : 'Local catalogue',
     }));
 
-    const activeRemote = query.trim().length >= 2 ? remoteProducts : [];
+    const activeRemote = !isUnsupportedQuery && query.trim().length >= 2 ? remoteProducts : [];
     for (const remote of activeRemote) {
       const product = asProduct(remote);
       const existing = rows.find((row) => sameProduct(row.product, product));
@@ -298,18 +313,18 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
     return rows.filter((row) =>
       row.stores.some((name) => selectedStores.some((s) => name.toLowerCase().includes(s.toLowerCase())))
     );
-  }, [localResults, query, remoteProducts, selectedStores]);
+  }, [isUnsupportedQuery, localResults, query, remoteProducts, selectedStores]);
 
-  // Dynamic retailer filter pills combining category-appropriate stores + discovered stores
+  // Beauty retailer filter pills
   const dynamicStoreChips = useMemo(() => {
-    const names = new Set<string>();
-    for (const r of getRetailersForCategory(query.trim() ? detectedIntent.category : 'all').slice(0, 8)) {
+    const names = new Set<string>(BEAUTY_RETAILER_NAMES);
+    for (const r of getRetailersForCategory(query.trim() ? detectedIntent.category : 'all').slice(0, 7)) {
       names.add(r.name);
     }
     for (const row of discoveryResults) {
       for (const s of row.stores) names.add(s);
     }
-    return [...names].slice(0, 12);
+    return [...names].slice(0, 10);
   }, [detectedIntent.category, discoveryResults, query]);
 
   const toggleStore = (name: string) =>
@@ -370,10 +385,10 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
                 </span>
                 <div className="min-w-0">
                   <h2 id="universal-search-title" className="font-editorial text-xl font-bold leading-none text-forest-950 sm:text-2xl">
-                    Universal Indian Price Search
+                    Find Your Beauty Match
                   </h2>
                   <p className="mt-1 text-[10px] uppercase tracking-[.12em] text-forest-600">
-                    Smartphones · Laptops · PC Parts · Beauty · Fashion · Dynamic INR Discovery
+                    Skincare · Makeup · Haircare · Fragrance · Indian INR Comparison
                   </p>
                 </div>
               </div>
@@ -405,12 +420,12 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
             {/* Unified seamless rounded search input (no inner border box) */}
             <label className="flex min-h-12 items-center gap-3 rounded-full border-2 border-watermelon-200 bg-white px-4 shadow-soft-lift transition-colors focus-within:border-watermelon-500 focus-within:ring-2 focus-within:ring-watermelon-200/50">
               <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-watermelon-500" />
-              <span className="sr-only">Search any consumer product in India</span>
+              <span className="sr-only">Search beauty, skincare, haircare, and makeup products in India</span>
               <input
                 ref={inputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search Samsung S26 Ultra, iPhone 17 Pro Max, Lenovo LOQ RTX 3050, Cetaphil, Nike shoes…"
+                placeholder="Search Dot & Key Sunscreen, Minimalist Niacinamide, Cetaphil, Laneige, Maybelline…"
                 className="min-w-0 flex-1 border-0 bg-transparent py-3 text-sm font-medium text-forest-950 outline-none ring-0 placeholder:text-forest-400 focus:outline-none focus:ring-0 sm:text-base"
               />
               {query && (
@@ -471,11 +486,11 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
               </div>
             )}
 
-            {/* Dynamic Indian Store Filter Chips */}
+            {/* Indian Beauty Store Filter Chips */}
             <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px]">
               <span className="mr-1 flex items-center gap-1 font-semibold text-forest-700">
                 <span className={`h-2 w-2 rounded-full ${isLoading ? 'animate-pulse bg-watermelon-500' : 'bg-forest-600'}`} />
-                {isLoading ? 'Discovering Indian retailers…' : `Retailers (${detectedIntent.category})`}
+                {isLoading ? 'Searching Indian beauty stores…' : 'Beauty Retailers'}
               </span>
               {dynamicStoreChips.map((storeName) => {
                 const active = selectedStores.includes(storeName);
@@ -507,9 +522,9 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <span className="flex shrink-0 items-center gap-1 text-[10px] font-semibold text-forest-500">
                     <TrendingUp className="h-3 w-3 text-watermelon-500" />
-                    Trending India
+                    Trending Beauty
                   </span>
-                  {UNIVERSAL_TRENDING.map((term) => (
+                  {BEAUTY_TRENDING.map((term) => (
                     <button
                       key={term}
                       type="button"
@@ -666,9 +681,13 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
               </div>
             ) : !isLoading ? (
               <div className="rounded-3xl border border-watermelon-200 bg-white/80 p-10 text-center">
-                <p className="font-editorial text-lg font-bold text-forest-950">No matching products found yet</p>
+                <p className="font-editorial text-lg font-bold text-forest-950">
+                  {isUnsupportedQuery ? UNSUPPORTED_BEAUTY_MESSAGE : 'No matching beauty products found yet'}
+                </p>
                 <p className="mt-1 text-xs text-forest-600">
-                  Try a broader brand or model name (e.g., &ldquo;Samsung Galaxy S26 Ultra&rdquo;, &ldquo;Lenovo LOQ RTX 3050&rdquo;, &ldquo;Cetaphil&rdquo;).
+                  {isUnsupportedQuery
+                    ? 'Search for skincare, haircare, makeup, fragrance, or personal care products (e.g., “Dot & Key Sunscreen”, “Cetaphil Cleanser”, “Laneige Lip Mask”).'
+                    : 'Try a broader beauty brand or product name (e.g., “Dot & Key Sunscreen”, “Minimalist Niacinamide”, “Cetaphil”).'}
                 </p>
               </div>
             ) : null}
