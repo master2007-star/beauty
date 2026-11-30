@@ -1,4 +1,4 @@
-import { RETAILER_DIRECTORY, retailerNameFromUrl, retailerSearchUrl } from '../lib/retailers';
+import { RETAILER_DIRECTORY, retailerNameFromUrl, retailerSearchUrl } from '../lib/retailers.ts';
 
 interface ProductIdentity {
   name: string;
