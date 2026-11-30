@@ -7,7 +7,8 @@ import { ProductImage } from './ProductImage';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { searchProductsLocal } from '../lib/matching';
 import { computeVerifiedDiscount, formatINR } from '../lib/validation';
-import { getRetailerProductUrl, retailerNameFromUrl, retailerSearchUrl } from '../utils/productLinks';
+import { retailerNameFromUrl, retailerSearchUrl } from '../lib/retailers';
+import { getRetailerProductUrl } from '../utils/productLinks';
 
 interface UniversalSearchModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ interface SearchProduct {
   retailerLinks?: Array<{ retailer: string; url: string; source?: string; price?: number | null; mrp?: number | null; inStock?: boolean; availabilityStatus?: 'in_stock' | 'out_of_stock' | 'unknown'; updatedAt?: string }>;
 }
 interface DiscoveryResult { id: string; product: Product; stores: string[]; source: string; }
+type SearchRetailerLink = NonNullable<SearchProduct['retailerLinks']>[number];
 interface StoreMeta {
   id: string;
   name: string;
@@ -121,10 +123,10 @@ function asProduct(item: SearchProduct): Product {
   const brand = item.brand.trim() || 'Unbranded';
   const query = `${brand} ${title}`.trim();
   const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
-  const discovered = item.retailerLinks?.length
+  const discovered: SearchRetailerLink[] = item.retailerLinks?.length
     ? item.retailerLinks
     : (item.availableStores || []).map((retailer) => ({ retailer, url: retailerSearchUrl(retailer, query), source: 'web_discovery' }));
-  const linkRows = discovered.length
+  const linkRows: SearchRetailerLink[] = discovered.length
     ? discovered
     : STORES.slice(0, 5).map((store) => ({ retailer: store.name, url: storeSearchUrl(store.id, query), source: 'fallback' }));
   const offers: RetailerOffer[] = linkRows.map((link) => ({
