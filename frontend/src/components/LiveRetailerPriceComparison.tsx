@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Clock,
   Crown,
@@ -47,6 +47,7 @@ interface ApiOffer {
   url?: string;
   productUrl?: string;
   source?: string;
+  availabilityStatus?: 'in_stock' | 'out_of_stock' | 'unknown';
   updatedAt?: string;
 }
 
@@ -91,6 +92,7 @@ export function LiveRetailerPriceComparison({
   const [manualStore, setManualStore] = useState('Nykaa');
   const [manualPrice, setManualPrice] = useState('');
   const [manualMsg, setManualMsg] = useState<string | null>(null);
+  const workerRequestRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!productId) return;
@@ -112,14 +114,17 @@ export function LiveRetailerPriceComparison({
     );
   };
 
-  const handleManualSyncWorker = async () => {
+  const handleManualSyncWorker = useCallback(async () => {
+    workerRequestRef.current?.abort();
+    const controller = new AbortController();
+    workerRequestRef.current = controller;
     setIsSyncingWorker(true);
     setWorkerStatusMsg(null);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
+    const timer = window.setTimeout(() => controller.abort(), 25000);
     try {
       const base = (import.meta.env.VITE_COMPARE_API_URL || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-      const params = new URLSearchParams({ q: `${brand} ${productName}`.trim() });
+      const brandPrefix = /^(unbranded|unknown|generic)$/i.test(brand.trim()) ? '' : brand.trim();
+      const params = new URLSearchParams({ q: `${brandPrefix} ${productName}`.trim() });
       if (productId) params.set('id', productId);
       const response = await fetch(`${base}/compare?${params.toString()}`, {
         signal: controller.signal,
@@ -141,16 +146,28 @@ export function LiveRetailerPriceComparison({
           getRetailerProductUrl({ name: productName, brand }, row.retailer, row.productUrl || row.url)
         );
 
+        if (!url) continue;
         if (product) {
-          const match = evaluateProductMatch(product, {
-            brand,
-            name: row.title || productName,
-            quantity: targetVariant,
-            url,
-          });
-          if (!match.compatible) {
-            rejectedCount++;
-            continue;
+          const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
+          if (isBeautyProduct) {
+            const match = evaluateProductMatch(product, {
+              brand: brand || undefined,
+              name: row.title || productName,
+              quantity: targetVariant,
+              url,
+            });
+            if (!match.compatible) {
+              rejectedCount++;
+              continue;
+            }
+          } else {
+            const expected = product.name.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2);
+            const actual = String(row.title || productName).toLowerCase();
+            const overlap = expected.filter((token) => actual.includes(token)).length / Math.max(1, expected.length);
+            if (overlap < 0.45) {
+              rejectedCount++;
+              continue;
+            }
           }
         }
 
@@ -164,28 +181,41 @@ export function LiveRetailerPriceComparison({
           shippingFee: null,
           isShippingDisclosed: false,
           deliveryDays: 'Check retailer',
-          inStock: row.inStock === true,
-          stockStatus: row.inStock ? 'In Stock' : 'Out of Stock',
-          purchaseUrl: url ?? fallbackOffers[0]?.purchaseUrl ?? '',
-          sourceType: row.source === 'live' ? 'verified_live' : 'cached',
+          inStock: row.availabilityStatus === 'in_stock' || row.inStock === true,
+          stockStatus: row.availabilityStatus === 'in_stock' || row.inStock === true ? 'In Stock' : row.availabilityStatus === 'out_of_stock' ? 'Out of Stock' : 'Availability unknown',
+          purchaseUrl: url,
+          sourceType: row.source === 'live' ? 'verified_live' : row.source === 'discovery' ? 'discovery' : 'cached',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
-          matchClassification: 'verified_match',
+          matchClassification: row.source === 'live' && (product?.category === 'skincare' || product?.category === 'makeup' || product?.category === 'haircare' || product?.category === 'bodycare') ? 'verified_match' : 'possible_match',
         });
       }
 
       setWorkerOffers(accepted);
       setWorkerStatusMsg(
         rejectedCount > 0
-          ? `Retrieved ${accepted.length} verified matches (${rejectedCount} mismatched offers filtered out).`
-          : `Retrieved ${accepted.length} external Worker offers.`
+          ? `Retrieved ${accepted.length} retailer listings; ${rejectedCount} mismatched offers filtered out.`
+          : `Retrieved ${accepted.length} retailer listings. Exact product, seller, variant and availability must be checked before purchase.`
       );
     } catch {
-      setWorkerStatusMsg('Optional Worker sync unavailable; displaying verified local observations.');
+      if (!controller.signal.aborted) {
+        setWorkerStatusMsg('Live retailer comparison is unavailable; cached and manual observations remain visible.');
+      }
     } finally {
       window.clearTimeout(timer);
-      setIsSyncingWorker(false);
+      if (workerRequestRef.current === controller) {
+        workerRequestRef.current = null;
+        setIsSyncingWorker(false);
+      }
     }
-  };
+  }, [brand, product, productId, productName, targetVariant]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void handleManualSyncWorker(); }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      workerRequestRef.current?.abort();
+    };
+  }, [handleManualSyncWorker]);
 
   const handleSaveManualObservation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,7 +282,10 @@ export function LiveRetailerPriceComparison({
   }, [fallbackOffers, storedObservations, workerOffers]);
 
   const validOffers = offers.filter(
-    (offer) => offer.inStock && sanitizePrice(offer.price) !== null
+    (offer) =>
+      (offer.sourceType === 'verified_live' || offer.sourceType === 'live' || offer.sourceType === 'partner_feed') &&
+      offer.inStock &&
+      sanitizePrice(offer.price) !== null
   );
   const best = validOffers[0];
   const highest = validOffers.length
@@ -309,7 +342,7 @@ export function LiveRetailerPriceComparison({
             className="inline-flex items-center gap-1.5 rounded-xl bg-olive-800 px-3.5 py-2 text-xs font-semibold text-ivory transition hover:bg-olive-900 disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isSyncingWorker ? 'animate-spin' : ''}`} />
-            {isSyncingWorker ? 'Syncing Worker...' : 'Optional Worker Sync'}
+            {isSyncingWorker ? 'Checking live prices...' : 'Refresh live comparison'}
           </button>
         </div>
       </div>
@@ -375,7 +408,7 @@ export function LiveRetailerPriceComparison({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-olive-300 bg-olive-50/90 px-4 py-3">
           <div>
             <p className="text-[10px] font-bold tracking-[.12em] text-olive-800 uppercase">
-              Lowest In-Stock Stored Offer
+              Lowest Verified Live In-Stock Price
             </p>
             <p className="mt-0.5 text-sm font-semibold text-olive-950">
               <span className="price-numeric">{formatINR(best.price)}</span> on {best.storeName}
@@ -398,7 +431,13 @@ export function LiveRetailerPriceComparison({
       {!offers.length && (
         <div className="rounded-3xl border border-olive-200 bg-white p-8 text-center text-sm text-olive-700">
           <Store className="mx-auto mb-2 h-5 w-5 text-terracotta-500" />
-          No compatible retailer offers recorded locally for this formulation.
+          No retailer listings have been found for this product yet.
+        </div>
+      )}
+
+      {offers.length > 0 && !best && (
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-5 text-amber-900">
+          No live retailer quote has confirmed both a current price and in-stock status. Cached, indexed and manual observations below are shown for reference only.
         </div>
       )}
 

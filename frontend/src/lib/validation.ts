@@ -229,6 +229,12 @@ export function classifySourceType(raw?: string): {
         verificationStatus: 'verified',
         label: 'Verified retailer observation',
       };
+    case 'discovery':
+      return {
+        sourceType: 'unknown',
+        verificationStatus: 'unverified',
+        label: 'Search-index discovery · not verified',
+      };
     case 'cached':
     case 'partner_feed':
     case 'imported_historical':

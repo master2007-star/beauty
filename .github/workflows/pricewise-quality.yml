@@ -1,0 +1,72 @@
+name: PriceWise quality gates
+
+on:
+  push:
+    branches:
+      - feat/universal-discovery-live-scraping
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  scheduled-scraper:
+    name: Scheduled scraper policy and syntax tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install scraper test dependencies
+        run: python -m pip install beautifulsoup4 requests
+      - name: Compile scheduled scraper
+        run: python -m py_compile scripts/scrape_live_prices.py
+      - name: Run scraper policy tests
+        run: python -m unittest discover -s scripts/tests -p 'test_*.py' -v
+
+  worker:
+    name: Worker tests and strict type audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run Worker regression tests
+        run: node --experimental-strip-types --test worker/test/*.test.mjs
+      - name: Run strict Worker type audit
+        run: npx --yes --package typescript@5.8.3 tsc -p worker/tsconfig.audit.json --pretty false
+
+  frontend:
+    name: Frontend tests, checks and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked frontend dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm run test
+      - name: Product image check
+        run: npm run check:images
+      - name: Category image check
+        run: npm run check:categories
+      - name: Product link check
+        run: npm run check:links
+      - name: Production build
+        run: npm run build
+        env:
+          GITHUB_PAGES: 'true'
+          VITE_COMPARE_API_URL: https://pricewise-compare.a4megaboi.workers.dev

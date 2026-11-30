@@ -96,6 +96,9 @@ export const ProductDetailPage: React.FC = () => {
     (d) => d.originalProductId === product.id || d.alternativeProductId === product.id
   );
 
+  const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
+  const hasVerifiedLivePrice = product.priceStatus === 'live' || product.storeOffers.some((offer) => (offer.sourceType === 'live' || offer.sourceType === 'verified_live') && offer.price > 0);
+  const hasLiveInStockPrice = product.storeOffers.some((offer) => (offer.sourceType === 'live' || offer.sourceType === 'verified_live') && offer.inStock && offer.price > 0);
   const isTracked = isTracking(product.id);
   const trackingRecord = getTrackedRecord(product.id);
   const wishlisted = isWishlisted(product.id);
@@ -167,20 +170,20 @@ export const ProductDetailPage: React.FC = () => {
               {/* Retailer Availability Label */}
               <div className="absolute bottom-4 left-4">
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/90 backdrop-blur-xs text-espresso-700 border border-rose-100">
-                  VERIFIED • INDIAN RETAILERS
+                  INDIAN RETAILER LISTINGS
                 </span>
               </div>
             </div>
 
             {/* Size & Variant Notice */}
             <div className="bg-white p-3.5 rounded-2xl border border-rose-100 flex items-center justify-between text-xs text-espresso-600">
-              <span>Standard Package Size:</span>
+              <span>{isBeautyProduct ? 'Standard Package Size:' : 'Package / configuration:'}</span>
               <strong className="text-espresso-900 font-sans">{product.quantity}</strong>
             </div>
 
             <div className="text-[11px] text-sage-800 bg-sage-50 border border-sage-200/80 p-3 rounded-2xl flex items-center space-x-2">
               <CheckCircle2 className="w-4 h-4 text-sage-600 shrink-0" />
-              <span>Exact size ({product.quantity}) and authentic formulation verified for comparison.</span>
+              <span>Confirm the exact size, model, configuration, seller and region on the retailer page before purchase.</span>
             </div>
           </div>
 
@@ -205,7 +208,7 @@ export const ProductDetailPage: React.FC = () => {
                     <span className="text-xs font-bold text-espresso-800 ml-1.5">{product.rating}</span>
                   </div>
                   <span className="text-xs text-espresso-400">
-                    ({product.reviewCount?.toLocaleString('en-IN')} verified customer reviews)
+                    ({product.reviewCount?.toLocaleString('en-IN')} catalogue reviews)
                   </span>
                 </div>
               )}
@@ -213,7 +216,7 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Price Box */}
             <div className="bg-white p-5 rounded-3xl border border-rose-200/80 shadow-soft-lift space-y-3">
-              {isTracked && trackingRecord?.targetPrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
+              {isTracked && trackingRecord?.targetPrice && hasLiveInStockPrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
                 <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-white border border-emerald-300 flex items-center justify-between text-xs text-emerald-950 shadow-xs">
                   <div className="flex items-center space-x-2">
                     <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
@@ -225,11 +228,11 @@ export const ProductDetailPage: React.FC = () => {
               )}
 
               <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
-                Lowest Stored Offer {computePricePerUnit(product.price, product.quantity)?.formatted ? `· ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}
+                {product.price > 0 ? hasVerifiedLivePrice ? `Live retailer quote${computePricePerUnit(product.price, product.quantity)?.formatted ? ` · ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}` : product.priceStatus === 'discovery' ? 'Indexed price · not verified' : product.priceStatus === 'cached' ? 'Cached snapshot price' : 'Catalogue sample price' : 'Price not verified yet'}
               </span>
 
-              {(() => {
-                const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+              {product.price > 0 ? (() => {
+                const discount = hasVerifiedLivePrice ? computeVerifiedDiscount(product.price, product.originalPrice) : null;
                 return (
                   <div className="flex items-baseline space-x-3">
                     <span className="text-3xl sm:text-4xl price-numeric font-extrabold text-olive-950">
@@ -249,7 +252,7 @@ export const ProductDetailPage: React.FC = () => {
                     )}
                   </div>
                 );
-              })()}
+              })() : <p className="text-sm leading-6 text-espresso-600">No verified price is available for this product yet. Open a retailer listing below to check the current price and availability.</p>}
 
               {/* Action Buttons: Wishlist, Price Alert, Assistant, Share */}
               <div className="pt-2 flex flex-wrap gap-2.5">
@@ -280,14 +283,14 @@ export const ProductDetailPage: React.FC = () => {
                   </span>
                 </button>
 
-                <button
+                {isBeautyProduct && <button
                   type="button"
                   onClick={() => setIsAssistantOpen(true)}
                   className="px-4 py-2.5 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-olive-900 border border-olive-200 text-xs font-bold flex items-center space-x-1.5 transition-colors"
                 >
                   <Bot className="w-4 h-4 text-terracotta-600" />
                   <span>Ask Assistant</span>
-                </button>
+                </button>}
 
                 <button
                   type="button"
@@ -336,8 +339,8 @@ export const ProductDetailPage: React.FC = () => {
         {/* Phase 5: 7/30/90-day Stored Price History */}
         <PriceHistoryPanel productId={product.id} productName={product.name} />
 
-        {/* Beauty Product Usage Guide & Ingredient Intelligence */}
-        <BeautyUsageGuide product={product} />
+        {/* Beauty-specific guidance is hidden for products from other shopping categories. */}
+        {isBeautyProduct && <BeautyUsageGuide product={product} />}
 
         {/* Cheapest Alternative Recommendation */}
         {matchedDupe && (
@@ -377,8 +380,8 @@ export const ProductDetailPage: React.FC = () => {
           </section>
         )}
 
-        {/* Phase 4: Reviews Intelligence & Multi-Platform Comparison Hub */}
-        <ReviewIntelligenceHub product={product} />
+        {/* Beauty review sources apply only to beauty catalogue products. */}
+        {isBeautyProduct && <ReviewIntelligenceHub product={product} />}
       </div>
 
       {/* Target Price Tracking Modal */}

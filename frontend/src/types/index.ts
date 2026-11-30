@@ -1,4 +1,4 @@
-export type ProductCategory = 'skincare' | 'makeup' | 'haircare' | 'bodycare';
+export type ProductCategory = 'skincare' | 'makeup' | 'haircare' | 'bodycare' | 'smartphones' | 'laptops' | 'pc-components' | 'gaming' | 'electronics' | 'fashion' | 'footwear' | 'watches' | 'home-appliances' | 'furniture' | 'automotive' | 'general';
 
 export type SkincareSubcategory = 
   | 'Face Wash'
@@ -21,13 +21,13 @@ export type MakeupSubcategory =
   | 'Highlighter'
   | 'Makeup Palettes';
 
-export type OtherSubcategory = 'Haircare' | 'Body Care';
+export type OtherSubcategory = 'Haircare' | 'Body Care' | 'General' | 'Smartphones' | 'Laptops' | 'Graphics Cards' | 'Processors' | 'Memory & Storage' | 'PC Components' | 'Electronics' | 'Gaming' | 'Fashion' | 'Footwear' | 'Watches' | 'Home Appliances' | 'Furniture' | 'Automotive';
 
 export type Subcategory = SkincareSubcategory | MakeupSubcategory | OtherSubcategory;
 
 export interface RetailerOffer {
   storeId: string;
-  storeName: 'Nykaa' | 'Tira' | 'Purplle' | 'Amazon India' | 'Myntra' | `Official: ${string}`;
+  storeName: string;
   storeLogo?: string;
   price: number;
   originalPrice?: number;
@@ -39,11 +39,11 @@ export interface RetailerOffer {
   totalCost?: number | null; // price + shipping - coupon (when shipping is known)
   deliveryDays: string;
   inStock: boolean;
-  stockStatus?: 'In Stock' | 'Limited Stock' | 'Out of Stock';
+  stockStatus?: 'In Stock' | 'Limited Stock' | 'Out of Stock' | 'Availability unknown';
   purchaseUrl: string;
   isLowestPrice?: boolean;
   lastUpdated?: string;
-  sourceType?: 'live' | 'verified_live' | 'partner_feed' | 'cached' | 'manually_curated' | 'demo' | 'unavailable';
+  sourceType?: 'live' | 'verified_live' | 'partner_feed' | 'cached' | 'discovery' | 'manually_curated' | 'demo' | 'unavailable';
   dealExpiresAt?: string; // ISO date string or human readable
   matchClassification?: 'verified_match' | 'possible_match' | 'incompatible_mismatch';
 }
@@ -127,7 +127,7 @@ export interface Product {
   officialUrl?: string;
   officialUrlKind?: 'brand' | 'retailer';
   officialUrlNote?: string;
-  priceStatus?: 'live' | 'checking' | 'unavailable';
+  priceStatus?: 'live' | 'discovery' | 'cached' | 'checking' | 'unavailable';
   liveCheckedAt?: string;
   description: string;
   skinType?: string; // For skincare (e.g. "Oily, Combination, Acne-Prone")
