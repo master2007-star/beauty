@@ -63,6 +63,7 @@ export interface SearchProduct {
   productUrl: string | null;
   retailerLinks: RetailerLink[];
   source: 'live' | 'snapshot' | 'discovery';
+  offers?: RetailerCompareResult[];
 }
 
 export function availabilityFromFlags(...values: unknown[]): 'in_stock' | 'out_of_stock' | 'unknown' {
@@ -211,7 +212,8 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
   try {
     const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(4500), cf: { cacheTtl: 600, cacheEverything: true } } as any);
     if (response.ok) {
-      const items = Object.values(((await response.json()) as any).products || {}) as any[];
+      const snapshot = (await response.json()) as any;
+      const items = Object.values(snapshot.products || {}) as any[];
       for (const item of items) {
         const title = String(item.productName || '').trim();
         const brand = String(item.brand || '').trim();
@@ -226,7 +228,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
           const retailer = String(offer.storeName || offer.storeId || getRetailerFromUrl(url) || '');
           const price = parsePrice(offer.price);
           const availabilityStatus = availabilityFromFlags(offer.inStock);
-          return url.startsWith('https://') && retailer ? [{ retailer, url, source: 'snapshot' as const, price, mrp: parsePrice(offer.originalPrice), inStock: availabilityStatus === 'in_stock', availabilityStatus, updatedAt: offer.lastUpdated || offer.lastChecked || data.updatedAt }] : [];
+          return url.startsWith('https://') && retailer ? [{ retailer, url, source: 'snapshot' as const, price, mrp: parsePrice(offer.originalPrice), inStock: availabilityStatus === 'in_stock', availabilityStatus, updatedAt: offer.lastUpdated || offer.lastChecked || snapshot.updatedAt }] : [];
         });
         const lowestOffer = priced.find((offer: any) => parsePrice(offer.price) === lowestPrice);
         const id = String(item.productId || item.id || title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -237,7 +239,14 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
           availableStores: [...new Set(links.map((link) => link.retailer))],
           productUrl: lowestOffer?.resolvedUrl || lowestOffer?.purchaseUrl || null,
           retailerLinks: links,
-          source: priced.some((offer: any) => offer.sourceType === 'live' || offer.sourceType === 'verified_live') ? 'live' : 'snapshot',
+          offers: links.flatMap((link) => link.price && link.price > 0 ? [{
+            retailer: link.retailer, title: brand ? `${brand} ${title}` : title, imageUrl: item.imageUrl || item.image || null,
+            price: link.price, mrp: link.mrp || null,
+            discountPercent: link.mrp && link.mrp > link.price ? Math.round((link.mrp - link.price) / link.mrp * 100) : 0,
+            inStock: link.inStock === true, availabilityStatus: link.availabilityStatus || 'unknown',
+            url: link.url, productUrl: link.url, source: 'snapshot' as const, updatedAt: link.updatedAt || 'Unknown',
+          }] : []),
+          source: 'snapshot',
         });
       }
     }
@@ -288,9 +297,10 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       const key = match?.id || id;
       const existing = products.get(key);
       const validPrice = price && price > 0 ? price : null;
-      const lowestPrice = existing?.lowestPrice && validPrice
-        ? Math.min(existing.lowestPrice, validPrice) : existing?.lowestPrice || validPrice;
-      const links = [...(existing?.retailerLinks || []), { retailer: entry.retailer, url, source: validPrice ? 'live' as const : 'retailer_api' as const, price: validPrice, mrp: mrp || null, inStock, availabilityStatus, updatedAt: new Date().toISOString() }];
+      const priorLivePrice = existing?.source === 'live' ? existing.lowestPrice : null;
+      const lowestPrice = priorLivePrice && validPrice
+        ? Math.min(priorLivePrice, validPrice) : validPrice || priorLivePrice;
+      const links = [...(existing?.retailerLinks || []).filter((link) => link.retailer.toLowerCase() !== entry.retailer.toLowerCase()), { retailer: entry.retailer, url, source: validPrice ? 'live' as const : 'retailer_api' as const, price: validPrice, mrp: mrp || null, inStock, availabilityStatus, updatedAt: new Date().toISOString() }];
       products.set(key, {
         id: key, title: existing?.title || title, brand: existing?.brand || brand,
         category: existing?.category || inferIndianProductCategory(query + ' ' + title), imageUrl: existing?.imageUrl || imageUrl,
@@ -332,7 +342,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
         availabilityStatus: scraped.availabilityStatus, updatedAt: new Date().toISOString(),
       };
       const links = [...(current?.retailerLinks || []).filter((entry) => entry.url !== link.url), link];
-      const currentLowest = current?.lowestPrice || null;
+      const currentLowest = current?.source === 'live' ? current.lowestPrice : null;
       const lowestPrice = currentLowest ? Math.min(currentLowest, scraped.price) : scraped.price;
       products.set(key, {
         id: key, title: current?.title || scraped.title, brand: current?.brand || scraped.brand,
@@ -378,8 +388,9 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       products.set(key, {
         id: key, title: current?.title || title, brand: current?.brand || '',
         category: current?.category || inferIndianProductCategory(query + ' ' + title), imageUrl: current?.imageUrl || null,
-        lowestPrice: current?.lowestPrice || null, mrp: current?.mrp || null,
-        discountPercent: current?.discountPercent || 0,
+        lowestPrice: current?.source === 'live' ? current.lowestPrice : indexed.price || current?.lowestPrice || null,
+        mrp: indexed.mrp || current?.mrp || null,
+        discountPercent: indexed.mrp && indexed.price && indexed.mrp > indexed.price ? Math.round((indexed.mrp - indexed.price) / indexed.mrp * 100) : current?.discountPercent || 0,
         availableStores: [...new Set([...(current?.availableStores || []), retailer])],
         productUrl: current?.productUrl || snippet.url,
         retailerLinks: links,
@@ -789,7 +800,8 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
           item.images?.[0] ||
           item.media?.[0]?.url ||
           null;
-        const inStock = item.sellable === true || item.is_in_stock === true;
+        const availabilityStatus = availabilityFromFlags(item.sellable, item.is_in_stock);
+        const inStock = availabilityStatus === 'in_stock';
 
         if (price && price > 0) {
           const discountPercent = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
@@ -891,7 +903,8 @@ async function fetchNykaa(query: string): Promise<RetailerCompareResult | null> 
         const title = p.title || p.name || query;
         const slug = p.slug || (p.id ? `p/${p.id}` : null);
         const imageUrl = p.imageUrl || p.media?.[0]?.url || null;
-        const inStock = p.is_saleable === true || p.in_stock === true;
+        const availabilityStatus = availabilityFromFlags(p.is_saleable, p.in_stock);
+        const inStock = availabilityStatus === 'in_stock';
 
         if (price && price > 0) {
           const discountPercent = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
