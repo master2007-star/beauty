@@ -234,6 +234,46 @@ def parse_numeric_price(val: Any) -> Optional[float]:
     return None
 
 
+def parse_availability(value: Any) -> Optional[bool]:
+    """Return True/False only for explicit stock signals; otherwise None."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    normalized = str(value or "").strip().lower().replace("_", "").replace("-", "").replace(" ", "")
+    if normalized in {"true", "1", "instock", "available", "readytoship", "salable", "sellable"}:
+        return True
+    if normalized in {"false", "0", "outofstock", "soldout", "unavailable", "discontinued", "unsalable"}:
+        return False
+    return None
+
+
+def availability_label(value: Any) -> str:
+    status = parse_availability(value)
+    if status is True:
+        return "In Stock"
+    if status is False:
+        return "Out of Stock"
+    return "Availability unknown"
+
+
+def product_title_matches(expected: str, candidate: str, minimum_ratio: float = 0.55) -> bool:
+    """Conservative title check to avoid attaching another product's price to a curated item."""
+    stop_words = {"for", "with", "and", "the", "new", "from", "pack", "ml", "gm", "g", "of"}
+    expected_tokens = {
+        token for token in re.findall(r"[a-z0-9]+", expected.lower())
+        if len(token) > 1 and token not in stop_words
+    }
+    candidate_tokens = {
+        token for token in re.findall(r"[a-z0-9]+", candidate.lower())
+        if len(token) > 1 and token not in stop_words
+    }
+    if not expected_tokens or not candidate_tokens:
+        return False
+    overlap = len(expected_tokens & candidate_tokens)
+    return overlap / len(expected_tokens) >= minimum_ratio
+
+
 def format_ist_label(dt: datetime) -> str:
     """Format datetime in clean Indian Standard Time, e.g. 26 Nov 2026, 06:25 PM IST."""
     dt_ist = dt.astimezone(IST)
@@ -288,7 +328,7 @@ def extract_products_from_ts(file_path: Path) -> List[Dict[str, Any]]:
                         "purchaseUrl": url_m.group(1),
                         "price": float(p_m.group(1)) if p_m else None,
                         "originalPrice": float(op_m.group(1)) if op_m else None,
-                        "inStock": instock_m.group(1) == "true" if instock_m else True,
+                        "inStock": instock_m.group(1) == "true" if instock_m else False,
                     })
 
         products.append({
@@ -395,14 +435,14 @@ def scrape_nykaa(
                         or product_info.get("price")
                     )
                     mrp = parse_numeric_price(product_info.get("mrp") or product_info.get("price"))
-                    in_stock = bool(product_info.get("in_stock", True))
+                    in_stock = parse_availability(product_info.get("in_stock"))
 
                     if price and price > 0:
                         return {
                             "price": price,
                             "originalPrice": mrp if (mrp and mrp >= price) else None,
-                            "inStock": in_stock,
-                            "stockStatus": "In Stock" if in_stock else "Out of Stock",
+                            "inStock": in_stock is True,
+                            "stockStatus": availability_label(in_stock),
                         }, direct_url
             except Exception:
                 pass
@@ -428,8 +468,10 @@ def scrape_nykaa(
                 const mrpEl = document.querySelector('span.css-u05rr, span.css-175whwo, .cross-price, span[class*="mrp"]');
                 const priceText = priceEl ? priceEl.innerText : null;
                 const mrpText = mrpEl ? mrpEl.innerText : null;
-                const inStock = !document.body.innerText.includes('OUT OF STOCK');
-                return { priceText, mrpText, inStock };
+                const bodyText = document.body.innerText || '';
+                const outOfStock = /out of stock|sold out|currently unavailable/i.test(bodyText);
+                const inStock = /in stock|available now|add to bag|add to cart/i.test(bodyText) && !outOfStock;
+                return { priceText, mrpText, inStock, outOfStock };
             }""")
 
             if eval_result and eval_result.get("priceText"):
@@ -439,8 +481,8 @@ def scrape_nykaa(
                     return {
                         "price": p,
                         "originalPrice": m if (m and m >= p) else None,
-                        "inStock": eval_result.get("inStock", True),
-                        "stockStatus": "In Stock" if eval_result.get("inStock", True) else "Out of Stock",
+                        "inStock": eval_result.get("inStock") is True,
+                        "stockStatus": "In Stock" if eval_result.get("inStock") is True else "Out of Stock" if eval_result.get("outOfStock") else "Availability unknown",
                     }, direct_url
         except Exception as e:
             logger.debug("Playwright Nykaa error: %s", e)
@@ -470,6 +512,12 @@ def scrape_amazon(
                 if "AdHolder" in classes or card.select_one(".s-sponsored-label-info-icon, .puis-sponsored-label-text"):
                     continue
 
+                title_elem = card.select_one("h2 a span, h2 span")
+                card_title = title_elem.get_text(" ", strip=True) if title_elem else ""
+                expected_title = f"{brand} {product_name}".strip()
+                if not product_title_matches(expected_title, card_title):
+                    continue
+
                 asin = card.get("data-asin", "").strip()
                 if asin and len(asin) == 10:
                     direct_url = f"https://www.amazon.in/dp/{asin}"
@@ -490,10 +538,9 @@ def scrape_amazon(
                     return {
                         "price": price,
                         "originalPrice": mrp if (mrp and mrp >= price) else None,
-                        "inStock": True,
-                        "stockStatus": "In Stock",
+                        "inStock": False,
+                        "stockStatus": "Availability unknown",
                     }, direct_url
-                break
 
     # 2. Playwright Headless Chromium for Amazon Search & Card Resolution
     page = browser_mgr.new_page()
@@ -503,11 +550,17 @@ def scrape_amazon(
             page.wait_for_timeout(1000)
 
             # Find first non-sponsored search result card
-            eval_result = page.evaluate(r"""() => {
+            eval_result = page.evaluate(r"""(expectedTitle) => {
+                const normalize = value => (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+                const expected = normalize(expectedTitle).split(/\s+/).filter(token => token.length > 1);
                 const cards = Array.from(document.querySelectorAll('div[data-component-type="s-search-result"]'));
                 for (const card of cards) {
                     if (card.classList.contains('AdHolder')) continue;
                     if (card.querySelector('.s-sponsored-label-info-icon, .puis-sponsored-label-text')) continue;
+                    const cardTitle = card.querySelector('h2 a span, h2 span')?.innerText || '';
+                    const candidate = normalize(cardTitle);
+                    const matches = expected.filter(token => candidate.includes(token)).length;
+                    if (!expected.length || matches / expected.length < 0.55) continue;
                     const asin = card.getAttribute('data-asin') || '';
                     const link = card.querySelector('a.a-link-normal.s-no-outline[href*="/dp/"], h2 a[href*="/dp/"]');
                     const href = link ? link.getAttribute('href') : '';
@@ -527,7 +580,7 @@ def scrape_amazon(
                     };
                 }
                 return null;
-            }""")
+            }""", f"{brand} {product_name}".strip())
 
             if eval_result:
                 if eval_result.get("directUrl"):
@@ -539,8 +592,8 @@ def scrape_amazon(
                         return {
                             "price": p,
                             "originalPrice": m if (m and m >= p) else None,
-                            "inStock": True,
-                            "stockStatus": "In Stock",
+                            "inStock": False,
+                            "stockStatus": "Availability unknown",
                         }, direct_url
 
         except Exception as e:
@@ -595,14 +648,14 @@ def scrape_tira(
                     marked = price_obj.get("marked", {})
                     eff_price = parse_numeric_price(eff.get("min") or eff.get("max") if isinstance(eff, dict) else eff)
                     marked_price = parse_numeric_price(marked.get("min") or marked.get("max") if isinstance(marked, dict) else marked)
-                    in_stock = bool(item.get("is_in_stock", True))
+                    in_stock = parse_availability(item.get("sellable", item.get("is_in_stock")))
 
                     if eff_price and eff_price > 0:
                         return {
                             "price": eff_price,
                             "originalPrice": marked_price if (marked_price and marked_price >= eff_price) else None,
-                            "inStock": in_stock,
-                            "stockStatus": "In Stock" if in_stock else "Out of Stock",
+                            "inStock": in_stock is True,
+                            "stockStatus": availability_label(in_stock),
                         }, direct_url
             except Exception:
                 pass
@@ -643,8 +696,8 @@ def scrape_tira(
                         return {
                             "price": p,
                             "originalPrice": m if (m and m >= p) else None,
-                            "inStock": True,
-                            "stockStatus": "In Stock",
+                            "inStock": False,
+                            "stockStatus": "Availability unknown",
                         }, direct_url
         except Exception as e:
             logger.debug("Playwright Tira error: %s", e)
@@ -719,8 +772,8 @@ def scrape_purplle(
                         return {
                             "price": p,
                             "originalPrice": m if (m and m >= p) else None,
-                            "inStock": True,
-                            "stockStatus": "In Stock",
+                            "inStock": False,
+                            "stockStatus": "Availability unknown",
                         }, direct_url
         except Exception as e:
             logger.debug("Playwright Purplle error: %s", e)
@@ -764,14 +817,18 @@ def scrape_myntra(
                     discounted = parse_numeric_price(p_info.get("discounted") or p_info.get("price"))
                     mrp = parse_numeric_price(p_info.get("mrp"))
                     sizes = pdp.get("sizes", [])
-                    in_stock = any(s.get("available") for s in sizes) if sizes else bool(pdp.get("inStock", True))
+                    if sizes:
+                        stock_values = [parse_availability(size.get("available")) for size in sizes if isinstance(size, dict)]
+                        in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
+                    else:
+                        in_stock = parse_availability(pdp.get("inStock"))
 
                     if discounted and discounted > 0:
                         return {
                             "price": discounted,
                             "originalPrice": mrp if (mrp and mrp >= discounted) else None,
-                            "inStock": in_stock,
-                            "stockStatus": "In Stock" if in_stock else "Out of Stock",
+                            "inStock": in_stock is True,
+                            "stockStatus": availability_label(in_stock),
                         }, direct_url
 
                 if "searchData" in data and isinstance(data["searchData"], dict):
@@ -785,14 +842,19 @@ def scrape_myntra(
                         price = parse_numeric_price(first.get("price"))
                         mrp = parse_numeric_price(first.get("mrp"))
                         inv = first.get("inventoryInfo", [])
-                        in_stock = any(i.get("available") for i in inv) if inv else not first.get("outOfStock", False)
+                        if inv:
+                            stock_values = [parse_availability(item.get("available")) for item in inv if isinstance(item, dict)]
+                            in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
+                        else:
+                            out_of_stock = parse_availability(first.get("outOfStock"))
+                            in_stock = False if out_of_stock is True else True if out_of_stock is False else None
 
                         if price and price > 0:
                             return {
                                 "price": price,
                                 "originalPrice": mrp if (mrp and mrp >= price) else None,
-                                "inStock": in_stock,
-                                "stockStatus": "In Stock" if in_stock else "Out of Stock",
+                                "inStock": in_stock is True,
+                                "stockStatus": availability_label(in_stock),
                             }, direct_url
             except Exception:
                 pass
@@ -887,6 +949,9 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
                 for off in offer_list:
                     if not isinstance(off, dict):
                         continue
+                    currency = str(off.get("priceCurrency") or item.get("priceCurrency") or "").upper()
+                    if currency != "INR":
+                        continue
                     price = parse_numeric_price(off.get("price") or off.get("lowPrice"))
                     orig_price = parse_numeric_price(
                         off.get("highPrice")
@@ -895,14 +960,8 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
                     )
                     avail = str(off.get("availability", "")).lower()
 
-                    in_stock = True
-                    stock_status = "In Stock"
-                    if "outofstock" in avail or "discontinued" in avail:
-                        in_stock = False
-                        stock_status = "Out of Stock"
-                    elif "instock" in avail:
-                        in_stock = True
-                        stock_status = "In Stock"
+                    in_stock = "instock" in avail
+                    stock_status = "In Stock" if in_stock else "Out of Stock" if ("outofstock" in avail or "discontinued" in avail) else "Availability unknown"
 
                     if price and price > 0:
                         return {
@@ -1018,8 +1077,8 @@ def main() -> None:
                         "storeName": store_name,
                         "price": scraped_data["price"],
                         "originalPrice": scraped_data.get("originalPrice"),
-                        "inStock": scraped_data.get("inStock", True),
-                        "stockStatus": scraped_data.get("stockStatus", "In Stock"),
+                        "inStock": scraped_data.get("inStock") is True,
+                        "stockStatus": scraped_data.get("stockStatus", "Availability unknown"),
                         "purchaseUrl": direct_url or purchase_url,
                         "resolvedUrl": direct_url,
                         "sourceType": "live",
@@ -1050,8 +1109,8 @@ def main() -> None:
                         "storeName": store_name,
                         "price": offer.get("price") or prod.get("price"),
                         "originalPrice": offer.get("originalPrice") or prod.get("originalPrice"),
-                        "inStock": offer.get("inStock", True),
-                        "stockStatus": "In Stock" if offer.get("inStock", True) else "Out of Stock",
+                        "inStock": False,
+                        "stockStatus": "Availability unknown",
                         "purchaseUrl": direct_url or purchase_url,
                         "resolvedUrl": direct_url,
                         "sourceType": "demo",
