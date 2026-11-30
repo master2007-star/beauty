@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
 import { BeautyAssistantDrawer } from '../../components/BeautyAssistantDrawer';
 import { PriceHistoryPanel } from '../../components/PriceHistoryPanel';
+import { ProductImage } from '../../components/ProductImage';
 import { AuthProvider } from '../../context/AuthContext';
 import { PriceProvider } from '../../context/PriceContext';
 import { CompareProductsPage } from '../../pages/CompareProductsPage';
@@ -84,5 +85,27 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
     expect(
       screen.getByText(/Local rule-based assistant running offline/i)
     ).toBeInTheDocument();
+  });
+
+  it('ProductImage uses no-referrer, retries external URLs via wsrv.nl, and falls back to styled placeholder without raw alt text', () => {
+    render(
+      <ProductImage
+        src="https://images-static.nykaa.com/media/minimalist-serum.jpg"
+        alt="Minimalist 10% Niacinamide Face Serum"
+      />
+    );
+
+    const img = screen.getByAltText('Minimalist 10% Niacinamide Face Serum') as HTMLImageElement;
+    expect(img).toHaveAttribute('referrerPolicy', 'no-referrer');
+    expect(img).toHaveAttribute('loading', 'lazy');
+
+    // 1st error -> retries via wsrv.nl proxy
+    fireEvent.error(img);
+    expect(img.getAttribute('src')).toContain('https://wsrv.nl/?url=');
+
+    // 2nd error -> swaps to styled initials placeholder (not raw alt text)
+    fireEvent.error(img);
+    expect(screen.queryByText('Minimalist 10% Niacinamide Face Serum')).not.toBeInTheDocument();
+    expect(screen.getByText('M1')).toBeInTheDocument();
   });
 });
