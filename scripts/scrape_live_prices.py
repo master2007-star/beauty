@@ -29,8 +29,10 @@ import re
 import sys
 import time
 import urllib.parse
+import urllib.robotparser
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from time import monotonic
 from typing import Any, Dict, List, Optional, Tuple
 
 from bs4 import BeautifulSoup
@@ -42,6 +44,8 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 logger = logging.getLogger("scrape_live_prices")
+SCRAPER_USER_AGENT = "PriceWiseBot/1.0 (+https://github.com/master2007-star/beauty)"
+ROBOTS_CACHE_TTL_SECONDS = 3600
 
 # Paths relative to repository root
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -72,31 +76,71 @@ except ImportError:
 
 
 class ScraperClient:
-    """HTTP Client wrapping curl_cffi with Chrome 124 impersonation and retry logic."""
+    """HTTP client that checks robots.txt before every external GET."""
 
     def __init__(self, timeout: int = 15):
         self.timeout = timeout
-        if HAS_CURL_CFFI:
-            self.session = cffi_requests.Session(impersonate="chrome124")
-        else:
-            self.session = cffi_requests.Session()
-            self.session.headers.update({
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-                ),
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-                "Accept-Language": "en-IN,en;q=0.9",
-            })
+        self.session = cffi_requests.Session()
+        self.session.headers.update({
+            "User-Agent": SCRAPER_USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8",
+            "Accept-Language": "en-IN,en;q=0.9",
+        })
+        self._robots_cache: Dict[str, Tuple[float, Optional[urllib.robotparser.RobotFileParser]]] = {}
+
+    def can_fetch(self, url: str) -> bool:
+        try:
+            parsed = urllib.parse.urlsplit(url)
+            if parsed.scheme not in ("http", "https") or not parsed.netloc:
+                return False
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+            robots_url = f"{origin}/robots.txt"
+            if url.lower().endswith("/robots.txt"):
+                return True
+
+            cached = self._robots_cache.get(origin)
+            parser: Optional[urllib.robotparser.RobotFileParser] = None
+            if cached and monotonic() - cached[0] < ROBOTS_CACHE_TTL_SECONDS:
+                parser = cached[1]
+            else:
+                try:
+                    response = self.session.get(
+                        robots_url,
+                        headers={"User-Agent": SCRAPER_USER_AGENT, "Accept": "text/plain"},
+                        timeout=min(self.timeout, 5),
+                    )
+                    if response.status_code == 404:
+                        self._robots_cache[origin] = (monotonic(), None)
+                        return True
+                    if response.status_code != 200:
+                        logger.info("Robots policy unavailable for %s (HTTP %s); skipping retailer request", origin, response.status_code)
+                        self._robots_cache[origin] = (monotonic(), None)
+                        return False
+                    parser = urllib.robotparser.RobotFileParser()
+                    parser.set_url(robots_url)
+                    parser.parse(response.text.splitlines())
+                    self._robots_cache[origin] = (monotonic(), parser)
+                except Exception as exc:
+                    logger.info("Could not read robots.txt for %s; skipping request: %s", origin, exc)
+                    self._robots_cache[origin] = (monotonic(), None)
+                    return False
+
+            if parser is None:
+                return False
+            return parser.can_fetch(SCRAPER_USER_AGENT, url)
+        except Exception as exc:
+            logger.warning("Could not evaluate robots policy for %s: %s", url[:120], exc)
+            return False
 
     def get(self, url: str, headers: Optional[Dict[str, str]] = None, **kwargs) -> Optional[Any]:
+        if not self.can_fetch(url):
+            logger.info("Robots.txt disallows or does not permit URL: %s", url[:140])
+            return None
         kwargs.setdefault("timeout", self.timeout)
-        req_headers = {"Accept-Language": "en-IN,en;q=0.9"}
+        req_headers = {"User-Agent": SCRAPER_USER_AGENT, "Accept-Language": "en-IN,en;q=0.9"}
         if headers:
             req_headers.update(headers)
         try:
-            if HAS_CURL_CFFI:
-                return self.session.get(url, headers=req_headers, impersonate="chrome124", **kwargs)
             return self.session.get(url, headers=req_headers, **kwargs)
         except Exception as e:
             logger.debug("HTTP request failed for %s: %s", url[:80], e)
@@ -106,7 +150,8 @@ class ScraperClient:
 class PlaywrightBrowserManager:
     """Manages headless Chromium browser instance with Indian locale & timezone."""
 
-    def __init__(self):
+    def __init__(self, client: ScraperClient):
+        self.client = client
         self._pw = None
         self._browser = None
         self._context = None
@@ -123,29 +168,25 @@ class PlaywrightBrowserManager:
                         "--no-sandbox",
                         "--disable-setuid-sandbox",
                         "--disable-dev-shm-usage",
-                        "--disable-blink-features=AutomationControlled",
                     ],
                 )
                 self._context = self._browser.new_context(
-                    user_agent=(
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-                    ),
+                    user_agent=SCRAPER_USER_AGENT,
                     locale="en-IN",
                     timezone_id="Asia/Kolkata",
                     viewport={"width": 1366, "height": 768},
                     geolocation={"latitude": 19.0760, "longitude": 72.8777},  # Mumbai, India
                     permissions=["geolocation"],
                 )
-                # Block tracking / analytics to speed up page loads
+                # Honor robots.txt for every browser request; do not evade retailer access controls.
                 def handle_route(route):
-                    req = route.request
-                    if req.resource_type in ["image", "media", "font"] and "google" in req.url:
-                        route.abort()
-                    elif any(trk in req.url for trk in ["google-analytics", "doubleclick", "criteo", "hotjar"]):
-                        route.abort()
-                    else:
+                    request_url = route.request.url
+                    if request_url.startswith(("data:", "blob:", "about:")):
                         route.continue_()
+                    elif self.client.can_fetch(request_url):
+                        route.continue_()
+                    else:
+                        route.abort()
                 self._context.route("**/*", handle_route)
             except Exception as e:
                 logger.warning("Could not launch Playwright Chromium: %s", e)
@@ -895,7 +936,7 @@ def main() -> None:
     prev_products = prev_snapshot.get("products", {})
 
     client = ScraperClient(timeout=15)
-    browser_mgr = PlaywrightBrowserManager()
+    browser_mgr = PlaywrightBrowserManager(client)
 
     now_utc = datetime.now(timezone.utc)
     updated_at_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
