@@ -71,7 +71,7 @@ Signing in merges guest favourites into the account. Guest price-target records 
 
 The project uses **SQLite for local development** and **Postgres on Neon for the deployed account backend**. Accounts are kept separate: protected API operations use the identity from the signed session.
 
-Query-time discovery is handled by the Cloudflare Worker. It checks public Tira and Nykaa search endpoints where robots.txt permits, then discovers other merchant pages through public search results. It fetches at most one candidate page per merchant domain and reads Product JSON-LD only when the destination is an Indian product listing and the offer price is explicitly denominated in INR.
+Query-time discovery is handled by the Cloudflare Worker. It checks public Tira, Nykaa and Purplle search endpoints where robots.txt permits, then discovers other merchant pages through public search results. It fetches at most one candidate page per merchant domain and reads Product JSON-LD only when the destination is an Indian product listing and the offer price is explicitly denominated in INR.
 
 The existing scheduled snapshot job is a separate path: it refreshes the pre-curated products from frontend/src/data/products.ts every four hours. It does not crawl the entire Indian retail web or add every discovered item to that curated catalogue.
 
@@ -93,7 +93,7 @@ flowchart LR
 ```
 
 1. The frontend loads the curated catalogue and local images, then sends typed search queries to the Worker.
-2. The Worker combines the local price snapshot, allowed public retailer endpoints and product-page discovery.
+2. The Worker combines the local price snapshot, robots-permitted public Tira, Nykaa and Purplle search endpoints, and product-page discovery.
 3. Product-page scraping is limited by robots.txt and only accepts INR Product JSON-LD offers from matching Indian retailer listings.
 4. The frontend keeps live retailer data, cached observations and search-index discovery visibly distinct.
 5. Signup, login, watchlist, profile, routines and account records continue to use the FastAPI backend.
