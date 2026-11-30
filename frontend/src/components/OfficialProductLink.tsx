@@ -1,12 +1,13 @@
 import { ExternalLink } from 'lucide-react';
 import type { Product } from '../types';
 import { retailerNameFromUrl } from '../lib/retailers';
+import { isProductSearchUrl } from '../utils/productLinks';
 
 export function OfficialProductLink({ product, className = '' }: { product: Product; className?: string }) {
   if (!product.officialUrl) return null;
   const retailerName = retailerNameFromUrl(product.officialUrl);
   const linkLabel = product.officialUrlKind === 'retailer'
-    ? `Product page on ${retailerName || 'retailer'}`
+    ? isProductSearchUrl(product.officialUrl) ? `Search ${retailerName || 'retailer'}` : `Product page on ${retailerName || 'retailer'}`
     : 'Official product page';
   return (
     <a
