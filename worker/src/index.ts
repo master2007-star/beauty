@@ -782,7 +782,8 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
       const items = data.items || data.products || [];
       if (Array.isArray(items) && items.length > 0) {
         const item = items[0];
-        const price = parsePrice(
+        const availabilityStatus = availabilityFromFlags(item.sellable, item.is_in_stock);
+        const price = availabilityStatus === 'out_of_stock' ? null : parsePrice(
           item.price?.effective?.min ??
             item.price?.effective?.max ??
             item.price?.effective ??
@@ -800,7 +801,6 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
           item.images?.[0] ||
           item.media?.[0]?.url ||
           null;
-        const availabilityStatus = availabilityFromFlags(item.sellable, item.is_in_stock);
         const inStock = availabilityStatus === 'in_stock';
 
         if (price && price > 0) {
@@ -896,14 +896,14 @@ async function fetchNykaa(query: string): Promise<RetailerCompareResult | null> 
       const products = respObj.products || respObj.items || [];
       if (Array.isArray(products) && products.length > 0) {
         const p = products[0];
-        const price = parsePrice(
+        const availabilityStatus = availabilityFromFlags(p.is_saleable, p.in_stock);
+        const price = availabilityStatus === 'out_of_stock' ? null : parsePrice(
           p.final_price || p.offer_price || p.discounted_price || p.price
         );
         const mrp = parsePrice(p.mrp || p.price);
         const title = p.title || p.name || query;
         const slug = p.slug || (p.id ? `p/${p.id}` : null);
         const imageUrl = p.imageUrl || p.media?.[0]?.url || null;
-        const availabilityStatus = availabilityFromFlags(p.is_saleable, p.in_stock);
         const inStock = availabilityStatus === 'in_stock';
 
         if (price && price > 0) {
@@ -924,6 +924,7 @@ async function fetchNykaa(query: string): Promise<RetailerCompareResult | null> 
             url,
             productUrl: url,
             inStock,
+            availabilityStatus,
             source: 'live',
             updatedAt: new Date().toISOString(),
           };
@@ -1031,7 +1032,8 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
       const products = data.products || data.data?.products || [];
       if (Array.isArray(products) && products.length > 0) {
         const p = products[0];
-        const price = parsePrice(p.offer_price || p.price || p.special_price);
+        const availabilityStatus = availabilityFromFlags(p.in_stock, p.is_in_stock);
+        const price = availabilityStatus === 'out_of_stock' ? null : parsePrice(p.offer_price || p.price || p.special_price);
         const mrp = parsePrice(p.mrp || p.price);
         const title = p.name || p.title || query;
         const slug = p.slug || p.url_key;
@@ -1049,7 +1051,7 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
             url,
             productUrl: url,
             inStock: p.in_stock === true,
-            availabilityStatus: availabilityFromFlags(p.in_stock),
+            availabilityStatus,
             source: 'live',
             updatedAt: new Date().toISOString(),
           };
@@ -1192,7 +1194,8 @@ export default {
 
     // Multi-retailer product comparison endpoint: /compare?q=<query>
     if (url.pathname === '/search' || url.pathname === '/api/search') {
-      const query = (url.searchParams.get('q') || '').trim();
+      const query = (url.searchParams.get('q') || '').trim().slice(0, 120);
+      if (query.length < 2) return new Response(JSON.stringify({ error: 'Search query must contain at least 2 characters.' }), { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } });
       const products = await getSearchProducts(query);
       return new Response(JSON.stringify({ query, total: products.length, products }), {
         status: 200,
@@ -1201,7 +1204,7 @@ export default {
     }
 
     if (url.pathname === '/compare' || url.pathname === '/api/compare') {
-      const q = (url.searchParams.get('q') || url.searchParams.get('title') || '').trim();
+      const q = (url.searchParams.get('q') || url.searchParams.get('title') || '').trim().slice(0, 120);
       const productId = (url.searchParams.get('id') || url.searchParams.get('productId') || '').trim();
       if (!q) {
         return new Response(
