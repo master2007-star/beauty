@@ -37,87 +37,188 @@ export interface CompareApiResponse {
   results: RetailerCompareResult[];
 }
 
+interface RetailerLink {
+  retailer: string;
+  url: string;
+  source: 'retailer_api' | 'web_discovery' | 'snapshot';
+}
+
 interface SearchProduct {
-  id: string; title: string; brand: string; category: string; imageUrl: string | null;
-  lowestPrice: number | null; mrp: number | null; discountPercent: number; availableStores: string[];
-  productUrl: string | null; source: 'live' | 'snapshot';
+  id: string;
+  title: string;
+  brand: string;
+  category: string;
+  imageUrl: string | null;
+  lowestPrice: number | null;
+  mrp: number | null;
+  discountPercent: number;
+  availableStores: string[];
+  productUrl: string | null;
+  retailerLinks: RetailerLink[];
+  source: 'live' | 'snapshot' | 'discovery';
+}
+
+function getRetailerFromUrl(value: string): string | null {
+  try {
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\\./, '');
+    const known: Array<[string, string[]]> = [
+      ['Amazon India', ['amazon.in']], ['Flipkart', ['flipkart.com']],
+      ['Croma', ['croma.com']], ['Reliance Digital', ['reliancedigital.in']],
+      ['Vijay Sales', ['vijaysales.com']], ['Tata CLiQ', ['tatacliq.com']],
+      ['Myntra', ['myntra.com']], ['AJIO', ['ajio.com']],
+      ['Nykaa', ['nykaa.com']], ['Tira', ['tirabeauty.com']],
+      ['Purplle', ['purplle.com']], ['JioMart', ['jiomart.com']],
+      ['Meesho', ['meesho.com']], ['Snapdeal', ['snapdeal.com']],
+      ['BigBasket', ['bigbasket.com']], ['Blinkit', ['blinkit.com']],
+      ['Zepto', ['zeptonow.com']],
+    ];
+    for (const [name, domains] of known) {
+      if (domains.some((domain) => host === domain || host.endsWith('.' + domain))) return name;
+    }
+    if (!host.endsWith('.in') && !host.endsWith('.com')) return null;
+    const ignored = ['google.', 'bing.', 'duckduckgo.', 'yahoo.', 'youtube.', 'facebook.', 'instagram.', 'wikipedia.', 'reddit.'];
+    if (ignored.some((part) => host.includes(part))) return null;
+    const labels = host.split('.');
+    const root = labels.length > 2 && ['co', 'com', 'net', 'org'].includes(labels[labels.length - 2])
+      ? labels[labels.length - 3] : labels[labels.length - 2];
+    if (!root || root.length < 3) return null;
+    return root.split(/[-_]/).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+  } catch {
+    return null;
+  }
+}
+
+function hasRelevantQueryMatch(title: string, queryTokens: string[], threshold = 0.35): boolean {
+  if (!title.trim()) return false;
+  if (!queryTokens.length) return true;
+  const normalized = normalizeProductText(title);
+  const matched = queryTokens.filter((token) => normalized.includes(token)).length;
+  return matched / queryTokens.length >= threshold;
 }
 
 async function getSearchProducts(query: string): Promise<SearchProduct[]> {
   const catalogUrl = 'https://raw.githubusercontent.com/master2007-star/beauty/main/frontend/public/data/live-prices.json';
-  let items: any[] = [];
-  try {
-    const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(4500), cf: { cacheTtl: 600, cacheEverything: true } } as any);
-    if (response.ok) items = Object.values(((await response.json()) as any).products || {});
-  } catch { /* Keep the live search resilient when the snapshot is unavailable. */ }
   const products = new Map<string, SearchProduct>();
   const tokens = normalizeProductText(query).split(' ').filter((token) => token.length > 1);
-  for (const item of items) {
-    const text = `${item.brand || ''} ${item.productName || ''}`.toLowerCase();
-    if (tokens.length && tokens.filter((token) => text.includes(token)).length / tokens.length < 0.4) continue;
-    const offers = Array.isArray(item.offers) ? item.offers : [];
-    const valid = offers.filter((offer: any) => offer.inStock !== false && parsePrice(offer.price));
-    const prices = valid.map((offer: any) => parsePrice(offer.price) as number);
-    const lowestPrice = prices.length ? Math.min(...prices) : null;
-    const mrp = offers.map((offer: any) => parsePrice(offer.originalPrice)).filter(Boolean).sort((a: number, b: number) => b - a)[0] || null;
-    const lowestOffer = valid.find((offer: any) => parsePrice(offer.price) === lowestPrice);
-    const id = String(item.productId || item.id || item.productName).toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    products.set(id, {
-      id, title: item.productName || '', brand: item.brand || '', category: item.category || 'beauty',
-      imageUrl: item.imageUrl || item.image || null, lowestPrice, mrp,
-      discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
-      availableStores: [...new Set(valid.map((offer: any) => String(offer.storeName || offer.storeId || '')).filter(Boolean))] as string[],
-      productUrl: lowestOffer?.resolvedUrl || lowestOffer?.purchaseUrl || null,
-      source: valid.some((offer: any) => offer.sourceType === 'live') ? 'live' : 'snapshot',
-    });
+
+  // Curated snapshot: retain each retailer's own product destination, not just the lowest offer URL.
+  try {
+    const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(4500), cf: { cacheTtl: 600, cacheEverything: true } } as any);
+    if (response.ok) {
+      const items = Object.values(((await response.json()) as any).products || {}) as any[];
+      for (const item of items) {
+        const title = String(item.productName || '').trim();
+        const brand = String(item.brand || '').trim();
+        if (!hasRelevantQueryMatch(`${brand} ${title}`, tokens, 0.4)) continue;
+        const offers = Array.isArray(item.offers) ? item.offers : [];
+        const priced = offers.filter((offer: any) => offer.inStock === true && parsePrice(offer.price));
+        const prices = priced.map((offer: any) => parsePrice(offer.price) as number);
+        const lowestPrice = prices.length ? Math.min(...prices) : null;
+        const mrp = offers.map((offer: any) => parsePrice(offer.originalPrice)).filter(Boolean).sort((a: number, b: number) => b - a)[0] || null;
+        const links: RetailerLink[] = offers.flatMap((offer: any) => {
+          const url = String(offer.resolvedUrl || offer.purchaseUrl || '');
+          const retailer = String(offer.storeName || offer.storeId || getRetailerFromUrl(url) || '');
+          return url.startsWith('https://') && retailer ? [{ retailer, url, source: 'snapshot' as const }] : [];
+        });
+        const lowestOffer = priced.find((offer: any) => parsePrice(offer.price) === lowestPrice);
+        const id = String(item.productId || item.id || title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        products.set(id, {
+          id, title, brand, category: String(item.category || 'general'),
+          imageUrl: item.imageUrl || item.image || null, lowestPrice, mrp,
+          discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
+          availableStores: [...new Set(links.map((link) => link.retailer))],
+          productUrl: lowestOffer?.resolvedUrl || lowestOffer?.purchaseUrl || null,
+          retailerLinks: links,
+          source: priced.some((offer: any) => offer.sourceType === 'live' || offer.sourceType === 'verified_live') ? 'live' : 'snapshot',
+        });
+      }
+    }
+  } catch {
+    // The public snapshot is optional; broad discovery still runs below.
   }
 
+  // Public retailer search APIs: API product data is live only when a positive price is supplied.
   if (query) {
-    const [tira, nykaa] = await Promise.all([
-      fetch(`https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q=${encodeURIComponent(query)}&page_size=12`, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.tirabeauty.com', Referer: 'https://www.tirabeauty.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null),
+    const [tira, nykaa, snippets] = await Promise.all([
+      fetch(`https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q=${encodeURIComponent(query)}&page_size=24`, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.tirabeauty.com', Referer: 'https://www.tirabeauty.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null),
       fetch(`https://www.nykaa.com/app-api/index.php/products/search?q=${encodeURIComponent(query)}&page=1`, { headers: { ...COMMON_BROWSER_HEADERS, Origin: 'https://www.nykaa.com', Referer: 'https://www.nykaa.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null),
+      fetchWebSnippets(`${query} buy online India`).catch(() => []),
     ]);
-    const live: Array<{ store: string; item: any }> = [
-      ...(Array.isArray(tira?.items || tira?.products) ? (tira.items || tira.products).map((item: any) => ({ store: 'Tira Beauty', item })) : []),
-      ...(Array.isArray(nykaa?.response?.products || nykaa?.response?.items) ? (nykaa.response.products || nykaa.response.items).map((item: any) => ({ store: 'Nykaa', item })) : []),
+
+    const apiItems: Array<{ retailer: string; item: any }> = [
+      ...(Array.isArray(tira?.items || tira?.products) ? (tira.items || tira.products).map((item: any) => ({ retailer: 'Tira', item })) : []),
+      ...(Array.isArray(nykaa?.response?.products || nykaa?.response?.items) ? (nykaa.response.products || nykaa.response.items).map((item: any) => ({ retailer: 'Nykaa', item })) : []),
     ];
-    for (const entry of live) {
+
+    for (const entry of apiItems) {
       const item = entry.item;
-      const title = item.name || item.title || '';
-      const brand = item.brand?.name || item.brand || '';
-      if (!title) continue;
-      const text = normalizeProductText(`${brand} ${title}`);
-      if (tokens.length && tokens.filter((token) => text.includes(token)).length / tokens.length < 0.4) continue;
-      const isTira = entry.store === 'Tira Beauty';
-      const inStock = isTira ? item.sellable !== false && item.is_in_stock !== false : item.is_saleable !== false && item.in_stock !== false;
-      const price = inStock ? (isTira ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min) : parsePrice(item.final_price || item.offer_price || item.discounted_price || item.price)) : null;
-      const mrp = isTira ? parsePrice(item.price?.marked?.min ?? item.price?.marked?.max ?? item.price?.marked) : parsePrice(item.mrp || item.price);
-      const imageUrl = item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.media?.[0]?.url || null;
-      const productUrl = isTira
+      const title = String(item.name || item.title || '').trim();
+      const brand = String(item.brand?.name || item.brand || '').trim();
+      if (!hasRelevantQueryMatch(`${brand} ${title}`, tokens, 0.4)) continue;
+      const isTira = entry.retailer === 'Tira';
+      const inStock = isTira
+        ? item.sellable === true || item.is_in_stock === true
+        : item.is_saleable === true || item.in_stock === true;
+      const price = inStock ? (isTira
+        ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min)
+        : parsePrice(item.final_price || item.offer_price || item.discounted_price || item.price)) : null;
+      const mrp = isTira
+        ? parsePrice(item.price?.marked?.min ?? item.price?.marked?.max ?? item.price?.marked)
+        : parsePrice(item.mrp || item.price);
+      const url = isTira
         ? (item.slug ? `https://www.tirabeauty.com/product/${item.slug}` : `https://www.tirabeauty.com/search?q=${encodeURIComponent(query)}`)
-        : (item.slug ? `https://www.nykaa.com/${String(item.slug).replace(/^\//, '')}` : item.id ? `https://www.nykaa.com/p/${item.id}` : `https://www.nykaa.com/search/result/?q=${encodeURIComponent(query)}`);
-      const id = `${entry.store}-${item.id || item.slug || title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      const normalizedTitle = normalizeProductText(title);
-      const existing = [...products.values()].find((product) => {
-        const catalogTitle = normalizeProductText(product.title);
-        const sameBrand = !brand || !product.brand || product.brand.toLowerCase() === brand.toLowerCase();
-        return Boolean(normalizedTitle && catalogTitle && sameBrand && (catalogTitle.includes(normalizedTitle) || normalizedTitle.includes(catalogTitle)));
+        : (item.slug ? `https://www.nykaa.com/${String(item.slug).replace(/^\\//, '')}` : item.id ? `https://www.nykaa.com/p/${item.id}` : `https://www.nykaa.com/search/result/?q=${encodeURIComponent(query)}`);
+      const imageUrl = item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.media?.[0]?.url || null;
+      const id = `${entry.retailer}-${item.id || item.slug || title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const match = [...products.values()].find((candidate) => {
+        const sameBrand = !brand || !candidate.brand || normalizeProductText(candidate.brand) === normalizeProductText(brand);
+        const left = normalizeProductText(candidate.title);
+        const right = normalizeProductText(title);
+        return sameBrand && (left === right || left.includes(right) || right.includes(left));
       });
-      const mergedPrice = existing?.lowestPrice && price ? Math.min(existing.lowestPrice, price) : existing?.lowestPrice || price;
-      const mergedMrp = Math.max(existing?.mrp || 0, mrp || 0) || null;
-      const mergedStores = [...new Set([...(existing?.availableStores || []), ...(price ? [entry.store] : [])])];
-      products.set(existing?.id || id, {
-        id: existing?.id || id,
-        title: existing?.title || title,
-        brand: existing?.brand || brand,
-        category: existing?.category || 'beauty',
-        imageUrl: imageUrl || existing?.imageUrl || null,
-        lowestPrice: mergedPrice,
-        mrp: mergedMrp,
-        discountPercent: mergedMrp && mergedPrice && mergedMrp > mergedPrice ? Math.round((mergedMrp - mergedPrice) / mergedMrp * 100) : 0,
-        availableStores: mergedStores,
-        productUrl: price ? productUrl : existing?.productUrl || productUrl,
-        source: 'live',
+      const key = match?.id || id;
+      const existing = products.get(key);
+      const validPrice = price && price > 0 ? price : null;
+      const lowestPrice = existing?.lowestPrice && validPrice
+        ? Math.min(existing.lowestPrice, validPrice) : existing?.lowestPrice || validPrice;
+      const links = [...(existing?.retailerLinks || []), { retailer: entry.retailer, url, source: 'retailer_api' as const }];
+      products.set(key, {
+        id: key, title: existing?.title || title, brand: existing?.brand || brand,
+        category: existing?.category || 'general', imageUrl: existing?.imageUrl || imageUrl,
+        lowestPrice, mrp: Math.max(existing?.mrp || 0, mrp || 0) || null,
+        discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : existing?.discountPercent || 0,
+        availableStores: [...new Set([...(existing?.availableStores || []), entry.retailer])],
+        productUrl: validPrice ? url : existing?.productUrl || url,
+        retailerLinks: links,
+        source: validPrice ? 'live' : existing?.source || 'discovery',
+      });
+    }
+
+    // Search-engine results are discovery-only. They never contribute a live price or stock claim.
+    for (const snippet of snippets) {
+      const retailer = getRetailerFromUrl(snippet.url);
+      if (!retailer || !snippet.url.startsWith('https://')) continue;
+      const title = String(snippet.title || '').replace(/\\s*[|–-]\\s*(?:buy|shop|online|price|India).*$/i, '').trim();
+      if (!hasRelevantQueryMatch(title, tokens, 0.35)) continue;
+      const id = `web-${normalizeProductText(title).replace(/\\s+/g, '-')}`;
+      const existing = [...products.values()].find((candidate) => {
+        const left = normalizeProductText(`${candidate.brand} ${candidate.title}`);
+        const right = normalizeProductText(title);
+        return left === right || left.includes(right) || right.includes(left);
+      });
+      const key = existing?.id || id;
+      const current = products.get(key);
+      const duplicateLink = (current?.retailerLinks || []).some((link) => link.url === snippet.url);
+      const links = duplicateLink ? current!.retailerLinks : [...(current?.retailerLinks || []), { retailer, url: snippet.url, source: 'web_discovery' as const }];
+      products.set(key, {
+        id: key, title: current?.title || title, brand: current?.brand || '',
+        category: current?.category || 'general', imageUrl: current?.imageUrl || null,
+        lowestPrice: current?.lowestPrice || null, mrp: current?.mrp || null,
+        discountPercent: current?.discountPercent || 0,
+        availableStores: [...new Set([...(current?.availableStores || []), retailer])],
+        productUrl: current?.productUrl || snippet.url,
+        retailerLinks: links,
+        source: current?.source === 'live' ? 'live' : current?.source === 'snapshot' ? 'snapshot' : 'discovery',
       });
     }
   }
