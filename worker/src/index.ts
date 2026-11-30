@@ -739,13 +739,13 @@ export function normalizeCompareResults(results: RetailerCompareResult[]) {
     const previous = byRetailer.get(key);
     const sourceRank = (source: RetailerCompareResult['source']) => source === 'live' ? 3 : source === 'discovery' ? 2 : 1;
     const candidateIsBetter = !previous
-      || (normalized.inStock && !previous.inStock)
-      || (normalized.inStock === previous.inStock && sourceRank(normalized.source) > sourceRank(previous.source))
-      || (normalized.inStock === previous.inStock && sourceRank(normalized.source) === sourceRank(previous.source) && normalized.price < previous.price);
+      || sourceRank(normalized.source) > sourceRank(previous.source)
+      || (sourceRank(normalized.source) === sourceRank(previous.source) && normalized.inStock && !previous.inStock)
+      || (sourceRank(normalized.source) === sourceRank(previous.source) && normalized.inStock === previous.inStock && normalized.price < previous.price);
     if (candidateIsBetter) byRetailer.set(key, normalized);
   }
   const normalized = [...byRetailer.values()].sort((a, b) => Number(b.inStock) - Number(a.inStock) || a.price - b.price);
-  const inStock = normalized.filter((offer) => offer.inStock && offer.price > 0);
+  const inStock = normalized.filter((offer) => offer.source === 'live' && offer.availabilityStatus === 'in_stock' && offer.inStock && offer.price > 0);
   const bestPrice = inStock.length ? inStock[0].price : null;
   const highestPrice = inStock.length ? Math.max(...inStock.map((offer) => offer.price)) : null;
   return { results: normalized, bestPrice, highestPrice, savings: bestPrice !== null && highestPrice !== null ? Math.max(0, highestPrice - bestPrice) : 0 };
