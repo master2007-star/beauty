@@ -199,7 +199,7 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
     const text = normalize(`${brand} ${title}`);
     if (tokens.length && tokens.filter((token) => text.includes(token)).length / tokens.length < .35) return [];
     const offers = Array.isArray(entry.offers) ? entry.offers as Array<Record<string, unknown>> : [];
-    const valid = offers.filter((offer) => offer.inStock !== false && Number(offer.price) > 0);
+    const valid = offers.filter((offer) => offer.inStock === true && Number(offer.price) > 0);
     const prices = valid.map((offer) => Number(offer.price));
     const mrps = offers.map((offer) => Number(offer.originalPrice)).filter((price) => price > 0);
     const lowestPrice = prices.length ? Math.min(...prices) : null;
