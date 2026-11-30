@@ -182,7 +182,7 @@ export function LiveRetailerPriceComparison({
           deliveryDays: 'Check retailer',
           inStock: row.availabilityStatus === 'in_stock' || row.inStock === true,
           stockStatus: row.availabilityStatus === 'in_stock' || row.inStock === true ? 'In Stock' : row.availabilityStatus === 'out_of_stock' ? 'Out of Stock' : 'Availability unknown',
-          purchaseUrl: url ?? fallbackOffers[0]?.purchaseUrl ?? '',
+          purchaseUrl: url,
           sourceType: row.source === 'live' ? 'verified_live' : row.source === 'discovery' ? 'discovery' : 'cached',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
           matchClassification: row.source === 'live' && (product?.category === 'skincare' || product?.category === 'makeup' || product?.category === 'haircare' || product?.category === 'bodycare') ? 'verified_match' : 'possible_match',
@@ -206,11 +206,12 @@ export function LiveRetailerPriceComparison({
         setIsSyncingWorker(false);
       }
     }
-  }, [brand, fallbackOffers, product, productId, productName, targetVariant]);
+  }, [brand, product, productId, productName]);
 
   useEffect(() => {
-    void handleManualSyncWorker();
+    const timer = window.setTimeout(() => { void handleManualSyncWorker(); }, 0);
     return () => {
+      window.clearTimeout(timer);
       workerRequestRef.current?.abort();
     };
   }, [handleManualSyncWorker]);
