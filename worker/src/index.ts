@@ -782,6 +782,7 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
             url,
             productUrl: url,
             inStock,
+            availabilityStatus,
             source: 'live',
             updatedAt: new Date().toISOString(),
           };
@@ -817,6 +818,7 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
             url: cleanUrl,
             productUrl: cleanUrl,
             inStock: false,
+            availabilityStatus: availabilityFromText(s.snippet),
             source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
@@ -1091,7 +1093,8 @@ async function fetchMyntra(query: string): Promise<RetailerCompareResult | null>
             url: cleanUrl,
             productUrl: cleanUrl,
             inStock: false,
-            source: 'live',
+            availabilityStatus: availabilityFromText(s.snippet),
+            source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
         }
