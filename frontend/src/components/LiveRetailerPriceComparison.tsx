@@ -153,6 +153,7 @@ export function LiveRetailerPriceComparison({
             const match = evaluateProductMatch(product, {
               brand: brand || undefined,
               name: row.title || productName,
+              quantity: targetVariant,
               url,
             });
             if (!match.compatible) {
@@ -206,7 +207,7 @@ export function LiveRetailerPriceComparison({
         setIsSyncingWorker(false);
       }
     }
-  }, [brand, product, productId, productName]);
+  }, [brand, product, productId, productName, targetVariant]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void handleManualSyncWorker(); }, 0);
