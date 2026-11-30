@@ -2,13 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.ts';
 import {
-  parsePrice, availabilityFromFlags, availabilityFromText,
+  parsePrice, availabilityFromFlags, availabilityFromText, robotsAllowsPath,
   normalizeCompareResults, rankSearchProducts, discoverUniversalProducts,
 } from '../src/index.ts';
 import {
   identifyRetailer, isIndianMarketListing, isProductListingUrl,
   inferIndianProductCategory, extractHardwareSpecifications, incompatibleHardware,
 } from '../src/retailers.ts';
+
+test('robots parser applies longest-match allow rules and wildcard patterns', () => {
+  const policy = `User-agent: *\nDisallow: /private/\nAllow: /private/product/\nDisallow: /*.pdf$\n`;
+  assert.equal(robotsAllowsPath(policy, '/private/account'), false);
+  assert.equal(robotsAllowsPath(policy, '/private/product/item-1'), true);
+  assert.equal(robotsAllowsPath(policy, '/catalog/item-1'), true);
+  assert.equal(robotsAllowsPath(policy, '/docs/price-list.pdf'), false);
+});
 
 test('parses INR and availability evidence conservatively', () => {
   assert.equal(parsePrice('₹1,49,900'), 149900);
