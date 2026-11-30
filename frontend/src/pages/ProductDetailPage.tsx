@@ -97,7 +97,8 @@ export const ProductDetailPage: React.FC = () => {
   );
 
   const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
-  const hasVerifiedLivePrice = product.priceStatus === 'live' || product.storeOffers.some((offer) => offer.sourceType === 'live' || offer.sourceType === 'verified_live');
+  const hasVerifiedLivePrice = product.priceStatus === 'live' || product.storeOffers.some((offer) => (offer.sourceType === 'live' || offer.sourceType === 'verified_live') && offer.price > 0);
+  const hasLiveInStockPrice = product.storeOffers.some((offer) => (offer.sourceType === 'live' || offer.sourceType === 'verified_live') && offer.inStock && offer.price > 0);
   const isTracked = isTracking(product.id);
   const trackingRecord = getTrackedRecord(product.id);
   const wishlisted = isWishlisted(product.id);
@@ -215,7 +216,7 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Price Box */}
             <div className="bg-white p-5 rounded-3xl border border-rose-200/80 shadow-soft-lift space-y-3">
-              {isTracked && trackingRecord?.targetPrice && hasVerifiedLivePrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
+              {isTracked && trackingRecord?.targetPrice && hasLiveInStockPrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
                 <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-white border border-emerald-300 flex items-center justify-between text-xs text-emerald-950 shadow-xs">
                   <div className="flex items-center space-x-2">
                     <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
