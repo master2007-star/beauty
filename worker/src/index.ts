@@ -64,7 +64,7 @@ interface SearchProduct {
 
 function getRetailerFromUrl(value: string): string | null {
   try {
-    const host = new URL(value).hostname.toLowerCase().replace(/^www\\./, '');
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, '');
     const known: Array<[string, string[]]> = [
       ['Amazon India', ['amazon.in']], ['Flipkart', ['flipkart.com']],
       ['Croma', ['croma.com']], ['Reliance Digital', ['reliancedigital.in']],
@@ -103,13 +103,13 @@ async function isAllowedByRobots(url: string): Promise<boolean> {
     if (response.status === 404) return true;
     if (!response.ok) return false;
     const text = await response.text();
-    const lines = text.split(/\\r?\\n/);
+    const lines = text.split(/\r?\n/);
     let applies = false;
     const disallowed: string[] = [];
     const allowed: string[] = [];
     for (const raw of lines) {
       const line = raw.split('#')[0].trim();
-      const match = line.match(/^(user-agent|disallow|allow):\\s*(.*)$/i);
+      const match = line.match(/^(user-agent|disallow|allow):\s*(.*)$/i);
       if (!match) continue;
       const key = match[1].toLowerCase();
       const value = match[2].trim();
@@ -145,7 +145,7 @@ async function scrapePublicProductPage(url: string, query: string, retailer: str
     const finalRetailer = getRetailerFromUrl(finalUrl);
     if (!finalRetailer || finalRetailer.toLowerCase() !== retailer.toLowerCase()) return null;
     const html = await response.text();
-    const scripts = [...html.matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const scripts = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
     const nodes: any[] = [];
     for (const script of scripts.slice(0, 12)) {
       try {
