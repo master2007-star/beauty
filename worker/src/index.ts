@@ -659,7 +659,7 @@ async function fetchCatalogMatches(query: string, productId = ''): Promise<Retai
         discountPercent,
         url: directUrl,
         productUrl: directUrl,
-        inStock: offer.inStock !== false,
+        inStock: offer.inStock === true,
         source: 'snapshot',
         updatedAt: offer.lastUpdated || offer.lastChecked || data.updatedAt || new Date().toISOString(),
       });
@@ -800,7 +800,7 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
             discountPercent,
             url: cleanUrl,
             productUrl: cleanUrl,
-            inStock: !s.snippet.toLowerCase().includes('out of stock'),
+            inStock: false,
             source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
@@ -902,7 +902,7 @@ async function fetchNykaa(query: string): Promise<RetailerCompareResult | null> 
             discountPercent,
             url: cleanUrl,
             productUrl: cleanUrl,
-            inStock: !s.snippet.toLowerCase().includes('out of stock'),
+            inStock: false,
             source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
@@ -945,7 +945,7 @@ async function fetchAmazon(query: string): Promise<RetailerCompareResult | null>
             discountPercent,
             url,
             productUrl: url,
-            inStock: !s.snippet.toLowerCase().includes('currently unavailable'),
+            inStock: false,
             source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
@@ -994,7 +994,7 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
             discountPercent,
             url,
             productUrl: url,
-            inStock: p.in_stock !== false,
+            inStock: p.in_stock === true,
             source: 'live',
             updatedAt: new Date().toISOString(),
           };
@@ -1032,7 +1032,7 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
             discountPercent,
             url: cleanUrl,
             productUrl: cleanUrl,
-            inStock: !s.snippet.toLowerCase().includes('sold out'),
+            inStock: false,
             source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
@@ -1110,21 +1110,15 @@ export default {
         JSON.stringify(
           {
             status: 'ok',
-            service: 'PriceWise Beauty 5-Store Edge Compare API',
-            version: '2.0.0',
+            service: 'PriceWise Universal Shopping Discovery & Compare API',
+            version: '3.0.0',
             runtime: 'Cloudflare Worker (Edge)',
-            endpoints: ['/search?q=<query>', '/compare?q=<selected product title>&id=<catalogue id>'],
-            supportedRetailers: [
-              'Tira Beauty',
-              'Nykaa',
-              'Amazon India',
-              'Purplle',
-              'Myntra',
-            ],
+            endpoints: ['/search?q=<product query>', '/compare?q=<product query>&id=<optional product id>'],
+            supportedRetailers: ['Dynamic retailer discovery from public Indian shopping search results', 'Tira', 'Nykaa', 'Amazon India', 'Purplle', 'Myntra', 'Flipkart', 'Croma', 'Reliance Digital', 'Vijay Sales', 'Tata CLiQ', 'AJIO', 'JioMart', 'Meesho', 'Snapdeal', 'BigBasket', 'Blinkit', 'Zepto'],
             resilience: [
-              'Direct Store Search APIs with 4.5s timeouts',
-              'Multi-layer snippet fallback (DuckDuckGo -> Yahoo -> Bing RSS)',
-              'GitHub Raw live-prices.json catalog merge (zero empty states)',
+              'Public retailer search endpoints and search-engine product discovery',
+              'Robots.txt-aware Product JSON-LD scraping for INR offers',
+              'Discovery, snapshot and verified live prices are kept distinct',
             ],
           },
           null,
@@ -1140,7 +1134,7 @@ export default {
       );
     }
 
-    // Live 5-Store Product Compare Endpoint: /compare?q=<query>
+    // Multi-retailer product comparison endpoint: /compare?q=<query>
     if (url.pathname === '/search' || url.pathname === '/api/search') {
       const query = (url.searchParams.get('q') || '').trim();
       const products = await getSearchProducts(query);
@@ -1169,7 +1163,7 @@ export default {
       }
 
       // Concurrently query all 5 retailers with 4.5s max timeouts
-      const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches] =
+      const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches, discoveredProducts] =
         await Promise.all([
           fetchTira(q).catch(() => null),
           fetchNykaa(q).catch(() => null),
@@ -1177,8 +1171,29 @@ export default {
           fetchPurplle(q).catch(() => null),
           fetchMyntra(q).catch(() => null),
           fetchCatalogMatches(q, productId).catch(() => []),
+          getSearchProducts(q).catch(() => []),
         ]);
-      const normalized = normalizeCompareResults([tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, ...catalogMatches].filter((result): result is RetailerCompareResult => Boolean(result)));
+      const scrapedOffers: RetailerCompareResult[] = discoveredProducts.flatMap((product) =>
+        product.retailerLinks.flatMap((link) => {
+          if (!link.price || link.price <= 0 || (link.source !== 'live' && link.source !== 'snapshot')) return [];
+          return [{
+            retailer: link.retailer,
+            title: product.brand ? `${product.brand} ${product.title}` : product.title,
+            imageUrl: product.imageUrl,
+            price: link.price,
+            mrp: link.mrp || null,
+            discountPercent: link.mrp && link.mrp > link.price ? Math.round((link.mrp - link.price) / link.mrp * 100) : 0,
+            inStock: link.inStock === true,
+            url: link.url,
+            productUrl: link.url,
+            source: link.source === 'live' ? 'live' as const : 'snapshot' as const,
+            updatedAt: link.updatedAt || new Date().toISOString(),
+          }];
+        })
+      );
+      const normalized = normalizeCompareResults([
+        tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, ...catalogMatches, ...scrapedOffers,
+      ].filter((result): result is RetailerCompareResult => Boolean(result)));
 
       const responsePayload: CompareApiResponse = {
         query: q,
