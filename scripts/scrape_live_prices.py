@@ -59,7 +59,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 try:
     from curl_cffi import requests as cffi_requests
     HAS_CURL_CFFI = True
-    logger.info("curl_cffi loaded with Chrome 124 TLS impersonation support.")
+    logger.info("curl_cffi loaded as an HTTP transport; requests use the PriceWiseBot user agent.")
 except ImportError:
     import requests as cffi_requests  # type: ignore
     HAS_CURL_CFFI = False
@@ -86,7 +86,7 @@ class ScraperClient:
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8",
             "Accept-Language": "en-IN,en;q=0.9",
         })
-        self._robots_cache: Dict[str, Tuple[float, Optional[urllib.robotparser.RobotFileParser]]] = {}
+        self._robots_cache: Dict[str, Tuple[float, Optional[urllib.robotparser.RobotFileParser], bool]] = {}
 
     def can_fetch(self, url: str) -> bool:
         try:
@@ -100,8 +100,10 @@ class ScraperClient:
 
             cached = self._robots_cache.get(origin)
             parser: Optional[urllib.robotparser.RobotFileParser] = None
+            static_decision = False
             if cached and monotonic() - cached[0] < ROBOTS_CACHE_TTL_SECONDS:
                 parser = cached[1]
+                static_decision = cached[2]
             else:
                 try:
                     response = self.session.get(
@@ -110,23 +112,23 @@ class ScraperClient:
                         timeout=min(self.timeout, 5),
                     )
                     if response.status_code == 404:
-                        self._robots_cache[origin] = (monotonic(), None)
+                        self._robots_cache[origin] = (monotonic(), None, True)
                         return True
                     if response.status_code != 200:
                         logger.info("Robots policy unavailable for %s (HTTP %s); skipping retailer request", origin, response.status_code)
-                        self._robots_cache[origin] = (monotonic(), None)
+                        self._robots_cache[origin] = (monotonic(), None, False)
                         return False
                     parser = urllib.robotparser.RobotFileParser()
                     parser.set_url(robots_url)
                     parser.parse(response.text.splitlines())
-                    self._robots_cache[origin] = (monotonic(), parser)
+                    self._robots_cache[origin] = (monotonic(), parser, True)
                 except Exception as exc:
                     logger.info("Could not read robots.txt for %s; skipping request: %s", origin, exc)
-                    self._robots_cache[origin] = (monotonic(), None)
+                    self._robots_cache[origin] = (monotonic(), None, False)
                     return False
 
             if parser is None:
-                return False
+                return static_decision
             return parser.can_fetch(SCRAPER_USER_AGENT, url)
         except Exception as exc:
             logger.warning("Could not evaluate robots policy for %s: %s", url[:120], exc)
@@ -379,7 +381,7 @@ def scrape_nykaa(
         api_url = f"https://www.nykaa.com/app-api/index.php/products/details?product_id={nykaa_id}"
         api_headers = {
             "Accept": "application/json, text/plain, */*",
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+            "User-Agent": SCRAPER_USER_AGENT,
         }
         resp = client.get(api_url, headers=api_headers)
         if resp and resp.status_code == 200:
