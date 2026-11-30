@@ -24,7 +24,7 @@ export interface RetailerCompareResult {
   inStock: boolean;
   url: string;
   productUrl?: string; // backwards compatibility alias
-  source: 'live' | 'snapshot';
+  source: 'live' | 'snapshot' | 'discovery';
   updatedAt: string;
 }
 
@@ -606,7 +606,7 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
           item.images?.[0] ||
           item.media?.[0]?.url ||
           null;
-        const inStock = item.sellable ?? item.is_in_stock ?? true;
+        const inStock = item.sellable === true || item.is_in_stock === true;
 
         if (price && price > 0) {
           const discountPercent = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
@@ -657,7 +657,7 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
             url: cleanUrl,
             productUrl: cleanUrl,
             inStock: !s.snippet.toLowerCase().includes('out of stock'),
-            source: 'live',
+            source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
         }
@@ -706,7 +706,7 @@ async function fetchNykaa(query: string): Promise<RetailerCompareResult | null> 
         const title = p.title || p.name || query;
         const slug = p.slug || (p.id ? `p/${p.id}` : null);
         const imageUrl = p.imageUrl || p.media?.[0]?.url || null;
-        const inStock = p.is_saleable ?? p.in_stock ?? true;
+        const inStock = p.is_saleable === true || p.in_stock === true;
 
         if (price && price > 0) {
           const discountPercent = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
@@ -759,7 +759,7 @@ async function fetchNykaa(query: string): Promise<RetailerCompareResult | null> 
             url: cleanUrl,
             productUrl: cleanUrl,
             inStock: !s.snippet.toLowerCase().includes('out of stock'),
-            source: 'live',
+            source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
         }
@@ -802,7 +802,7 @@ async function fetchAmazon(query: string): Promise<RetailerCompareResult | null>
             url,
             productUrl: url,
             inStock: !s.snippet.toLowerCase().includes('currently unavailable'),
-            source: 'live',
+            source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
         }
@@ -889,7 +889,7 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
             url: cleanUrl,
             productUrl: cleanUrl,
             inStock: !s.snippet.toLowerCase().includes('sold out'),
-            source: 'live',
+            source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
         }
