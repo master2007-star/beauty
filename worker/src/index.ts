@@ -17,6 +17,7 @@ import { identifyRetailer, isIndianMarketListing, isProductListingUrl, inferIndi
 export interface RetailerCompareResult {
   retailer: string;
   title: string;
+  brand?: string;
   productTitle?: string; // backwards compatibility alias
   imageUrl: string | null;
   price: number;
@@ -424,7 +425,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       const availabilityStatus = 'unknown' as const;
       const discoveryLink: RetailerLink = {
         retailer, url: snippet.url, source: 'web_discovery',
-        price: indexed.price, mrp: indexed.mrp, inStock: availabilityStatus === 'in_stock',
+        price: indexed.price, mrp: indexed.mrp, inStock: false,
         availabilityStatus, updatedAt: 'Unknown',
       };
       const links = duplicateLink ? current!.retailerLinks : [...(current?.retailerLinks || []), discoveryLink];
@@ -439,7 +440,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
         retailerLinks: links,
         offers: [...(current?.offers || []), ...(indexed.price ? [{
           retailer, title, imageUrl: null, price: indexed.price, mrp: indexed.mrp, discountPercent: indexed.mrp && indexed.price && indexed.mrp > indexed.price ? Math.round((indexed.mrp - indexed.price) / indexed.mrp * 100) : 0,
-          inStock: availabilityStatus === 'in_stock', availabilityStatus, url: snippet.url, productUrl: snippet.url,
+          inStock: false, availabilityStatus, url: snippet.url, productUrl: snippet.url,
           source: 'discovery' as const, updatedAt: 'Unknown',
         }] : [])],
         source: current?.source === 'live' ? 'live' : indexed.price ? 'discovery' : current?.source === 'snapshot' ? 'snapshot' : 'discovery',
@@ -519,8 +520,7 @@ const CORS_HEADERS: Record<string, string> = {
 };
 
 const COMMON_BROWSER_HEADERS: Record<string, string> = {
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'User-Agent': 'PriceWiseBot/1.0 (+https://github.com/master2007-star/beauty)',
   'Accept-Language': 'en-IN,en;q=0.9',
   'Accept':
     'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,application/json,*/*;q=0.8',
@@ -924,8 +924,6 @@ async function fetchNykaa(query: string): Promise<RetailerCompareResult | null> 
     const resp = await fetch(apiUrl, {
       headers: {
         ...COMMON_BROWSER_HEADERS,
-        'User-Agent':
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Mobile/15E148 Safari/604.1',
         'Origin': 'https://www.nykaa.com',
         'Referer': 'https://www.nykaa.com/',
       },
