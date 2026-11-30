@@ -378,7 +378,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       const duplicateLink = (current?.retailerLinks || []).some((link) => link.url === snippet.url);
       const currencyEvidence = /₹|\bRs\.?\s*\d|\bINR\s*\d/i.test(evidenceText);
       const indexed = currencyEvidence ? extractPricesFromText(evidenceText) : { price: null, mrp: null };
-      const availabilityStatus = availabilityFromText(evidenceText);
+      const availabilityStatus = 'unknown' as const;
       const discoveryLink: RetailerLink = {
         retailer, url: snippet.url, source: 'web_discovery',
         price: indexed.price, mrp: indexed.mrp, inStock: availabilityStatus === 'in_stock',
@@ -853,7 +853,7 @@ async function fetchTira(query: string): Promise<RetailerCompareResult | null> {
             url: cleanUrl,
             productUrl: cleanUrl,
             inStock: false,
-            availabilityStatus: availabilityFromText(s.snippet),
+            availabilityStatus: 'unknown',
             source: 'discovery',
             updatedAt: new Date().toISOString(),
           };
