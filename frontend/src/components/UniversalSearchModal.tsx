@@ -7,7 +7,6 @@ import { ProductImage } from './ProductImage';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { searchProductsLocal } from '../lib/matching';
 import { computeVerifiedDiscount, formatINR } from '../lib/validation';
-import { RETAILER_DIRECTORY } from '../lib/retailers';
 import { getRetailerProductUrl, retailerSearchUrl } from '../utils/productLinks';
 
 interface UniversalSearchModalProps {
