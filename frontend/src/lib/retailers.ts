@@ -326,6 +326,14 @@ export function getAllRegisteredRetailers(): RetailerRegistryEntry[] {
   return [...dynamicRegistry.values()];
 }
 
+export function retailerNameFromUrl(url: string): string {
+  const domain = extractCanonicalDomain(url);
+  if (!domain) return 'Retailer';
+  const found = findRetailerByDomainOrName(domain);
+  if (found) return found.name;
+  return titleCaseDomain(domain);
+}
+
 export interface DetectedQueryIntent {
   category: ProductCategory;
   subcategory: Subcategory;

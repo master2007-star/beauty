@@ -167,7 +167,7 @@ export interface Product {
   officialUrl?: string;
   officialUrlKind?: 'brand' | 'retailer';
   officialUrlNote?: string;
-  priceStatus?: 'live' | 'checking' | 'unavailable';
+  priceStatus?: 'live' | 'checking' | 'unavailable' | 'discovery' | 'cached';
   liveCheckedAt?: string;
   description: string;
   skinType?: string; // For skincare (e.g. "Oily, Combination, Acne-Prone")
