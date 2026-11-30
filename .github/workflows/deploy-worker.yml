@@ -23,7 +23,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
+
+      - name: Run Worker regression tests
+        run: node --experimental-strip-types --test worker/test/*.test.mjs
+
+      - name: Run strict Worker type audit
+        run: npx --yes --package typescript@5.8.3 tsc -p worker/tsconfig.audit.json --pretty false
 
       - name: Deploy with Wrangler Action
         uses: cloudflare/wrangler-action@v3
