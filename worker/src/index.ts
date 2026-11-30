@@ -50,7 +50,7 @@ interface RetailerLink {
   updatedAt?: string;
 }
 
-interface SearchProduct {
+export interface SearchProduct {
   id: string;
   title: string;
   brand: string;
@@ -202,7 +202,7 @@ function hasRelevantQueryMatch(title: string, queryTokens: string[], threshold =
   return matched / queryTokens.length >= threshold;
 }
 
-async function getSearchProducts(query: string): Promise<SearchProduct[]> {
+export async function getSearchProducts(query: string): Promise<SearchProduct[]> {
   const catalogUrl = 'https://raw.githubusercontent.com/master2007-star/beauty/main/frontend/public/data/live-prices.json';
   const products = new Map<string, SearchProduct>();
   const tokens = normalizeProductText(query).split(' ').filter((token) => token.length > 1);
@@ -224,7 +224,9 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         const links: RetailerLink[] = offers.flatMap((offer: any) => {
           const url = String(offer.resolvedUrl || offer.purchaseUrl || '');
           const retailer = String(offer.storeName || offer.storeId || getRetailerFromUrl(url) || '');
-          return url.startsWith('https://') && retailer ? [{ retailer, url, source: 'snapshot' as const }] : [];
+          const price = parsePrice(offer.price);
+          const availabilityStatus = availabilityFromFlags(offer.inStock);
+          return url.startsWith('https://') && retailer ? [{ retailer, url, source: 'snapshot' as const, price, mrp: parsePrice(offer.originalPrice), inStock: availabilityStatus === 'in_stock', availabilityStatus, updatedAt: offer.lastUpdated || offer.lastChecked || data.updatedAt }] : [];
         });
         const lowestOffer = priced.find((offer: any) => parsePrice(offer.price) === lowestPrice);
         const id = String(item.productId || item.id || title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -297,6 +299,11 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         availableStores: [...new Set([...(existing?.availableStores || []), entry.retailer])],
         productUrl: validPrice ? url : existing?.productUrl || url,
         retailerLinks: links,
+        offers: [...(existing?.offers || []), ...(validPrice ? [{
+          retailer: entry.retailer, title, brand, imageUrl, price: validPrice, mrp: mrp && mrp >= validPrice ? mrp : null,
+          discountPercent: mrp && mrp > validPrice ? Math.round((mrp - validPrice) / mrp * 100) : 0,
+          inStock, availabilityStatus, url, productUrl: url, source: 'live' as const, updatedAt: new Date().toISOString(),
+        }] : [])],
         source: validPrice ? 'live' : existing?.source || 'discovery',
       });
     }
@@ -333,7 +340,13 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         lowestPrice, mrp: scraped.mrp || current?.mrp || null,
         discountPercent: scraped.mrp && scraped.mrp > lowestPrice ? Math.round((scraped.mrp - lowestPrice) / scraped.mrp * 100) : 0,
         availableStores: [...new Set([...(current?.availableStores || []), scraped.retailer])],
-        productUrl: scraped.url, retailerLinks: links, source: 'live',
+        productUrl: scraped.url, retailerLinks: links,
+        offers: [...(current?.offers || []), {
+          retailer: scraped.retailer, title: scraped.title, brand: scraped.brand, imageUrl: scraped.imageUrl,
+          price: scraped.price, mrp: scraped.mrp, discountPercent: scraped.mrp && scraped.mrp > scraped.price ? Math.round((scraped.mrp - scraped.price) / scraped.mrp * 100) : 0,
+          inStock: scraped.inStock, availabilityStatus: scraped.availabilityStatus, url: scraped.url, productUrl: scraped.url,
+          source: 'live', updatedAt: new Date().toISOString(),
+        }], source: 'live',
       });
     }
 
@@ -370,11 +383,21 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         availableStores: [...new Set([...(current?.availableStores || []), retailer])],
         productUrl: current?.productUrl || snippet.url,
         retailerLinks: links,
+        offers: [...(current?.offers || []), ...(indexed.price ? [{
+          retailer, title, imageUrl: null, price: indexed.price, mrp: indexed.mrp, discountPercent: indexed.mrp && indexed.price && indexed.mrp > indexed.price ? Math.round((indexed.mrp - indexed.price) / indexed.mrp * 100) : 0,
+          inStock: availabilityStatus === 'in_stock', availabilityStatus, url: snippet.url, productUrl: snippet.url,
+          source: 'discovery' as const, updatedAt: 'Unknown',
+        }] : [])],
         source: current?.source === 'live' ? 'live' : indexed.price ? 'discovery' : current?.source === 'snapshot' ? 'snapshot' : 'discovery',
       });
     }
   }
   return rankSearchProducts([...products.values()], query).slice(0, 60);
+}
+
+export async function discoverUniversalProducts(query: string): Promise<SearchProduct[]> {
+  const products = await getSearchProducts(query);
+  return products.filter((product) => product.source === 'discovery' || (product.offers || []).some((offer) => offer.source === 'discovery'));
 }
 
 export function normalizeProductText(value: string): string {
@@ -1013,6 +1036,7 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
             url,
             productUrl: url,
             inStock: p.in_stock === true,
+            availabilityStatus: availabilityFromFlags(p.in_stock),
             source: 'live',
             updatedAt: new Date().toISOString(),
           };
@@ -1194,7 +1218,7 @@ export default {
         ]);
       const scrapedOffers: RetailerCompareResult[] = discoveredProducts.flatMap((product) =>
         product.retailerLinks.flatMap((link) => {
-          if (!link.price || link.price <= 0 || (link.source !== 'live' && link.source !== 'snapshot')) return [];
+          if (!link.price || link.price <= 0 || !['live', 'snapshot', 'web_discovery'].includes(link.source)) return [];
           return [{
             retailer: link.retailer,
             title: product.brand ? `${product.brand} ${product.title}` : product.title,
@@ -1205,7 +1229,8 @@ export default {
             inStock: link.inStock === true,
             url: link.url,
             productUrl: link.url,
-            source: link.source === 'live' ? 'live' as const : 'snapshot' as const,
+            source: link.source === 'live' ? 'live' as const : link.source === 'web_discovery' ? 'discovery' as const : 'snapshot' as const,
+            availabilityStatus: link.availabilityStatus || (link.inStock === true ? 'in_stock' : 'unknown'),
             updatedAt: link.updatedAt || new Date().toISOString(),
           }];
         })
