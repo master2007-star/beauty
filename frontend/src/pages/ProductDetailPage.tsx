@@ -207,7 +207,7 @@ export const ProductDetailPage: React.FC = () => {
                     <span className="text-xs font-bold text-espresso-800 ml-1.5">{product.rating}</span>
                   </div>
                   <span className="text-xs text-espresso-400">
-                    ({product.reviewCount?.toLocaleString('en-IN')} verified customer reviews)
+                    ({product.reviewCount?.toLocaleString('en-IN')} catalogue reviews)
                   </span>
                 </div>
               )}
@@ -215,7 +215,7 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Price Box */}
             <div className="bg-white p-5 rounded-3xl border border-rose-200/80 shadow-soft-lift space-y-3">
-              {isTracked && trackingRecord?.targetPrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
+              {isTracked && trackingRecord?.targetPrice && hasVerifiedLivePrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
                 <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-white border border-emerald-300 flex items-center justify-between text-xs text-emerald-950 shadow-xs">
                   <div className="flex items-center space-x-2">
                     <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
@@ -227,7 +227,7 @@ export const ProductDetailPage: React.FC = () => {
               )}
 
               <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
-                {product.price > 0 ? product.priceStatus === 'live' ? `Live retailer quote${computePricePerUnit(product.price, product.quantity)?.formatted ? ` · ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}` : product.priceStatus === 'discovery' ? 'Indexed price · not verified' : product.priceStatus === 'cached' ? 'Cached snapshot price' : 'Catalogue sample price' : 'Price not verified yet'}
+                {product.price > 0 ? hasVerifiedLivePrice ? `Live retailer quote${computePricePerUnit(product.price, product.quantity)?.formatted ? ` · ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}` : product.priceStatus === 'discovery' ? 'Indexed price · not verified' : product.priceStatus === 'cached' ? 'Cached snapshot price' : 'Catalogue sample price' : 'Price not verified yet'}
               </span>
 
               {product.price > 0 ? (() => {
