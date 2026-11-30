@@ -120,10 +120,11 @@ export function LiveRetailerPriceComparison({
     workerRequestRef.current = controller;
     setIsSyncingWorker(true);
     setWorkerStatusMsg(null);
-    const timer = window.setTimeout(() => controller.abort(), 15000);
+    const timer = window.setTimeout(() => controller.abort(), 25000);
     try {
       const base = (import.meta.env.VITE_COMPARE_API_URL || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-      const params = new URLSearchParams({ q: `${brand} ${productName}`.trim() });
+      const brandPrefix = /^(unbranded|unknown|generic)$/i.test(brand.trim()) ? '' : brand.trim();
+      const params = new URLSearchParams({ q: `${brandPrefix} ${productName}`.trim() });
       if (productId) params.set('id', productId);
       const response = await fetch(`${base}/compare?${params.toString()}`, {
         signal: controller.signal,
