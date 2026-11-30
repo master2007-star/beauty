@@ -290,19 +290,23 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
   if (query) {
     const tiraSearchUrl = `https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q=${encodeURIComponent(query)}&page_size=24`;
     const nykaaSearchUrl = `https://www.nykaa.com/app-api/index.php/products/search?q=${encodeURIComponent(query)}&page=1`;
-    const [tiraAllowed, nykaaAllowed, snippets] = await Promise.all([
+    const purplleSearchUrl = `https://www.purplle.com/api/v1/search?query=${encodeURIComponent(query)}`;
+    const [tiraAllowed, nykaaAllowed, purplleAllowed, snippets] = await Promise.all([
       isAllowedByRobots(tiraSearchUrl),
       isAllowedByRobots(nykaaSearchUrl),
+      isAllowedByRobots(purplleSearchUrl),
       fetchWebSnippets(`${query} buy online India`).catch(() => []),
     ]);
-    const [tira, nykaa] = await Promise.all([
+    const [tira, nykaa, purplle] = await Promise.all([
       tiraAllowed ? fetch(tiraSearchUrl, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.tirabeauty.com', Referer: 'https://www.tirabeauty.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null) : Promise.resolve(null),
       nykaaAllowed ? fetch(nykaaSearchUrl, { headers: { ...COMMON_BROWSER_HEADERS, Origin: 'https://www.nykaa.com', Referer: 'https://www.nykaa.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null) : Promise.resolve(null),
+      purplleAllowed ? fetch(purplleSearchUrl, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.purplle.com', Referer: 'https://www.purplle.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null) : Promise.resolve(null),
     ]);
 
     const apiItems: Array<{ retailer: string; item: any }> = [
       ...(Array.isArray(tira?.items || tira?.products) ? (tira.items || tira.products).map((item: any) => ({ retailer: 'Tira', item })) : []),
       ...(Array.isArray(nykaa?.response?.products || nykaa?.response?.items) ? (nykaa.response.products || nykaa.response.items).map((item: any) => ({ retailer: 'Nykaa', item })) : []),
+      ...(Array.isArray(purplle?.products || purplle?.data?.products) ? (purplle.products || purplle.data.products).map((item: any) => ({ retailer: 'Purplle', item })) : []),
     ];
 
     for (const entry of apiItems) {
@@ -311,20 +315,32 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       const brand = String(item.brand?.name || item.brand || '').trim();
       if (!hasRelevantQueryMatch(`${brand} ${title}`, tokens, 0.4)) continue;
       const isTira = entry.retailer === 'Tira';
+      const isNykaa = entry.retailer === 'Nykaa';
+      const isPurplle = entry.retailer === 'Purplle';
       const availabilityStatus = isTira
         ? availabilityFromFlags(item.sellable, item.is_in_stock)
-        : availabilityFromFlags(item.is_saleable, item.in_stock);
+        : isNykaa
+          ? availabilityFromFlags(item.is_saleable, item.in_stock)
+          : availabilityFromFlags(item.in_stock, item.is_in_stock);
       const inStock = availabilityStatus === 'in_stock';
-      const price = availabilityStatus !== 'out_of_stock' ? (isTira
-        ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min)
-        : parsePrice(item.final_price || item.offer_price || item.discounted_price || item.price)) : null;
+      const price = availabilityStatus !== 'out_of_stock'
+        ? isTira
+          ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min)
+          : isNykaa
+            ? parsePrice(item.final_price || item.offer_price || item.discounted_price || item.price)
+            : parsePrice(item.offer_price || item.price || item.special_price)
+        : null;
       const mrp = isTira
         ? parsePrice(item.price?.marked?.min ?? item.price?.marked?.max ?? item.price?.marked)
         : parsePrice(item.mrp || item.price);
       const url = isTira
         ? (item.slug ? `https://www.tirabeauty.com/product/${item.slug}` : `https://www.tirabeauty.com/search?q=${encodeURIComponent(query)}`)
-        : (item.slug ? 'https://www.nykaa.com/' + String(item.slug).replace(/^\//, '') : item.id ? 'https://www.nykaa.com/p/' + item.id : 'https://www.nykaa.com/search/result/?q=' + encodeURIComponent(query));
-      const imageUrl = item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.media?.[0]?.url || null;
+        : isNykaa
+          ? (item.slug ? 'https://www.nykaa.com/' + String(item.slug).replace(/^\//, '') : item.id ? 'https://www.nykaa.com/p/' + item.id : 'https://www.nykaa.com/search/result/?q=' + encodeURIComponent(query))
+          : (item.slug || item.url_key ? `https://www.purplle.com/product/${item.slug || item.url_key}` : `https://www.purplle.com/search?q=${encodeURIComponent(query)}`);
+      const imageUrl = isPurplle
+        ? item.image_url || item.media?.[0]?.url || null
+        : item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.media?.[0]?.url || null;
       const id = `${entry.retailer}-${item.id || item.slug || title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       const match = [...products.values()].find((candidate) => {
         if (incompatibleHardware(`${candidate.brand} ${candidate.title}`, `${brand} ${title}`)) return false;
@@ -1268,10 +1284,9 @@ export default {
       }
 
       // Concurrently query all 5 retailers with 4.5s max timeouts
-      const [amazonRes, purplleRes, myntraRes, catalogMatches, discoveredProducts] =
+      const [amazonRes, myntraRes, catalogMatches, discoveredProducts] =
         await Promise.all([
           fetchAmazon(q).catch(() => null),
-          fetchPurplle(q).catch(() => null),
           fetchMyntra(q).catch(() => null),
           fetchCatalogMatches(q, productId).catch(() => []),
           getSearchProducts(q).catch(() => []),
@@ -1296,7 +1311,7 @@ export default {
         })
       );
       const normalized = normalizeCompareResults([
-        amazonRes, purplleRes, myntraRes, ...catalogMatches, ...scrapedOffers,
+        amazonRes, myntraRes, ...catalogMatches, ...scrapedOffers,
       ].filter((result): result is RetailerCompareResult => Boolean(result)));
 
       const responsePayload: CompareApiResponse = {
