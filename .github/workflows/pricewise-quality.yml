@@ -12,6 +12,21 @@ permissions:
   contents: read
 
 jobs:
+  scheduled-scraper:
+    name: Scheduled scraper policy and syntax tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install scraper test dependencies
+        run: python -m pip install beautifulsoup4 requests
+      - name: Compile scheduled scraper
+        run: python -m py_compile scripts/scrape_live_prices.py
+      - name: Run scraper policy tests
+        run: python -m unittest discover -s scripts/tests -p 'test_*.py' -v
+
   worker:
     name: Worker tests and strict type audit
     runs-on: ubuntu-latest
