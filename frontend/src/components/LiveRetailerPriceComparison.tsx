@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Clock,
   Crown,
@@ -92,6 +92,7 @@ export function LiveRetailerPriceComparison({
   const [manualStore, setManualStore] = useState('Nykaa');
   const [manualPrice, setManualPrice] = useState('');
   const [manualMsg, setManualMsg] = useState<string | null>(null);
+  const workerRequestRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!productId) return;
@@ -113,11 +114,13 @@ export function LiveRetailerPriceComparison({
     );
   };
 
-  const handleManualSyncWorker = async () => {
+  const handleManualSyncWorker = useCallback(async () => {
+    workerRequestRef.current?.abort();
+    const controller = new AbortController();
+    workerRequestRef.current = controller;
     setIsSyncingWorker(true);
     setWorkerStatusMsg(null);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
+    const timer = window.setTimeout(() => controller.abort(), 15000);
     try {
       const base = (import.meta.env.VITE_COMPARE_API_URL || DEFAULT_WORKER_URL).replace(/\/+$/, '');
       const params = new URLSearchParams({ q: `${brand} ${productName}`.trim() });
@@ -142,16 +145,27 @@ export function LiveRetailerPriceComparison({
           getRetailerProductUrl({ name: productName, brand }, row.retailer, row.productUrl || row.url)
         );
 
+        if (!url) continue;
         if (product) {
-          const match = evaluateProductMatch(product, {
-            brand,
-            name: row.title || productName,
-            quantity: targetVariant,
-            url,
-          });
-          if (!match.compatible) {
-            rejectedCount++;
-            continue;
+          const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
+          if (isBeautyProduct) {
+            const match = evaluateProductMatch(product, {
+              brand: brand || undefined,
+              name: row.title || productName,
+              url,
+            });
+            if (!match.compatible) {
+              rejectedCount++;
+              continue;
+            }
+          } else {
+            const expected = product.name.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2);
+            const actual = String(row.title || productName).toLowerCase();
+            const overlap = expected.filter((token) => actual.includes(token)).length / Math.max(1, expected.length);
+            if (overlap < 0.45) {
+              rejectedCount++;
+              continue;
+            }
           }
         }
 
@@ -177,16 +191,28 @@ export function LiveRetailerPriceComparison({
       setWorkerOffers(accepted);
       setWorkerStatusMsg(
         rejectedCount > 0
-          ? `Retrieved ${accepted.length} verified matches (${rejectedCount} mismatched offers filtered out).`
-          : `Retrieved ${accepted.length} external Worker offers.`
+          ? `Retrieved ${accepted.length} retailer listings; ${rejectedCount} mismatched offers filtered out.`
+          : `Retrieved ${accepted.length} retailer listings. Each price and availability state is labeled by source.`
       );
     } catch {
-      setWorkerStatusMsg('Optional Worker sync unavailable; displaying verified local observations.');
+      if (!controller.signal.aborted) {
+        setWorkerStatusMsg('Live retailer comparison is unavailable; cached and manual observations remain visible.');
+      }
     } finally {
       window.clearTimeout(timer);
-      setIsSyncingWorker(false);
+      if (workerRequestRef.current === controller) {
+        workerRequestRef.current = null;
+        setIsSyncingWorker(false);
+      }
     }
-  };
+  }, [brand, fallbackOffers, product, productId, productName, targetVariant]);
+
+  useEffect(() => {
+    void handleManualSyncWorker();
+    return () => {
+      workerRequestRef.current?.abort();
+    };
+  }, [handleManualSyncWorker]);
 
   const handleSaveManualObservation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -313,7 +339,7 @@ export function LiveRetailerPriceComparison({
             className="inline-flex items-center gap-1.5 rounded-xl bg-olive-800 px-3.5 py-2 text-xs font-semibold text-ivory transition hover:bg-olive-900 disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isSyncingWorker ? 'animate-spin' : ''}`} />
-            {isSyncingWorker ? 'Syncing Worker...' : 'Optional Worker Sync'}
+            {isSyncingWorker ? 'Checking live prices...' : 'Refresh live comparison'}
           </button>
         </div>
       </div>
