@@ -119,7 +119,7 @@ test('keeps a live API price but leaves omitted stock status unknown', async () 
   try {
     const response = await worker.fetch(new Request('https://worker.example/compare?q=Acme%20Phone%20X'));
     const body = await response.json();
-    const tira = body.results.find((offer) => offer.retailer === 'Tira';
+    const tira = body.results.find((offer) => offer.retailer === 'Tira');
     assert.ok(tira);
     assert.equal(tira.price, 12999);
     assert.equal(tira.inStock, false);
