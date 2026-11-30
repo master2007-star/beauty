@@ -40,7 +40,11 @@ export interface CompareApiResponse {
 interface RetailerLink {
   retailer: string;
   url: string;
-  source: 'retailer_api' | 'web_discovery' | 'snapshot';
+  source: 'retailer_api' | 'web_discovery' | 'snapshot' | 'live';
+  price?: number | null;
+  mrp?: number | null;
+  inStock?: boolean;
+  updatedAt?: string;
 }
 
 interface SearchProduct {
@@ -83,6 +87,110 @@ function getRetailerFromUrl(value: string): string | null {
       ? labels[labels.length - 3] : labels[labels.length - 2];
     if (!root || root.length < 3) return null;
     return root.split(/[-_]/).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+  } catch {
+    return null;
+  }
+}
+
+async function isAllowedByRobots(url: string): Promise<boolean> {
+  try {
+    const target = new URL(url);
+    const response = await fetch(`${target.origin}/robots.txt`, {
+      headers: { 'User-Agent': 'PriceWiseBot/1.0 (+https://github.com/master2007-star/beauty)' },
+      signal: AbortSignal.timeout(2500),
+      cf: { cacheTtl: 3600, cacheEverything: true },
+    } as any);
+    if (response.status === 404) return true;
+    if (!response.ok) return false;
+    const text = await response.text();
+    const lines = text.split(/\\r?\\n/);
+    let applies = false;
+    const disallowed: string[] = [];
+    const allowed: string[] = [];
+    for (const raw of lines) {
+      const line = raw.split('#')[0].trim();
+      const match = line.match(/^(user-agent|disallow|allow):\\s*(.*)$/i);
+      if (!match) continue;
+      const key = match[1].toLowerCase();
+      const value = match[2].trim();
+      if (key === 'user-agent') {
+        applies = value === '*' || value.toLowerCase() === 'pricewisebot';
+      } else if (applies && value) {
+        if (key === 'disallow') disallowed.push(value);
+        if (key === 'allow') allowed.push(value);
+      }
+    }
+    const pathname = target.pathname;
+    const matchingDisallow = disallowed.filter((rule) => pathname.startsWith(rule)).sort((a, b) => b.length - a.length)[0];
+    const matchingAllow = allowed.filter((rule) => pathname.startsWith(rule)).sort((a, b) => b.length - a.length)[0];
+    return !matchingDisallow || Boolean(matchingAllow && matchingAllow.length >= matchingDisallow.length);
+  } catch {
+    return false;
+  }
+}
+
+async function scrapePublicProductPage(url: string, query: string, retailer: string): Promise<{
+  title: string; brand: string; price: number; mrp: number | null; inStock: boolean;
+  imageUrl: string | null; url: string; retailer: string;
+} | null> {
+  if (!url.startsWith('https://') || !(await isAllowedByRobots(url))) return null;
+  try {
+    const response = await fetch(url, {
+      headers: { ...COMMON_BROWSER_HEADERS, Accept: 'text/html,application/xhtml+xml' },
+      signal: AbortSignal.timeout(5500),
+      redirect: 'follow',
+    });
+    if (!response.ok || response.status === 403 || response.status === 429) return null;
+    const finalUrl = response.url;
+    const finalRetailer = getRetailerFromUrl(finalUrl);
+    if (!finalRetailer || finalRetailer.toLowerCase() !== retailer.toLowerCase()) return null;
+    const html = await response.text();
+    const scripts = [...html.matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const nodes: any[] = [];
+    for (const script of scripts.slice(0, 12)) {
+      try {
+        const parsed = JSON.parse(script[1].trim());
+        const collect = (value: any) => {
+          if (Array.isArray(value)) value.forEach(collect);
+          else if (value && typeof value === 'object') {
+            nodes.push(value);
+            if (value['@graph']) collect(value['@graph']);
+            if (value.itemListElement) collect(value.itemListElement);
+          }
+        };
+        collect(parsed);
+      } catch {
+        // Invalid JSON-LD is ignored; do not infer a price from page text.
+      }
+    }
+    const products = nodes.filter((node) => {
+      const type = node['@type'];
+      return (Array.isArray(type) ? type : [type]).some((value) => String(value).toLowerCase() === 'product');
+    });
+    for (const product of products) {
+      const title = String(product.name || '').trim();
+      if (!hasRelevantQueryMatch(title, normalizeProductText(query).split(' ').filter((part) => part.length > 1), 0.45)) continue;
+      const brandValue = product.brand?.name || product.brand || '';
+      const brand = typeof brandValue === 'string' ? brandValue : '';
+      const rawOffers = product.offers || [];
+      const offers = Array.isArray(rawOffers) ? rawOffers : [rawOffers];
+      for (const offer of offers) {
+        if (!offer || typeof offer !== 'object') continue;
+        const currency = String(offer.priceCurrency || product.priceCurrency || '').toUpperCase();
+        const price = currency === 'INR' ? parsePrice(offer.price ?? offer.lowPrice) : null;
+        if (!price) continue;
+        const availability = String(offer.availability || '').toLowerCase();
+        const inStock = availability.includes('instock');
+        const mrp = parsePrice(offer.highPrice || offer.listPrice);
+        const imageValue = Array.isArray(product.image) ? product.image[0] : product.image;
+        const imageUrl = typeof imageValue === 'string' ? imageValue : imageValue?.url || null;
+        return {
+          title, brand, price, mrp: mrp && mrp > price ? mrp : null,
+          inStock, imageUrl, url: finalUrl, retailer: finalRetailer,
+        };
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -181,7 +289,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const validPrice = price && price > 0 ? price : null;
       const lowestPrice = existing?.lowestPrice && validPrice
         ? Math.min(existing.lowestPrice, validPrice) : existing?.lowestPrice || validPrice;
-      const links = [...(existing?.retailerLinks || []), { retailer: entry.retailer, url, source: 'retailer_api' as const }];
+      const links = [...(existing?.retailerLinks || []), { retailer: entry.retailer, url, source: validPrice ? 'live' as const : 'retailer_api' as const, price: validPrice, mrp: mrp || null, inStock, updatedAt: new Date().toISOString() }];
       products.set(key, {
         id: key, title: existing?.title || title, brand: existing?.brand || brand,
         category: existing?.category || 'general', imageUrl: existing?.imageUrl || imageUrl,
@@ -194,7 +302,43 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       });
     }
 
-    // Search-engine results are discovery-only. They never contribute a live price or stock claim.
+    // Fetch a small, robots.txt-permitted set of discovered merchant pages and read Product JSON-LD.
+    const pageCandidates = snippets
+      .map((snippet) => ({ ...snippet, retailer: getRetailerFromUrl(snippet.url) }))
+      .filter((snippet) => snippet.retailer && snippet.url.startsWith('https://'))
+      .slice(0, 8);
+    const scrapedPages = await Promise.all(pageCandidates.map((candidate) =>
+      scrapePublicProductPage(candidate.url, query, candidate.retailer!)
+    ));
+    for (const scraped of scrapedPages) {
+      if (!scraped) continue;
+      const normalized = normalizeProductText(scraped.title);
+      const existing = [...products.values()].find((candidate) => {
+        const sameBrand = !scraped.brand || !candidate.brand || normalizeProductText(scraped.brand) === normalizeProductText(candidate.brand);
+        const left = normalizeProductText(candidate.title);
+        return sameBrand && (left === normalized || left.includes(normalized) || normalized.includes(left));
+      });
+      const key = existing?.id || `scraped-${normalized.replace(/\\s+/g, '-')}`;
+      const current = products.get(key);
+      const link: RetailerLink = {
+        retailer: scraped.retailer, url: scraped.url, source: 'live',
+        price: scraped.price, mrp: scraped.mrp, inStock: scraped.inStock,
+        updatedAt: new Date().toISOString(),
+      };
+      const links = [...(current?.retailerLinks || []).filter((entry) => entry.url !== link.url), link];
+      const currentLowest = current?.lowestPrice || null;
+      const lowestPrice = currentLowest ? Math.min(currentLowest, scraped.price) : scraped.price;
+      products.set(key, {
+        id: key, title: current?.title || scraped.title, brand: current?.brand || scraped.brand,
+        category: current?.category || 'general', imageUrl: current?.imageUrl || scraped.imageUrl,
+        lowestPrice, mrp: scraped.mrp || current?.mrp || null,
+        discountPercent: scraped.mrp && scraped.mrp > lowestPrice ? Math.round((scraped.mrp - lowestPrice) / scraped.mrp * 100) : 0,
+        availableStores: [...new Set([...(current?.availableStores || []), scraped.retailer])],
+        productUrl: scraped.url, retailerLinks: links, source: 'live',
+      });
+    }
+
+    // Search-engine snippets discover merchant pages only; snippets never become a price or stock fact.
     for (const snippet of snippets) {
       const retailer = getRetailerFromUrl(snippet.url);
       if (!retailer || !snippet.url.startsWith('https://')) continue;
