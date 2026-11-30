@@ -77,9 +77,18 @@ export function isProductListingUrl(urlValue: string): boolean {
   const retailer = identifyRetailer(urlValue);
   if (!retailer) return false;
   const url = new URL(urlValue);
-  if (retailer.known) return !/\/(account|login|checkout|cart|help|support)(\/|$)/i.test(url.pathname);
-  return /\/(product|products|item|items|p|dp|shop|buy|catalog|catalogue)(\/|\?|$)/i.test(url.pathname)
-    || /\/(?:[a-z0-9-]+-){1,}[a-z0-9-]+(?:\.html?)?$/i.test(url.pathname);
+  const path = url.pathname.toLowerCase();
+  if (!path || path === '/') return false;
+  if (/\/(search|searchall|category|categories|collection|collections|brand|brands|help|support|account|login|checkout|cart)(\/|$)/i.test(path)) return false;
+
+  const explicitProductPath = /\/(dp|gp\/product|product|products|p|buy|itm|item)(\/|$)/i.test(path)
+    || /\/(?:[a-z0-9-]+\/)?p\/[a-z0-9-]+(?:\/|$)/i.test(path)
+    || /\/(?:[a-z0-9-]+\/){2,}[0-9]{5,}(?:\/|$)/i.test(path);
+  if (explicitProductPath) return true;
+
+  // Myntra and some catalogues use canonical product slugs without a /product/ segment.
+  const segments = path.split('/').filter(Boolean);
+  return retailer.known && segments.length >= 2;
 }
 
 export interface HardwareSpecifications {
