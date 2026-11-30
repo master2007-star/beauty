@@ -250,16 +250,17 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
         const brand = String(item.brand || '').trim();
         if (!hasRelevantQueryMatch(`${brand} ${title}`, tokens, 0.4)) continue;
         const offers = Array.isArray(item.offers) ? item.offers : [];
-        const priced = offers.filter((offer: any) => offer.inStock === true && parsePrice(offer.price));
+        const priced = offers.filter((offer: any) => ['live', 'verified_live', 'cached'].includes(String(offer.sourceType || '')) && offer.inStock === true && parsePrice(offer.price));
         const prices = priced.map((offer: any) => parsePrice(offer.price) as number);
         const lowestPrice = prices.length ? Math.min(...prices) : null;
         const mrp = offers.map((offer: any) => parsePrice(offer.originalPrice)).filter(Boolean).sort((a: number, b: number) => b - a)[0] || null;
         const links: RetailerLink[] = offers.flatMap((offer: any) => {
           const url = String(offer.resolvedUrl || offer.purchaseUrl || '');
           const retailer = String(offer.storeName || offer.storeId || getRetailerFromUrl(url) || '');
-          const price = parsePrice(offer.price);
-          const availabilityStatus = availabilityFromFlags(offer.inStock);
-          return url.startsWith('https://') && retailer ? [{ retailer, url, source: 'snapshot' as const, price, mrp: parsePrice(offer.originalPrice), inStock: availabilityStatus === 'in_stock', availabilityStatus, updatedAt: offer.lastUpdated || offer.lastChecked || snapshot.updatedAt }] : [];
+          const trustedPriceSource = ['live', 'verified_live', 'cached'].includes(String(offer.sourceType || ''));
+          const price = trustedPriceSource ? parsePrice(offer.price) : null;
+          const availabilityStatus = trustedPriceSource ? availabilityFromFlags(offer.inStock) : 'unknown';
+          return url.startsWith('https://') && retailer ? [{ retailer, url, source: 'snapshot' as const, price, mrp: trustedPriceSource ? parsePrice(offer.originalPrice) : null, inStock: availabilityStatus === 'in_stock', availabilityStatus, updatedAt: offer.lastUpdated || offer.lastChecked || snapshot.updatedAt }] : [];
         });
         const lowestOffer = priced.find((offer: any) => parsePrice(offer.price) === lowestPrice);
         const id = String(item.productId || item.id || title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
