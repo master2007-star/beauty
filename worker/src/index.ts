@@ -535,7 +535,7 @@ export function parsePrice(val: unknown): number | null {
     return isFinite(val) && val > 0 ? Math.round(val) : null;
   }
   const str = String(val).replace(/\xa0/g, ' ').trim();
-  const match = str.match(/(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(k|thousand|lakh|lac)?/i);
+  const match = str.match(/(?:₹|rs\.?|inr)?\s*(\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(k|thousand|lakh|lac)?/i);
   if (match) {
     let num = parseFloat(match[1].replace(/,/g, ''));
     const scale = (match[2] || '').toLowerCase();
