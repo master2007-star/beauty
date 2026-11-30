@@ -47,6 +47,7 @@ interface ApiOffer {
   url?: string;
   productUrl?: string;
   source?: string;
+  availabilityStatus?: 'in_stock' | 'out_of_stock' | 'unknown';
   updatedAt?: string;
 }
 
@@ -164,8 +165,8 @@ export function LiveRetailerPriceComparison({
           shippingFee: null,
           isShippingDisclosed: false,
           deliveryDays: 'Check retailer',
-          inStock: row.inStock === true,
-          stockStatus: row.source === 'discovery' ? 'Availability unknown' : row.inStock ? 'In Stock' : 'Out of Stock',
+          inStock: row.availabilityStatus === 'in_stock' || row.inStock === true,
+          stockStatus: row.availabilityStatus === 'in_stock' || row.inStock === true ? 'In Stock' : row.availabilityStatus === 'out_of_stock' ? 'Out of Stock' : 'Availability unknown',
           purchaseUrl: url ?? fallbackOffers[0]?.purchaseUrl ?? '',
           sourceType: row.source === 'live' ? 'verified_live' : row.source === 'discovery' ? 'discovery' : 'cached',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
