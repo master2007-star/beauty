@@ -326,6 +326,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       const imageUrl = item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.media?.[0]?.url || null;
       const id = `${entry.retailer}-${item.id || item.slug || title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       const match = [...products.values()].find((candidate) => {
+        if (incompatibleHardware(`${candidate.brand} ${candidate.title}`, `${brand} ${title}`)) return false;
         const sameBrand = !brand || !candidate.brand || normalizeProductText(candidate.brand) === normalizeProductText(brand);
         const left = normalizeProductText(candidate.title);
         const right = normalizeProductText(title);
@@ -374,6 +375,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       if (!scraped) continue;
       const normalized = normalizeProductText(scraped.title);
       const existing = [...products.values()].find((candidate) => {
+        if (incompatibleHardware(`${candidate.brand} ${candidate.title}`, `${scraped.brand} ${scraped.title}`)) return false;
         const sameBrand = !scraped.brand || !candidate.brand || normalizeProductText(scraped.brand) === normalizeProductText(candidate.brand);
         const left = normalizeProductText(candidate.title);
         return sameBrand && (left === normalized || left.includes(normalized) || normalized.includes(left));
@@ -413,6 +415,7 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
       if (!hasRelevantQueryMatch(title, tokens, 0.35)) continue;
       const id = 'web-' + normalizeProductText(title).replace(/\s+/g, '-');
       const existing = [...products.values()].find((candidate) => {
+        if (incompatibleHardware(`${candidate.brand} ${candidate.title}`, title)) return false;
         const left = normalizeProductText(`${candidate.brand} ${candidate.title}`);
         const right = normalizeProductText(title);
         return left === right || left.includes(right) || right.includes(left);
