@@ -275,7 +275,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         : parsePrice(item.mrp || item.price);
       const url = isTira
         ? (item.slug ? `https://www.tirabeauty.com/product/${item.slug}` : `https://www.tirabeauty.com/search?q=${encodeURIComponent(query)}`)
-        : (item.slug ? \`https://www.nykaa.com/\${String(item.slug).replace(/^\//, '')}\` : item.id ? \`https://www.nykaa.com/p/\${item.id}\` : \`https://www.nykaa.com/search/result/?q=\${encodeURIComponent(query)}\`);
+        : (item.slug ? 'https://www.nykaa.com/' + String(item.slug).replace(/^\//, '') : item.id ? 'https://www.nykaa.com/p/' + item.id : 'https://www.nykaa.com/search/result/?q=' + encodeURIComponent(query));
       const imageUrl = item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.media?.[0]?.url || null;
       const id = `${entry.retailer}-${item.id || item.slug || title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       const match = [...products.values()].find((candidate) => {
@@ -318,7 +318,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
         const left = normalizeProductText(candidate.title);
         return sameBrand && (left === normalized || left.includes(normalized) || normalized.includes(left));
       });
-      const key = existing?.id || \`scraped-\${normalized.replace(/\s+/g, '-')}\`;
+      const key = existing?.id || 'scraped-' + normalized.replace(/\s+/g, '-');
       const current = products.get(key);
       const link: RetailerLink = {
         retailer: scraped.retailer, url: scraped.url, source: 'live',
@@ -344,7 +344,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       if (!retailer || !snippet.url.startsWith('https://')) continue;
       const title = String(snippet.title || '').replace(/\s*[|–-]\s*(?:buy|shop|online|price|India).*$/i, '').trim();
       if (!hasRelevantQueryMatch(title, tokens, 0.35)) continue;
-      const id = \`web-\${normalizeProductText(title).replace(/\s+/g, '-')}\`;
+      const id = 'web-' + normalizeProductText(title).replace(/\s+/g, '-');
       const existing = [...products.values()].find((candidate) => {
         const left = normalizeProductText(`${candidate.brand} ${candidate.title}`);
         const right = normalizeProductText(title);
