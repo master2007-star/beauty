@@ -75,6 +75,53 @@ except ImportError:
     logger.info("Playwright not installed; headless browser mode disabled (HTTP mode only).")
 
 
+def robots_allows_path(robots_text: str, path_and_query: str, user_agent: str = SCRAPER_USER_AGENT) -> bool:
+    """Apply robots.txt group selection and longest-match Allow/Disallow precedence."""
+    groups: List[Dict[str, Any]] = []
+    current: Optional[Dict[str, Any]] = None
+
+    for raw_line in robots_text.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        key = key.strip().lower()
+        value = value.strip()
+        if key == "user-agent":
+            if current is None or current["has_rules"]:
+                current = {"agents": [], "rules": [], "has_rules": False}
+                groups.append(current)
+            current["agents"].append(value.lower())
+        elif key in ("allow", "disallow") and current is not None and value:
+            current["rules"].append((key, value))
+            current["has_rules"] = True
+
+    product_token = user_agent.split("/", 1)[0].lower()
+    exact_groups = [
+        group for group in groups
+        if any(agent == product_token for agent in group["agents"])
+    ]
+    selected = exact_groups or [group for group in groups if "*" in group["agents"]]
+    rules = [rule for group in selected for rule in group["rules"]]
+    if not rules:
+        return True
+
+    matches: List[Tuple[int, str]] = []
+    for rule_type, rule_value in rules:
+        anchor_end = rule_value.endswith("$")
+        pattern = rule_value[:-1] if anchor_end else rule_value
+        escaped = re.escape(pattern).replace(r"\*", ".*")
+        regex = re.compile("^" + escaped + ("$" if anchor_end else ""))
+        if regex.search(path_and_query):
+            specificity = len(rule_value.replace("*", "").replace("$", ""))
+            matches.append((specificity, rule_type))
+
+    if not matches:
+        return True
+    longest = max(length for length, _ in matches)
+    return any(rule_type == "allow" for length, rule_type in matches if length == longest)
+
+
 class ScraperClient:
     """HTTP client that checks robots.txt before every external GET."""
 
@@ -86,7 +133,7 @@ class ScraperClient:
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8",
             "Accept-Language": "en-IN,en;q=0.9",
         })
-        self._robots_cache: Dict[str, Tuple[float, Optional[urllib.robotparser.RobotFileParser], bool]] = {}
+        self._robots_cache: Dict[str, Tuple[float, Optional[str], bool]] = {}
 
     def can_fetch(self, url: str) -> bool:
         try:
@@ -99,10 +146,10 @@ class ScraperClient:
                 return True
 
             cached = self._robots_cache.get(origin)
-            parser: Optional[urllib.robotparser.RobotFileParser] = None
+            robots_text: Optional[str] = None
             static_decision = False
             if cached and monotonic() - cached[0] < ROBOTS_CACHE_TTL_SECONDS:
-                parser = cached[1]
+                robots_text = cached[1]
                 static_decision = cached[2]
             else:
                 try:
@@ -118,18 +165,19 @@ class ScraperClient:
                         logger.info("Robots policy unavailable for %s (HTTP %s); skipping retailer request", origin, response.status_code)
                         self._robots_cache[origin] = (monotonic(), None, False)
                         return False
-                    parser = urllib.robotparser.RobotFileParser()
-                    parser.set_url(robots_url)
-                    parser.parse(response.text.splitlines())
-                    self._robots_cache[origin] = (monotonic(), parser, True)
+                    robots_text = response.text
+                    self._robots_cache[origin] = (monotonic(), robots_text, True)
                 except Exception as exc:
                     logger.info("Could not read robots.txt for %s; skipping request: %s", origin, exc)
                     self._robots_cache[origin] = (monotonic(), None, False)
                     return False
 
-            if parser is None:
+            if robots_text is None:
                 return static_decision
-            return parser.can_fetch(SCRAPER_USER_AGENT, url)
+            path_and_query = parsed.path or "/"
+            if parsed.query:
+                path_and_query += "?" + parsed.query
+            return robots_allows_path(robots_text, path_and_query, SCRAPER_USER_AGENT)
         except Exception as exc:
             logger.warning("Could not evaluate robots policy for %s: %s", url[:120], exc)
             return False
