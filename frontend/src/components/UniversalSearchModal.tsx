@@ -27,7 +27,7 @@ interface SearchProduct {
   availableStores: string[];
   productUrl?: string | null;
   source?: 'live' | 'snapshot' | 'discovery';
-  retailerLinks?: Array<{ retailer: string; url: string; source?: string; price?: number | null; mrp?: number | null; inStock?: boolean; updatedAt?: string }>;
+  retailerLinks?: Array<{ retailer: string; url: string; source?: string; price?: number | null; mrp?: number | null; inStock?: boolean; availabilityStatus?: 'in_stock' | 'out_of_stock' | 'unknown'; updatedAt?: string }>;
 }
 interface DiscoveryResult { id: string; product: Product; stores: string[]; source: string; }
 interface StoreMeta {
@@ -135,7 +135,7 @@ function asProduct(item: SearchProduct): Product {
     shippingFee: null,
     deliveryDays: 'Check retailer',
     inStock: link.inStock === true,
-    stockStatus: link.inStock === true ? 'In Stock' : 'Availability unknown',
+    stockStatus: link.availabilityStatus === 'out_of_stock' ? 'Out of Stock' : link.availabilityStatus === 'in_stock' || link.inStock === true ? 'In Stock' : 'Availability unknown',
     purchaseUrl: getRetailerProductUrl({ name: title, brand }, link.retailer, link.url),
     sourceType: link.source === 'live' ? 'verified_live' : link.source === 'snapshot' ? 'cached' : 'discovery',
     lastUpdated: link.updatedAt || (link.source === 'snapshot' ? 'Saved snapshot' : 'Not price-verified'),
@@ -210,7 +210,7 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
       availableStores: [...new Set(valid.map((offer) => String(offer.storeName || offer.storeId || '')).filter(Boolean))],
       productUrl: lowest?.resolvedUrl ? String(lowest.resolvedUrl) : lowest?.purchaseUrl ? String(lowest.purchaseUrl) : null,
       retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true })),
-      retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true, availabilityStatus: offer.inStock === true ? 'in_stock' : 'unknown' })),
+      retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true, availabilityStatus: offer.inStock === true ? 'in_stock' : offer.inStock === false ? 'unknown' : 'unknown' })),
       source: 'snapshot' as const,
     }];
   });
