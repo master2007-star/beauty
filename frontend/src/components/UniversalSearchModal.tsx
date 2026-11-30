@@ -210,6 +210,7 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
       availableStores: [...new Set(valid.map((offer) => String(offer.storeName || offer.storeId || '')).filter(Boolean))],
       productUrl: lowest?.resolvedUrl ? String(lowest.resolvedUrl) : lowest?.purchaseUrl ? String(lowest.purchaseUrl) : null,
       retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true })),
+      retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true, availabilityStatus: offer.inStock === true ? 'in_stock' : 'unknown' })),
       source: 'snapshot' as const,
     }];
   });
@@ -310,21 +311,24 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
       const existing = rows.find((row) => sameProduct(row.product, product));
       const stores = [...new Set([...(remote.availableStores || []), ...(existing?.stores || [])])];
       if (existing) {
-        const apiPrice = remote.lowestPrice && remote.lowestPrice > 0 ? remote.lowestPrice : null;
-        const localPrice = existing.product.price > 0 ? existing.product.price : null;
-        const lowest = apiPrice && localPrice ? Math.min(apiPrice, localPrice) : apiPrice || localPrice || 0;
+        const remotePrice = remote.lowestPrice && remote.lowestPrice > 0 ? remote.lowestPrice : null;
+        const localHasLiveOffer = existing.product.storeOffers.some((offer) => offer.sourceType === 'live' || offer.sourceType === 'verified_live');
+        const localPrice = localHasLiveOffer && existing.product.price > 0 ? existing.product.price : null;
+        const remoteWins = remote.source === 'live' || !localPrice;
+        const chosenPrice = remoteWins ? remotePrice || 0 : localPrice || 0;
+        const chosenSource = remoteWins ? remote.source : 'live';
         existing.product = {
           ...existing.product,
-          price: lowest,
-          originalPrice: remote.mrp && remote.mrp > lowest ? remote.mrp : existing.product.originalPrice,
+          price: chosenPrice,
+          originalPrice: remoteWins ? remote.mrp && remote.mrp > chosenPrice ? remote.mrp : undefined : existing.product.originalPrice,
           image: existing.product.image || remote.imageUrl || '',
           officialUrl: remote.productUrl || existing.product.officialUrl,
-          priceStatus: remote.source === 'live' ? 'live' : remote.source === 'discovery' ? 'discovery' : existing.product.priceStatus,
+          priceStatus: chosenSource === 'live' ? 'live' : chosenSource === 'discovery' ? 'discovery' : chosenSource === 'snapshot' ? 'cached' : existing.product.priceStatus,
         };
         existing.stores = stores;
-        existing.source = remote.source === 'live' ? 'Live retailer API' : remote.source === 'discovery' ? 'Web discovery (price unverified)' : existing.source;
+        existing.source = chosenSource === 'live' ? 'Live retailer data' : chosenSource === 'discovery' ? 'Indexed price (not verified)' : chosenSource === 'snapshot' ? 'Cached snapshot' : existing.source;
       } else {
-        rows.push({ id: product.id, product, stores, source: remote.source === 'live' ? 'Live retailer data' : remote.source === 'discovery' ? 'Web discovery (price unverified)' : 'Saved price snapshot' });
+        rows.push({ id: product.id, product, stores, source: remote.source === 'live' ? 'Live retailer data' : remote.source === 'discovery' ? 'Indexed listing (not verified)' : 'Cached snapshot' });
       }
     }
     if (!selectedStores.length) return rows;
@@ -380,11 +384,13 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
             {isLoading && <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{[0, 1, 2, 3].map((n) => <div key={n} className="overflow-hidden rounded-2xl border border-stone-200 bg-white p-2.5"><div className="shimmer-active aspect-[4/5] rounded-xl bg-stone-100" /><div className="mt-3 h-2.5 w-1/3 rounded bg-stone-100" /><div className="mt-2 h-3 w-4/5 rounded bg-stone-100" /><div className="mt-3 h-4 w-1/2 rounded bg-stone-100" /></div>)}</div>}
             {discoveryResults.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {discoveryResults.map(({ id, product, stores, source }) => {
-                const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+                const hasLivePrice = product.priceStatus === 'live' || product.storeOffers.some((offer) => offer.sourceType === 'live' || offer.sourceType === 'verified_live');
+                const discount = hasLivePrice ? computeVerifiedDiscount(product.price, product.originalPrice) : null;
                 const percent = discount?.percent ?? 0;
+                const priceLabel = product.priceStatus === 'discovery' ? 'Indexed · not verified' : product.priceStatus === 'cached' ? 'Cached snapshot' : hasLivePrice ? 'Retailer quote' : 'Catalogue sample';
                 return <button key={id} type="button" onClick={() => selectProduct(product)} aria-label={`Compare ${product.brand} ${product.name} across stores`} className="group min-w-0 overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#B86B5E]/50 hover:shadow-luxury-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B86B5E]">
                   <div className="relative aspect-[4/5] overflow-hidden bg-[#F3EAE6]"><ProductImage src={product.image} alt={`${product.brand} ${product.name}`} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />{percent > 0 && <span className="absolute right-2 top-2 rounded-full bg-olive-800 px-2 py-1 text-[9px] font-bold text-white">{percent}% OFF</span>}</div>
-                  <span className="block p-3 sm:p-3.5"><span className="block truncate text-[9px] font-bold uppercase tracking-[.14em] text-[#B86B5E]">{product.brand}</span><span className="mt-1.5 line-clamp-2 min-h-10 font-editorial text-[15px] font-bold leading-5 text-[#1E1918] sm:text-base">{product.name}</span><span className="mt-2 flex items-baseline gap-2"><span className="text-sm font-extrabold tabular-nums text-[#1E1918]">{product.price > 0 ? formatINR(product.price) : 'Price not verified'}</span>{discount && product.originalPrice && <s className="text-[10px] tabular-nums text-stone-400">{formatINR(product.originalPrice)}</s>}</span><span className="mt-2 flex min-h-8 items-center gap-1 text-[9px] leading-4 text-stone-500"><Store aria-hidden="true" className="h-3 w-3 shrink-0 text-[#B86B5E]" /><span className="line-clamp-2">{stores.length ? stores.join(' · ') : 'Search across Indian beauty stores'}</span></span><span className="mt-2 flex items-center justify-between border-t border-stone-100 pt-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#1E1918]"><span>Compare stores</span><span className="normal-case tracking-normal text-stone-400">{source}</span><ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-[#B86B5E] transition-transform group-hover:translate-x-1" /></span></span>
+                  <span className="block p-3 sm:p-3.5"><span className="block truncate text-[9px] font-bold uppercase tracking-[.14em] text-[#B86B5E]">{product.brand}</span><span className="mt-1.5 line-clamp-2 min-h-10 font-editorial text-[15px] font-bold leading-5 text-[#1E1918] sm:text-base">{product.name}</span><span className="mt-2 flex items-baseline gap-2"><span className="text-sm font-extrabold tabular-nums text-[#1E1918]">{product.price > 0 ? formatINR(product.price) : 'Price not verified'}</span>{product.price > 0 && <span className="text-[9px] font-medium text-stone-400">{priceLabel}</span>}{discount && product.originalPrice && <s className="text-[10px] tabular-nums text-stone-400">{formatINR(product.originalPrice)}</s>}</span><span className="mt-2 flex min-h-8 items-center gap-1 text-[9px] leading-4 text-stone-500"><Store aria-hidden="true" className="h-3 w-3 shrink-0 text-[#B86B5E]" /><span className="line-clamp-2">{stores.length ? stores.join(' · ') : 'Search across Indian retailers'}</span></span><span className="mt-2 flex items-center justify-between border-t border-stone-100 pt-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#1E1918]"><span>Compare stores</span><span className="normal-case tracking-normal text-stone-400">{source}</span><ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-[#B86B5E] transition-transform group-hover:translate-x-1" /></span></span>
                 </button>;
               })}
             </div> : !isLoading && <div className="rounded-3xl border border-stone-200 bg-white px-5 py-12 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#F3EAE6] text-[#B86B5E]"><Search className="h-5 w-5" /></span><h3 className="mt-4 font-editorial text-2xl font-bold text-[#1E1918]">{searchError ? 'Search is taking a pause' : 'No matching products yet'}</h3><p className="mx-auto mt-2 max-w-md text-xs leading-5 text-stone-500">{searchError ? 'The product discovery service and saved catalogue are unavailable. Try again or open a retailer search.' : 'Try a broader phrase, a brand name, or explore a trending search.'}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{TRENDING.slice(0, 3).map((term) => <button key={term} type="button" onClick={() => setQuery(term)} className="min-h-10 rounded-full border border-stone-200 px-3 text-[10px] font-semibold text-stone-600 hover:border-[#B86B5E]">{term}</button>)}</div></div>}
