@@ -148,7 +148,7 @@ function asProduct(item: SearchProduct): Product {
     : undefined;
   const firstRetailerUrl = productLink
     ? getRetailerProductUrl({ name: title, brand }, productLink.retailer, item.productUrl || productLink.url)
-    : item.productUrl || (linkRows[0] ? getRetailerProductUrl({ name: title, brand }, linkRows[0].retailer, linkRows[0].url) : undefined);
+    : linkRows[0] ? getRetailerProductUrl({ name: title, brand }, linkRows[0].retailer, linkRows[0].url) : undefined;
   return {
     id: slugId,
     slug: slugId,
