@@ -58,20 +58,28 @@ export const Hero: React.FC<HeroProps> = ({
   }, [searchInput, PRODUCTS_DATA]);
 
   const trendingTags = [
+    'Samsung Galaxy S26 Ultra',
+    'iPhone 17 Pro Max',
+    'Lenovo LOQ RTX 3050',
+    'Cetaphil Gentle Skin Cleanser',
     'Dot & Key Sunscreen',
-    'Minimalist Niacinamide',
-    'Laneige Lip Sleeping Mask',
-    'COSRX Snail Mucin',
-    'Maybelline Sky High',
+    'Nike Shoes',
+  ];
+
+  const categoryShortcuts = [
+    { label: 'Smartphones', query: 'Samsung Galaxy S26 Ultra' },
+    { label: 'Laptops & RTX', query: 'Lenovo LOQ RTX 3050' },
+    { label: 'Skincare', query: 'Dot & Key Sunscreen' },
+    { label: 'Footwear', query: 'Nike Shoes' },
   ];
 
   return (
     <section id="hero" className="relative pt-10 pb-16 sm:pt-14 sm:pb-20 overflow-hidden">
-      {/* Background ambient lighting accents */}
-      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[520px] pointer-events-none opacity-40">
-        <div className="absolute top-10 left-10 w-96 h-96 rounded-full bg-rose-200/50 blur-3xl" />
-        <div className="absolute top-20 right-10 w-80 h-80 rounded-full bg-champagne-200/60 blur-3xl" />
-        <div className="absolute bottom-10 left-1/3 w-72 h-72 rounded-full bg-sage-200/40 blur-3xl" />
+      {/* Watermelon & Lime ambient lighting accents */}
+      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[520px] pointer-events-none opacity-50">
+        <div className="absolute top-6 left-8 w-96 h-96 rounded-full bg-watermelon-300/35 blur-3xl" />
+        <div className="absolute top-20 right-10 w-80 h-80 rounded-full bg-lime-300/40 blur-3xl" />
+        <div className="absolute bottom-6 left-1/3 w-72 h-72 rounded-full bg-watermelon-200/35 blur-3xl" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -82,22 +90,22 @@ export const Hero: React.FC<HeroProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-rose-50/90 border border-rose-200/80 text-rose-700 text-xs font-semibold tracking-wider uppercase shadow-xs backdrop-blur-xs"
+              transition={{ duration: 0.5 }}
+              className="glass-surface inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full text-forest-800 text-xs font-semibold tracking-wider uppercase shadow-xs"
             >
-              <Sparkles className="w-3.5 h-3.5 text-terracotta-500 animate-pulse" />
-              <span>API-Free Local Price Intelligence · India First (INR)</span>
+              <Sparkles className="w-3.5 h-3.5 text-watermelon-500" />
+              <span>Universal Indian Price Intelligence · INR (₹)</span>
             </motion.div>
 
             {/* Headline */}
             <motion.h1
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.1 }}
-              className="font-editorial text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-olive-950 leading-[1.08]"
+              transition={{ duration: 0.6, delay: 0.08 }}
+              className="font-editorial text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-forest-950 leading-[1.08]"
             >
-              Discover Beauty. <br className="hidden sm:inline" />
-              <span className="font-serif italic font-normal text-terracotta-500">
+              Shop Everything India. <br className="hidden sm:inline" />
+              <span className="font-serif italic font-normal text-watermelon-500">
                 Compare Smarter in INR.
               </span>
             </motion.h1>
@@ -106,40 +114,57 @@ export const Hero: React.FC<HeroProps> = ({
             <motion.p
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.2 }}
-              className="text-base sm:text-lg text-olive-700 max-w-xl mx-auto md:mx-0 font-normal leading-relaxed"
+              transition={{ duration: 0.6, delay: 0.16 }}
+              className="text-base sm:text-lg text-forest-800 max-w-xl mx-auto md:mx-0 font-normal leading-relaxed"
             >
-              Compare stored INR observations, price per gram/ml, and local barcodes across{' '}
-              <strong className="text-olive-950 font-semibold">Nykaa, Amazon India, Tira, Purplle, and Myntra</strong>.
+              Discover live INR prices across Indian retailers for{' '}
+              <strong className="text-forest-950 font-semibold">smartphones, laptops, PC parts, beauty, fashion &amp; more</strong>
+              — with zero paid APIs and verified direct product links.
             </motion.p>
 
-            {/* Interactive 5-Store Universal Search Bar */}
+            {/* Unified Seamless Rounded Universal Search Bar (single continuous container) */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.3 }}
+              transition={{ duration: 0.6, delay: 0.24 }}
               className="relative max-w-xl mx-auto md:mx-0 z-30"
             >
               <form onSubmit={handleSearchSubmit} className="relative">
-                <div className="relative flex items-center shadow-luxury-card rounded-full bg-white p-1.5 border-2 border-rose-200/90 focus-within:border-rose-400 focus-within:ring-3 focus-within:ring-rose-200/40 transition-all">
-                  <Search className="w-5 h-5 text-espresso-400 ml-2.5 sm:ml-3.5 shrink-0" />
+                <div className="relative flex items-center shadow-luxury-card rounded-full bg-white/90 backdrop-blur-md p-1.5 border-2 border-watermelon-200 focus-within:border-watermelon-500 focus-within:ring-2 focus-within:ring-watermelon-200/50 transition-all">
+                  <Search className="w-5 h-5 text-watermelon-500 ml-3 shrink-0" />
                   <input
                     type="text"
                     value={searchInput}
                     onFocus={() => setIsFocused(true)}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Compare any product across 5 stores..."
-                    className="min-w-0 flex-1 bg-transparent px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-espresso-900 placeholder-espresso-400 focus:outline-hidden font-medium"
+                    placeholder="Search any product in India (S26 Ultra, RTX 3050, Cetaphil)…"
+                    className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-xs sm:text-sm text-forest-950 placeholder-forest-400 outline-none ring-0 focus:outline-none focus:ring-0 font-medium"
                   />
                   <button
                     type="submit"
-                    className="px-3.5 sm:px-5 py-2.5 rounded-full bg-espresso-800 hover:bg-espresso-950 text-ivory text-xs sm:text-sm font-semibold tracking-wide transition-all shrink-0 hover:shadow-md flex items-center space-x-1.5 min-h-[44px]"
+                    className="px-4 sm:px-5 py-2.5 rounded-full bg-gradient-to-r from-watermelon-500 to-watermelon-600 hover:from-watermelon-600 hover:to-watermelon-700 text-white text-xs sm:text-sm font-semibold tracking-wide transition-all shrink-0 shadow-xs hover:shadow-glow-rose flex items-center space-x-1.5 min-h-[44px]"
                   >
-                    <span>Search 5 Stores</span>
-                    <Sparkles className="w-3.5 h-3.5 text-champagne-300" />
+                    <span>Search India</span>
+                    <Sparkles className="w-3.5 h-3.5 text-lime-200" />
                   </button>
                 </div>
               </form>
+
+              {/* Category Shortcuts */}
+              <div className="mt-3 flex flex-wrap items-center justify-center md:justify-start gap-1.5">
+                {categoryShortcuts.map((cat) => (
+                  <button
+                    key={cat.label}
+                    type="button"
+                    onClick={() => {
+                      if (onOpenUniversalSearch) onOpenUniversalSearch(cat.query);
+                    }}
+                    className="glass-surface rounded-full px-3 py-1 text-[11px] font-semibold text-forest-800 hover:border-watermelon-400 hover:text-watermelon-600 transition-colors"
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
 
               {/* Autocomplete Dropdown Popup */}
               <AnimatePresence>

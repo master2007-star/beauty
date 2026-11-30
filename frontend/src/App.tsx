@@ -1,5 +1,5 @@
-import React, { lazy, Suspense, useState } from 'react';
-import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 
 import { PriceProvider } from './context/PriceContext';
@@ -69,6 +69,7 @@ export const AppContent: React.FC = () => {
   const { products: PRODUCTS_DATA } = useCatalogue();
   const { isAuthModalOpen } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Navigation & Filter State
   const [activeCategory, setActiveCategory] = useState<ProductCategory | 'all'>('all');
@@ -80,6 +81,19 @@ export const AppContent: React.FC = () => {
   const [wishlistDrawerTab, setWishlistDrawerTab] = useState<'watchlist' | 'alerts'>('watchlist');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchInitialQuery, setSearchInitialQuery] = useState('');
+
+  // Restore universal search grid when navigating back to /?search=<query>
+  useEffect(() => {
+    if (location.pathname !== '/') return;
+    const params = new URLSearchParams(location.search);
+    const searchParam = params.get('search');
+    if (searchParam && searchParam.trim()) {
+      void Promise.resolve().then(() => {
+        setSearchInitialQuery(searchParam.trim());
+        setIsSearchOpen(true);
+      });
+    }
+  }, [location.pathname, location.search]);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [trackingProductForModal, setTrackingProductForModal] = useState<Product | null>(null);
@@ -212,6 +226,7 @@ export const AppContent: React.FC = () => {
               onSelectProduct={(p) => {
                 const route = p.slug || p.id;
                 try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
+                setIsSearchOpen(false);
                 navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
               }}
             />

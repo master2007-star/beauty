@@ -3,12 +3,20 @@
 @tailwind utilities;
 
 :root {
-  --color-canvas: #FAF7F2;
-  --color-surface: #F2EDE3;
-  --color-ink: #1F261E;
-  --color-olive: #2E3B2B;
-  --color-terracotta: #B86B52;
-  --color-emerald: #2E5A44;
+  --color-watermelon: #FF5470;
+  --color-watermelon-pink: #FF7890;
+  --color-watermelon-deep: #D93655;
+  --color-lime: #C8F56A;
+  --color-leaf: #285C43;
+  --color-forest: #163D32;
+  --color-cream: #FFF9F4;
+  --color-glass-white: rgba(255, 255, 255, 0.58);
+  --color-canvas: #FFF9F4;
+  --color-surface: #FFF1E6;
+  --color-ink: #163D32;
+  --color-olive: #285C43;
+  --color-terracotta: #FF5470;
+  --color-emerald: #285C43;
 }
 
 @layer base {
@@ -20,8 +28,11 @@
   }
 
   body {
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
+    background-color: var(--color-cream);
+    background-image:
+      radial-gradient(at 10% 0%, rgba(255, 120, 144, 0.14) 0px, transparent 50%),
+      radial-gradient(at 92% 8%, rgba(200, 245, 106, 0.18) 0px, transparent 45%);
+    color: var(--color-forest);
     font-family: 'Geist', system-ui, -apple-system, sans-serif;
   }
 
@@ -39,14 +50,14 @@
 
   /* Themed focus rings for strict WCAG AA keyboard accessibility */
   *:focus-visible {
-    outline: 2px solid #B86B52;
+    outline: 2px solid #FF5470;
     outline-offset: 2px;
   }
 
-  /* Editorial text selection */
+  /* Selection */
   ::selection {
-    background-color: #E9CEC3;
-    color: #1F261E;
+    background-color: #FFC2CD;
+    color: #163D32;
   }
 }
 
@@ -62,42 +73,61 @@
   }
 }
 
-/* Editorial Scrollbar */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #FAF7F2;
+  background: #FFF9F4;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D4C8B6;
+  background: #FFC2CD;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2E3B2B;
+  background: #FF5470;
 }
 
-/* Editorial surfaces & subtle borders */
+/* Watermelon Glassmorphism surfaces with solid fallback when backdrop-filter is unsupported */
 .glass-panel {
-  background: rgba(250, 247, 242, 0.9);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(46, 59, 43, 0.12);
+  background: #FFFFFF;
+  border: 1px solid rgba(255, 84, 112, 0.16);
+}
+
+.glass-surface {
+  background: #FFFFFF;
+  border: 1px solid rgba(40, 92, 67, 0.14);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+  }
+
+  .glass-surface {
+    background: rgba(255, 255, 255, 0.58);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+  }
 }
 
 .luxury-border {
-  border: 1px solid rgba(46, 59, 43, 0.14);
+  border: 1px solid rgba(40, 92, 67, 0.14);
 }
 
 .champagne-gradient {
-  background: linear-gradient(135deg, #FAF7F2 0%, #F2EDE3 55%, #FAF7F2 100%);
+  background: linear-gradient(135deg, #FFF9F4 0%, #FFF1E6 55%, #F7FDE8 100%);
 }
 
 .rose-gradient {
-  background: linear-gradient(135deg, #FBF5F2 0%, #F5E7E1 100%);
+  background: linear-gradient(135deg, #FFF1F3 0%, #FFE0E6 100%);
 }
 
 @keyframes shimmer {

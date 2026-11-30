@@ -38,8 +38,18 @@ export const ProductDetailPage: React.FC = () => {
   const { slugOrId } = useParams<{ slugOrId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const routeProduct = (location.state as { product?: Product; fromDiscovery?: boolean } | null)?.product;
-  const fromDiscovery = Boolean((location.state as { fromDiscovery?: boolean } | null)?.fromDiscovery);
+  const routeState = location.state as { product?: Product; fromDiscovery?: boolean; searchQuery?: string } | null;
+  const routeProduct = routeState?.product;
+  const fromDiscovery = Boolean(routeState?.fromDiscovery);
+  const stateSearchQuery = routeState?.searchQuery;
+  const lastSearchQuery = useMemo(() => {
+    if (stateSearchQuery) return stateSearchQuery;
+    try {
+      return sessionStorage.getItem('pricewise:last-search-query') || '';
+    } catch {
+      return '';
+    }
+  }, [stateSearchQuery]);
 
   // Wishlist and Price Tracking Hooks
   const { isWishlisted, toggleWishlist } = useWishlist();
@@ -113,31 +123,41 @@ export const ProductDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-ivory text-espresso-900 pb-20">
-      {/* Breadcrumbs & Navigation Bar */}
-      <div className="border-b border-rose-100 bg-white/60 backdrop-blur-xs sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
+    <div className="fixed inset-0 z-[60] overflow-y-auto bg-cream text-forest-950 pb-20">
+      {/* Sticky Breadcrumbs & Navigation Bar — high z-50 & opaque cream/95 so badges never overlap on mobile */}
+      <div className="sticky top-0 z-50 border-b border-watermelon-100 bg-cream/95 backdrop-blur-md shadow-xs">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2">
           {/* Breadcrumbs */}
-          <nav className="flex items-center space-x-2 text-xs text-espresso-500 overflow-x-auto">
-            <Link to="/" className="hover:text-rose-600 transition-colors shrink-0">
+          <nav className="flex min-w-0 items-center space-x-1.5 sm:space-x-2 text-xs text-forest-600 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <Link to="/" className="hover:text-watermelon-600 transition-colors shrink-0">
               Discovery
             </Link>
-            <span>/</span>
+            <span className="shrink-0">/</span>
             <span className="capitalize shrink-0">{product.category}</span>
-            <span>/</span>
+            <span className="shrink-0">/</span>
             <span className="shrink-0">{product.subcategory}</span>
-            <span>/</span>
-            <span className="font-semibold text-espresso-800 truncate max-w-[200px]">
+            <span className="shrink-0">/</span>
+            <span className="font-semibold text-forest-950 truncate max-w-[140px] sm:max-w-[220px]">
               {product.name}
             </span>
           </nav>
 
           {/* Quick Back Action */}
           <button
-            onClick={() => fromDiscovery ? navigate(-1) : navigate('/')}
-            className="px-3 py-1.5 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-700 text-xs font-semibold flex items-center space-x-1.5 transition-colors shrink-0"
+            type="button"
+            onClick={() => {
+              if (fromDiscovery && lastSearchQuery) {
+                navigate(`/?search=${encodeURIComponent(lastSearchQuery)}`);
+              } else if (fromDiscovery) {
+                navigate(-1);
+              } else {
+                navigate('/');
+              }
+            }}
+            className="px-3 py-1.5 rounded-lg bg-white border border-watermelon-200/80 hover:bg-watermelon-50 text-forest-800 text-xs font-semibold flex items-center space-x-1.5 transition-colors shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 text-watermelon-500" />
+            <span className="sm:hidden">Back</span>
             <span className="hidden sm:inline">Back to all products</span>
           </button>
         </div>

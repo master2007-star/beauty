@@ -1,0 +1,328 @@
+import { evaluateProductMatch } from './matching';
+import {
+  detectQueryIntent,
+  extractCanonicalDomain,
+  registerDiscoveredRetailer,
+} from './retailers';
+import {
+  sanitizeExternalUrl,
+  sanitizePrice,
+  toIsoOrNull,
+} from './validation';
+import { getRetailerProductUrl } from '../utils/productLinks';
+import type { Product, RetailerOffer } from '../types';
+
+export const DEFAULT_WORKER_URL = 'https://pricewise-compare.a4megaboi.workers.dev';
+const SEARCH_HISTORY_KEY = 'pricewise:search-history';
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+export interface WorkerSearchProduct {
+  id: string;
+  title: string;
+  brand: string;
+  category: string;
+  imageUrl: string | null;
+  lowestPrice: number | null;
+  mrp: number | null;
+  discountPercent: number;
+  availableStores: string[];
+  productUrl?: string | null;
+  source?: 'live' | 'snapshot';
+}
+
+export interface WorkerCompareOffer {
+  retailer: string;
+  domain?: string;
+  title?: string;
+  price: number;
+  mrp?: number | null;
+  discountPercent?: number;
+  inStock: boolean;
+  url?: string;
+  productUrl?: string;
+  source?: 'live' | 'snapshot';
+  verificationStatus?: string;
+  updatedAt?: string;
+}
+
+export interface WorkerRetailerStatus {
+  retailer: string;
+  domain: string;
+  status: 'retrieved' | 'unavailable' | 'restricted';
+  reason?: string;
+}
+
+export interface LiveCompareFetchResult {
+  offers: RetailerOffer[];
+  rejectedCount: number;
+  discoveredRetailers: string[];
+  retailerStatuses: WorkerRetailerStatus[];
+  fromCache: boolean;
+  updatedAt: string | null;
+}
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const searchCache = new Map<string, CacheEntry<WorkerSearchProduct[]>>();
+const compareCache = new Map<string, CacheEntry<LiveCompareFetchResult>>();
+const inflightSearch = new Map<string, Promise<WorkerSearchProduct[]>>();
+const inflightCompare = new Map<string, Promise<LiveCompareFetchResult>>();
+
+export function getWorkerBaseUrl(): string {
+  try {
+    const stored =
+      localStorage.getItem('PRICEWISE_WORKER_URL') ||
+      localStorage.getItem('pricewise_worker_api');
+    if (stored?.trim()) return stored.trim().replace(/\/+$/, '');
+  } catch {
+    // Storage unavailable
+  }
+  const envUrl =
+    (import.meta.env.VITE_COMPARE_API_URL as string | undefined) ||
+    (import.meta.env.VITE_LIVE_SEARCH_API as string | undefined);
+  return (envUrl?.trim() || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+}
+
+export function setWorkerBaseUrl(url: string): string {
+  const clean = url.trim().replace(/\/+$/, '') || DEFAULT_WORKER_URL;
+  try {
+    localStorage.setItem('PRICEWISE_WORKER_URL', clean);
+    localStorage.setItem('pricewise_worker_api', clean);
+  } catch {
+    // Storage unavailable
+  }
+  return clean;
+}
+
+export function getSearchHistory(): string[] {
+  try {
+    const raw = localStorage.getItem(SEARCH_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordSearchHistory(query: string): string[] {
+  const clean = query.trim();
+  if (clean.length < 2) return getSearchHistory();
+  const next = [clean, ...getSearchHistory().filter((q) => q.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
+  try {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function clearSearchHistory(): void {
+  try {
+    localStorage.removeItem(SEARCH_HISTORY_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+async function fetchJsonWithRetry(url: string, signal?: AbortSignal, timeoutMs = 10000): Promise<any> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    const onAbort = () => controller.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) {
+        if (response.status >= 500 && attempt === 0 && !signal?.aborted) {
+          continue;
+        }
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (err) {
+      lastError = err;
+      if (signal?.aborted || attempt === 1) throw err;
+    } finally {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    }
+  }
+  throw lastError;
+}
+
+/**
+ * Search universal Indian products via the Worker with caching, deduplication, and cancellation.
+ */
+export async function searchUniversalProducts(
+  query: string,
+  options: { signal?: AbortSignal; forceRefresh?: boolean; workerUrl?: string } = {}
+): Promise<WorkerSearchProduct[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  const cacheKey = trimmed.toLowerCase();
+  const now = Date.now();
+  if (!options.forceRefresh) {
+    const cached = searchCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
+  }
+
+  const existing = inflightSearch.get(cacheKey);
+  if (existing) return existing;
+
+  const base = (options.workerUrl || getWorkerBaseUrl()).replace(/\/+$/, '');
+  const promise = (async () => {
+    try {
+      const payload = await fetchJsonWithRetry(
+        `${base}/api/search?q=${encodeURIComponent(trimmed)}`,
+        options.signal,
+        10000
+      );
+      const products = Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
+      const intent = detectQueryIntent(trimmed);
+      for (const p of products) {
+        for (const store of p.availableStores || []) {
+          if (p.productUrl) {
+            registerDiscoveredRetailer(p.productUrl, store, intent.category);
+          }
+        }
+      }
+      searchCache.set(cacheKey, { value: products, expiresAt: Date.now() + CACHE_TTL_MS });
+      return products;
+    } finally {
+      inflightSearch.delete(cacheKey);
+    }
+  })();
+
+  inflightSearch.set(cacheKey, promise);
+  return promise;
+}
+
+/**
+ * Fetch live retailer comparison offers via the Worker with caching, deduplication,
+ * dynamic retailer registration, and category-aware product matching.
+ */
+export async function fetchLiveRetailerOffers(params: {
+  query: string;
+  product?: Product;
+  productId?: string;
+  targetVariant?: string;
+  signal?: AbortSignal;
+  forceRefresh?: boolean;
+}): Promise<LiveCompareFetchResult> {
+  const trimmed = params.query.trim();
+  const cacheKey = `${(params.productId || '').toLowerCase()}::${trimmed.toLowerCase()}`;
+  const now = Date.now();
+
+  if (!params.forceRefresh) {
+    const cached = compareCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return { ...cached.value, fromCache: true };
+    }
+  }
+
+  const existing = inflightCompare.get(cacheKey);
+  if (existing) return existing;
+
+  const base = getWorkerBaseUrl();
+  const intent = detectQueryIntent(trimmed);
+
+  const promise = (async (): Promise<LiveCompareFetchResult> => {
+    try {
+      const qs = new URLSearchParams({ title: trimmed, q: trimmed });
+      if (params.productId) qs.set('id', params.productId);
+
+      const payload = await fetchJsonWithRetry(`${base}/api/compare?${qs.toString()}`, params.signal, 11000);
+      const rows = Array.isArray(payload?.results) ? (payload.results as WorkerCompareOffer[]) : [];
+      const accepted: RetailerOffer[] = [];
+      let rejectedCount = 0;
+
+      for (const row of rows) {
+        const cleanPrice = sanitizePrice(row.price);
+        if (cleanPrice === null) continue;
+
+        const rawUrl = row.productUrl || row.url || '';
+        const domain = row.domain || extractCanonicalDomain(rawUrl) || undefined;
+        const registered = rawUrl
+          ? registerDiscoveredRetailer(rawUrl, row.retailer, params.product?.category || intent.category)
+          : null;
+        const displayName = registered?.name || row.retailer;
+        const id = registered?.id || row.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+        const url = sanitizeExternalUrl(
+          getRetailerProductUrl(
+            { name: params.product?.name || trimmed, brand: params.product?.brand || intent.brand || '' },
+            displayName,
+            rawUrl
+          )
+        );
+
+        if (params.product) {
+          const match = evaluateProductMatch(params.product, {
+            brand: params.product.brand,
+            name: row.title || params.product.name,
+            quantity: params.targetVariant || params.product.quantity,
+            url,
+          });
+          if (!match.compatible) {
+            rejectedCount++;
+            continue;
+          }
+        }
+
+        const cleanMrp = sanitizePrice(row.mrp);
+        const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
+        const isLive = row.source === 'live';
+
+        accepted.push({
+          storeId: id,
+          storeName: displayName,
+          retailerDomain: domain,
+          title: row.title,
+          price: cleanPrice,
+          originalPrice: mrp,
+          shippingFee: null,
+          isShippingDisclosed: false,
+          deliveryDays: 'Check retailer',
+          inStock: row.inStock === true,
+          stockStatus: row.inStock ? 'In Stock' : 'Out of Stock',
+          purchaseUrl: url ?? '',
+          sourceType: isLive ? 'verified_live' : 'cached',
+          verificationStatus: isLive ? 'verified_live' : 'cached_live',
+          lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
+          matchClassification: 'verified_match',
+        });
+      }
+
+      const result: LiveCompareFetchResult = {
+        offers: accepted,
+        rejectedCount,
+        discoveredRetailers: Array.isArray(payload?.discoveredRetailers)
+          ? payload.discoveredRetailers
+          : [...new Set(accepted.map((o) => o.storeName))],
+        retailerStatuses: Array.isArray(payload?.retailerStatuses) ? payload.retailerStatuses : [],
+        fromCache: false,
+        updatedAt: toIsoOrNull(payload?.updatedAt),
+      };
+
+      compareCache.set(cacheKey, { value: result, expiresAt: Date.now() + CACHE_TTL_MS });
+      return result;
+    } finally {
+      inflightCompare.delete(cacheKey);
+    }
+  })();
+
+  inflightCompare.set(cacheKey, promise);
+  return promise;
+}

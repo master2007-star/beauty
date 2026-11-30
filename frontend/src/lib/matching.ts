@@ -233,7 +233,7 @@ export function evaluateProductMatch(
     };
   }
 
-  // 6. Variant / formulation check (e.g., SPF 50 vs SPF 30, or % concentration)
+  // 6. Variant / formulation / hardware configuration check
   const pctExpected: string[] = product.name.match(/\b\d+%/g) ?? [];
   const pctCandidate: string[] = candText.match(/\b\d+%/g) ?? [];
   if (pctExpected.length > 0 && pctCandidate.length > 0) {
@@ -246,6 +246,55 @@ export function evaluateProductMatch(
         matchedBy: 'brand_name_size',
         reasons: [`Concentration mismatch (${pctExpected.join(',')} vs ${pctCandidate.join(',')})`],
       };
+    }
+  }
+
+  // Electronics configuration check (storage/RAM/GPU/model tier)
+  const isTechCategory = ['smartphones', 'laptops', 'pc-components', 'gaming', 'electronics'].includes(product.category);
+  if (isTechCategory) {
+    const expLower = `${product.name} ${product.quantity}`.toLowerCase();
+    const candLower = `${candText} ${candidate.quantity ?? ''} ${candidate.variant ?? ''}`.toLowerCase();
+
+    const extractSpecs = (txt: string) => ({
+      storages: [...txt.matchAll(/\b(\d+\s*(?:gb|tb))\b/gi)].map((m) => m[1].replace(/\s+/g, '').toLowerCase()),
+      gpus: [...txt.matchAll(/\b((?:rtx|gtx|rx)\s*\d{3,4}(?:\s*ti|\s*super)?)\b/gi)].map((m) => m[1].replace(/\s+/g, '').toLowerCase()),
+      tiers: ['pro max', 'ultra', 'plus', 'mini', 'fe', 'ti', 'super'].filter((t) => new RegExp(`\\b${t}\\b`, 'i').test(txt)),
+    });
+
+    const expSpecs = extractSpecs(expLower);
+    const candSpecs = extractSpecs(candLower);
+
+    if (expSpecs.gpus.length > 0 && candSpecs.gpus.length > 0 && expSpecs.gpus[0] !== candSpecs.gpus[0]) {
+      return {
+        verdict: 'variant_mismatch',
+        compatible: false,
+        score: overlapScore * 0.45,
+        matchedBy: 'brand_name_size',
+        reasons: [`GPU configuration mismatch (${expSpecs.gpus[0].toUpperCase()} vs ${candSpecs.gpus[0].toUpperCase()})`],
+      };
+    }
+    if (expSpecs.storages.length > 0 && candSpecs.storages.length > 0) {
+      const sharesStorage = expSpecs.storages.some((s) => candSpecs.storages.includes(s));
+      if (!sharesStorage) {
+        return {
+          verdict: 'variant_mismatch',
+          compatible: false,
+          score: overlapScore * 0.5,
+          matchedBy: 'brand_name_size',
+          reasons: [`Storage/memory mismatch (${expSpecs.storages.join('/')} vs ${candSpecs.storages.join('/')})`],
+        };
+      }
+    }
+    if (expSpecs.tiers.length !== candSpecs.tiers.length || !expSpecs.tiers.every((t) => candSpecs.tiers.includes(t))) {
+      if (expSpecs.tiers.length > 0 || candSpecs.tiers.length > 0) {
+        return {
+          verdict: 'variant_mismatch',
+          compatible: false,
+          score: overlapScore * 0.5,
+          matchedBy: 'brand_name_size',
+          reasons: [`Model tier mismatch (${expSpecs.tiers.join(' ') || 'standard'} vs ${candSpecs.tiers.join(' ') || 'standard'})`],
+        };
+      }
     }
   }
 

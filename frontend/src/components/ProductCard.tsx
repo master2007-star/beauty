@@ -52,10 +52,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4 }}
-      className={`group relative rounded-3xl bg-white border ${
+      className={`group relative rounded-3xl glass-surface ${
         targetReached
-          ? 'border-emerald-300 ring-2 ring-emerald-400/40 shadow-glow-champagne'
-          : 'border-rose-100/90 hover:border-rose-300'
+          ? 'border-forest-400 ring-2 ring-lime-400/60 shadow-glow-champagne'
+          : 'border-watermelon-100/90 hover:border-watermelon-300'
       } shadow-soft-lift hover:shadow-luxury-card transition-all duration-300 flex flex-col overflow-hidden`}
     >
       {/* Top Media Area */}

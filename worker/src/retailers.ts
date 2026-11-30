@@ -1,139 +1,293 @@
-export interface RetailerMatch {
+/**
+ * Dynamic Indian Retailer Registry & Public Product Metadata Extractor
+ * Zero-paid-API architecture: identifies Indian merchants, filters out non-retailer
+ * blogs/aggregators, and extracts legitimately public JSON-LD / OpenGraph product data.
+ */
+
+export interface DiscoveredRetailer {
+  id: string;
   name: string;
   domain: string;
-  known: boolean;
+  categoryHint?: string;
 }
 
-const DIRECTORY: Array<{ name: string; domains: string[] }> = [
-  { name: 'Amazon India', domains: ['amazon.in'] },
-  { name: 'Flipkart', domains: ['flipkart.com'] },
-  { name: 'Croma', domains: ['croma.com'] },
-  { name: 'Reliance Digital', domains: ['reliancedigital.in'] },
-  { name: 'Vijay Sales', domains: ['vijaysales.com'] },
-  { name: 'Tata CLiQ', domains: ['tatacliq.com'] },
-  { name: 'Nykaa', domains: ['nykaa.com'] },
-  { name: 'Tira Beauty', domains: ['tirabeauty.com'] },
-  { name: 'Purplle', domains: ['purplle.com'] },
-  { name: 'Myntra', domains: ['myntra.com'] },
-  { name: 'AJIO', domains: ['ajio.com'] },
-  { name: 'Nike India', domains: ['nike.com'] },
-  { name: 'Samsung India', domains: ['samsung.com'] },
-  { name: 'Apple India', domains: ['apple.com'] },
-  { name: 'MDComputers', domains: ['mdcomputers.in'] },
-  { name: 'PrimeABGB', domains: ['primeabgb.com'] },
-  { name: 'Vedant Computers', domains: ['vedantcomputers.com'] },
-  { name: 'EliteHubs', domains: ['elitehubs.com'] },
-];
-
-const EXCLUDED = new Set([
-  'google.com', 'bing.com', 'duckduckgo.com', 'yahoo.com', 'youtube.com', 'reddit.com',
-  'wikipedia.org', 'britannica.com', 'gsmarena.com', '91mobiles.com', 'techradar.com',
-  'theverge.com', 'tomsguide.com', 'facebook.com', 'instagram.com',
+export const NON_RETAILER_DOMAINS = new Set([
+  'google.com', 'google.co.in', 'bing.com', 'yahoo.com', 'duckduckgo.com',
+  'youtube.com', 'youtu.be', 'facebook.com', 'instagram.com', 'twitter.com', 'x.com',
+  'pinterest.com', 'reddit.com', 'quora.com', 'wikipedia.org', 'linkedin.com',
+  'gsmarena.com', '91mobiles.com', 'smartprix.com', 'gadgets360.com', 'mysmartprice.com',
+  'pricehistoryapp.com', 'pricebefore.com', 'beebom.com', 'digit.in', 'indiatimes.com',
+  'hindustantimes.com', 'ndtv.com', 'indianexpress.com', 'theverge.com', 'techradar.com',
+  'tomshardware.com', 'notebookcheck.net', 'rtings.com', 'tomsguide.com', 'britannica.com',
+  'answers.com', 'openai.com', 'fandom.com', 'medium.com', 'github.com',
 ]);
 
-export function cleanHostname(hostname: string): string {
-  return hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+export const KNOWN_INDIAN_RETAILERS: Record<string, { id: string; name: string }> = {
+  'amazon.in': { id: 'amazon', name: 'Amazon India' },
+  'flipkart.com': { id: 'flipkart', name: 'Flipkart' },
+  'croma.com': { id: 'croma', name: 'Croma' },
+  'reliancedigital.in': { id: 'reliancedigital', name: 'Reliance Digital' },
+  'vijaysales.com': { id: 'vijaysales', name: 'Vijay Sales' },
+  'tatacliq.com': { id: 'tatacliq', name: 'Tata CLiQ' },
+  'nykaa.com': { id: 'nykaa', name: 'Nykaa' },
+  'tirabeauty.com': { id: 'tira', name: 'Tira Beauty' },
+  'purplle.com': { id: 'purplle', name: 'Purplle' },
+  'myntra.com': { id: 'myntra', name: 'Myntra' },
+  'ajio.com': { id: 'ajio', name: 'Ajio' },
+  'mdcomputers.in': { id: 'mdcomputers', name: 'MDComputers' },
+  'primeabgb.com': { id: 'primeabgb', name: 'PrimeABGB' },
+  'vedantcomputers.com': { id: 'vedantcomputers', name: 'Vedant Computers' },
+  'elitehubs.com': { id: 'elitehubs', name: 'EliteHubs' },
+  'clarioncomputers.in': { id: 'clarion', name: 'Clarion Computers' },
+  'pcstudio.in': { id: 'pcstudio', name: 'PCStudio' },
+  'samsung.com': { id: 'samsung-in', name: 'Samsung India' },
+  'apple.com': { id: 'apple-in', name: 'Apple India' },
+  'lenovo.com': { id: 'lenovo-in', name: 'Lenovo India' },
+  'hp.com': { id: 'hp-in', name: 'HP India' },
+  'dell.com': { id: 'dell-in', name: 'Dell India' },
+  'nike.com': { id: 'nike-in', name: 'Nike India' },
+  'adidas.co.in': { id: 'adidas-in', name: 'Adidas India' },
+  'puma.com': { id: 'puma-in', name: 'Puma India' },
+  'decathlon.in': { id: 'decathlon-in', name: 'Decathlon India' },
+  'shoppersstop.com': { id: 'shoppersstop', name: 'Shoppers Stop' },
+  'lifestylestores.com': { id: 'lifestyle', name: 'Lifestyle' },
+  'jiomart.com': { id: 'jiomart', name: 'JioMart' },
+  'meesho.com': { id: 'meesho', name: 'Meesho' },
+  'snapdeal.com': { id: 'snapdeal', name: 'Snapdeal' },
+  'firstcry.com': { id: 'firstcry', name: 'FirstCry' },
+  'sephora.nnnow.com': { id: 'sephora', name: 'Sephora India' },
+  'sephora.in': { id: 'sephora', name: 'Sephora India' },
+  'boat-lifestyle.com': { id: 'boat', name: 'boAt' },
+  'bajajmall.in': { id: 'bajajmall', name: 'Bajaj Mall' },
+  'ikea.com': { id: 'ikea-in', name: 'IKEA India' },
+  'pepperfry.com': { id: 'pepperfry', name: 'Pepperfry' },
+  'urbanladder.com': { id: 'urbanladder', name: 'Urban Ladder' },
+  'dotandkey.com': { id: 'dotandkey', name: 'Dot & Key' },
+  'beminimalist.co': { id: 'minimalist', name: 'Minimalist' },
+  'mamaearth.in': { id: 'mamaearth', name: 'Mamaearth' },
+  'plumgoodness.com': { id: 'plum', name: 'Plum' },
+};
+
+export function extractDomain(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.pathname === '/' || parsed.pathname === '') return null;
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    if (!host || NON_RETAILER_DOMAINS.has(host)) return null;
+    // Reject obvious subdomains of non-retailers
+    for (const blocked of NON_RETAILER_DOMAINS) {
+      if (host.endsWith(`.${blocked}`)) return null;
+    }
+    return host;
+  } catch {
+    return null;
+  }
 }
 
-export function identifyRetailer(urlValue: string): RetailerMatch | null {
-  let url: URL;
-  try { url = new URL(urlValue); } catch { return null; }
-  if (url.protocol !== 'https:') return null;
-  const domain = cleanHostname(url.hostname);
-  if ([...EXCLUDED].some((blocked) => domain === blocked || domain.endsWith(`.${blocked}`)) || /(^|\.)(news|blog|review|wiki|forum|support)\./i.test(domain)) return null;
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(domain) || domain === 'localhost') return null;
-  for (const retailer of DIRECTORY) {
-    if (retailer.domains.some((entry) => domain === entry || domain.endsWith(`.${entry}`))) {
-      return { name: retailer.name, domain, known: true };
+export function identifyRetailerFromUrl(rawUrl: string): DiscoveredRetailer | null {
+  const domain = extractDomain(rawUrl);
+  if (!domain) return null;
+
+  for (const [knownDomain, meta] of Object.entries(KNOWN_INDIAN_RETAILERS)) {
+    if (domain === knownDomain || domain.endsWith(`.${knownDomain}`)) {
+      return { id: meta.id, name: meta.name, domain: knownDomain };
     }
   }
-  const parts = domain.split('.');
-  if (parts.length < 2) return null;
-  const multiLabelSuffixes = new Set(['co.in', 'com.in', 'net.in', 'org.in', 'gov.in', 'co.uk', 'com.au', 'co.nz', 'co.za', 'com.sg', 'com.my']);
-  const suffix = parts.slice(-2).join('.');
-  const slug = multiLabelSuffixes.has(suffix) ? parts.at(-3)! : parts.at(-2)!;
-  const name = slug.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-  return name ? { name, domain, known: false } : null;
+
+  // Dynamically register any other valid merchant domain
+  const base = domain.split('.')[0] || domain;
+  const formatted = base.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return {
+    id: domain.replace(/[^a-z0-9]+/g, '-'),
+    name: formatted,
+    domain,
+  };
 }
 
-export function isIndianMarketListing(urlValue: string, evidenceText = ''): boolean {
-  let url: URL;
-  try { url = new URL(urlValue); } catch { return false; }
-  if (url.protocol !== 'https:') return false;
-  const retailer = identifyRetailer(urlValue);
-  if (!retailer) return false;
-  const host = cleanHostname(url.hostname);
-  if (host.endsWith('.in')) return true;
-
-  const indiaPathHosts = new Set(['apple.com', 'nike.com', 'samsung.com']);
-  if ([...indiaPathHosts].some((domain) => host === domain || host.endsWith(`.${domain}`))) {
-    return /(?:^|\/)in(?:\/|$)/i.test(url.pathname);
+/**
+ * Match a Gemini groundingChunk against BOTH chunk.web.uri AND chunk.web.title
+ * (since Google Search grounding returns vertexaisearch redirect URIs whose store domain/name is in title).
+ */
+export function matchChunkToRetailer(uri: string, title = ''): DiscoveredRetailer | null {
+  const isVertexRedirect = uri.includes('vertexaisearch.cloud.google.com');
+  if (!isVertexRedirect) {
+    const byUri = identifyRetailerFromUrl(uri);
+    if (byUri) return byUri;
   }
-  if (retailer.known) return true;
-  return /(?:₹|\bINR\b|\bRs\.?\s*\d|\bIndia\b|\bIndian\b)/i.test(evidenceText);
+
+  const lowerTitle = title.toLowerCase();
+  for (const [knownDomain, meta] of Object.entries(KNOWN_INDIAN_RETAILERS)) {
+    if (
+      lowerTitle.includes(knownDomain) ||
+      lowerTitle.includes(meta.name.toLowerCase()) ||
+      lowerTitle.includes(meta.id)
+    ) {
+      return { id: meta.id, name: meta.name, domain: knownDomain };
+    }
+  }
+  return null;
 }
 
-export function isProductListingUrl(urlValue: string): boolean {
-  const retailer = identifyRetailer(urlValue);
-  if (!retailer) return false;
-  const url = new URL(urlValue);
-  const path = url.pathname.toLowerCase();
-  if (!path || path === '/') return false;
-  if (/\/(search|searchall|category|categories|collection|collections|brand|brands|help|support|account|login|checkout|cart)(\/|$)/i.test(path)) return false;
+/**
+ * Follow/unwrap vertexaisearch.cloud.google.com/grounding-api-redirect/... Location headers
+ * to recover the direct retailer product URL.
+ */
+export async function unwrapGroundingRedirect(rawUrl: string): Promise<string | null> {
+  if (!rawUrl || !rawUrl.startsWith('http')) return null;
+  if (!rawUrl.includes('vertexaisearch.cloud.google.com')) {
+    return extractDomain(rawUrl) ? rawUrl : null;
+  }
 
-  const explicitProductPath = /\/(dp|gp\/product|product|products|p|buy|itm|item)(\/|$)/i.test(path)
-    || /\/(?:[a-z0-9-]+\/)?p\/[a-z0-9-]+(?:\/|$)/i.test(path)
-    || /\/(?:[a-z0-9-]+\/){2,}[0-9]{5,}(?:\/|$)/i.test(path);
-  if (explicitProductPath) return true;
-
-  // Myntra and some catalogues use canonical product slugs without a /product/ segment.
-  const segments = path.split('/').filter(Boolean);
-  return retailer.known && segments.length >= 2;
+  for (const method of ['HEAD', 'GET'] as const) {
+    try {
+      const resp = await fetch(rawUrl, {
+        method,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(2500),
+      });
+      const loc = resp.headers.get('location');
+      if (loc && loc.startsWith('https://') && extractDomain(loc)) {
+        return loc;
+      }
+      if (method === 'HEAD' && resp.status !== 405) break;
+    } catch {
+      // Timeout or network error
+    }
+  }
+  return null;
 }
 
-export interface HardwareSpecifications {
-  ram: string | null;
-  storage: string | null;
-  gpu: string | null;
-}
-
-export function extractHardwareSpecifications(value: string): HardwareSpecifications {
-  const text = value.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ');
-  const ramMatch = text.match(/\b(4|6|8|12|16|18|24|32|48|64|96|128)\s?gb\s?(?:ddr[3455x]?\s?)?ram\b|\b(4|6|8|12|16|18|24|32|48|64|96|128)\s?gb\s?ddr[3455x]?\b/i);
-  const explicitStorage = text.match(/\b(1|2|4|16|32|64|128|256|512|1024|2048|4096)\s?(gb|tb)\s*(?:ssd|hdd|storage|nvme|rom)\b/i);
-  const genericStorageCandidates = [...text.matchAll(/\b(1|2|4|16|32|64|128|256|512|1024|2048|4096)\s?(gb|tb)\b/gi)];
-  const storageMatch = explicitStorage || genericStorageCandidates.find((match) => {
-    const suffix = text.slice((match.index || 0) + match[0].length);
-    return !/^\s*(?:ram|ddr[3455x]?\b)/i.test(suffix);
-  }) || null;
-  const gpuMatch = text.match(/\b(rtx\s?\d{4}(?:\s?ti|\s?super)?|gtx\s?\d{4}(?:\s?ti)?|rx\s?\d{4}(?:\s?xt|\s?xtx)?)\b/i);
-  const ram = ramMatch ? `${ramMatch[1] || ramMatch[2]}GB` : null;
-  const storage = storageMatch ? `${Number(storageMatch[1]) * (storageMatch[2].toLowerCase() === 'tb' ? 1024 : 1)}GB` : null;
-  const gpu = gpuMatch ? gpuMatch[1].replace(/\s+/g, ' ').toUpperCase() : null;
-  return { ram, storage, gpu };
-}
-
-export function incompatibleHardware(left: string, right: string): boolean {
-  const a = extractHardwareSpecifications(left);
-  const b = extractHardwareSpecifications(right);
-  return Boolean((a.ram && b.ram && a.ram !== b.ram)
-    || (a.storage && b.storage && a.storage !== b.storage)
-    || (a.gpu && b.gpu && a.gpu !== b.gpu));
-}
-
-export function inferIndianProductCategory(value: string): string {
-  const text = value.toLowerCase();
-  if (/smartphone|mobile phone|iphone|galaxy|pixel/.test(text)) return 'smartphones';
-  if (/laptop|notebook|ultrabook/.test(text)) return 'laptops';
-  if (/graphics card|gpu|motherboard|processor|cpu|ram|ssd|pc case|power supply/.test(text)) return 'pc-components';
-  if (/playstation|xbox|nintendo|gaming|controller|console/.test(text)) return 'gaming';
-  if (/tv|television|monitor|headphone|earbuds|tablet|camera|electronics/.test(text)) return 'electronics';
-  if (/sneaker|shoes|footwear|sandals|heels|boots/.test(text)) return 'footwear';
-  if (/watch|smartwatch/.test(text)) return 'watches';
-  if (/shirt|jeans|dress|jacket|clothing|apparel|kurta|saree/.test(text)) return 'fashion';
-  if (/refrigerator|washing machine|air conditioner|microwave|mixer|vacuum/.test(text)) return 'home-appliances';
-  if (/sofa|table|chair|bed|wardrobe|furniture/.test(text)) return 'furniture';
-  if (/\b(car|automotive|vehicle|motorcycle|scooter|scooty|tyre|tire|dashcam|helmet)\b/.test(text)) return 'automotive';
-  if (/serum|sunscreen|skincare|makeup|lipstick|beauty|cleanser|moistur/.test(text)) return 'beauty';
+export function detectProductCategory(query: string): string {
+  const text = query.toLowerCase();
+  if (/iphone|galaxy s\d|galaxy z|oneplus|pixel \d|redmi|poco|iqoo|smartphone|5g/.test(text)) return 'smartphones';
+  if (/laptop|macbook|thinkpad|ideapad|loq|rog|victus|pavilion|inspiron|zenbook/.test(text)) return 'laptops';
+  if (/rtx\s*\d+|gtx\s*\d+|radeon|rx\s*\d+|ryzen|core i\d|motherboard|ssd|nvme|gpu|processor/.test(text)) return 'pc-components';
+  if (/ps5|playstation|xbox|nintendo|switch|controller|dualsense/.test(text)) return 'gaming';
+  if (/shoe|sneaker|air force|jordan|ultraboost|running shoe|footwear/.test(text)) return 'footwear';
+  if (/watch|smartwatch|g-shock|apple watch/.test(text)) return 'watches';
+  if (/shirt|jacket|hoodie|jeans|dress|kurta|t-shirt|apparel|fashion/.test(text)) return 'fashion';
+  if (/fridge|refrigerator|washing machine|air conditioner|microwave|vacuum|purifier|tv/.test(text)) return 'home-appliances';
+  if (/sunscreen|spf|cleanser|serum|moistur|toner|niacinamide|retinol|mucin|lipstick|mascara|foundation|concealer|lip|perfume|shampoo|cetaphil|dot & key|minimalist|nykaa/.test(text)) {
+    return 'beauty';
+  }
+  if (/earbuds|airpods|headphone|speaker|tablet|ipad|monitor|camera/.test(text)) return 'electronics';
   return 'general';
+}
+
+export interface ExtractedPageProduct {
+  title: string | null;
+  price: number | null;
+  mrp: number | null;
+  imageUrl: string | null;
+  inStock: boolean;
+  brand: string | null;
+  blocked: boolean;
+  blockReason?: string;
+}
+
+/**
+ * Check whether an HTML response is a CAPTCHA / anti-bot wall (never bypass).
+ */
+export function isBlockedResponse(status: number, html: string): { blocked: boolean; reason?: string } {
+  if (status === 403 || status === 429 || status === 503) {
+    return { blocked: true, reason: `HTTP ${status} access restriction` };
+  }
+  const lower = html.slice(0, 6000).toLowerCase();
+  if (
+    lower.includes('captcha') ||
+    lower.includes('verify you are human') ||
+    lower.includes('cf-browser-verification') ||
+    lower.includes('access denied') ||
+    lower.includes('robot check')
+  ) {
+    return { blocked: true, reason: 'Anti-bot / CAPTCHA gate' };
+  }
+  return { blocked: false };
+}
+
+/**
+ * Extract legitimate public JSON-LD (schema.org/Product) and OpenGraph metadata from HTML.
+ */
+export function extractPublicProductMetadata(
+  html: string,
+  parsePriceFn: (val: unknown) => number | null
+): ExtractedPageProduct {
+  let title: string | null = null;
+  let price: number | null = null;
+  let mrp: number | null = null;
+  let imageUrl: string | null = null;
+  let inStock = true;
+  let brand: string | null = null;
+
+  // 1. Parse JSON-LD blocks
+  const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let ldMatch: RegExpExecArray | null;
+  while ((ldMatch = ldRegex.exec(html)) !== null) {
+    try {
+      const raw = JSON.parse(ldMatch[1].trim());
+      const nodes: any[] = Array.isArray(raw) ? raw : raw['@graph'] ? raw['@graph'] : [raw];
+      for (const node of nodes) {
+        if (!node || typeof node !== 'object') continue;
+        const type = String(node['@type'] || '').toLowerCase();
+        if (!type.includes('product')) continue;
+
+        if (!title && typeof node.name === 'string') title = node.name.trim();
+        if (!brand) {
+          brand = typeof node.brand === 'string' ? node.brand : node.brand?.name || null;
+        }
+        if (!imageUrl) {
+          const img = Array.isArray(node.image) ? node.image[0] : node.image;
+          imageUrl = typeof img === 'string' ? img : img?.url || null;
+        }
+        const offers = Array.isArray(node.offers) ? node.offers[0] : node.offers;
+        if (offers && typeof offers === 'object') {
+          const currency = String(offers.priceCurrency || 'INR').toUpperCase();
+          if (currency === 'INR' || currency === 'RS') {
+            const p = parsePriceFn(offers.price ?? offers.lowPrice);
+            if (p && !price) price = p;
+            const high = parsePriceFn(offers.highPrice);
+            if (high && (!mrp || high > mrp)) mrp = high;
+          }
+          const avail = String(offers.availability || '').toLowerCase();
+          if (avail.includes('outofstock') || avail.includes('soldout')) {
+            inStock = false;
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed JSON-LD block
+    }
+  }
+
+  // 2. OpenGraph / meta fallbacks
+  const metaContent = (prop: string): string | null => {
+    const r1 = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i');
+    const r2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i');
+    return (html.match(r1)?.[1] || html.match(r2)?.[1] || null)?.trim() || null;
+  };
+
+  if (!title) title = metaContent('og:title');
+  if (!imageUrl) imageUrl = metaContent('og:image');
+  if (!price) {
+    const ogPrice =
+      metaContent('product:price:amount') ||
+      metaContent('og:price:amount') ||
+      metaContent('twitter:data1');
+    const ogCurrency = (metaContent('product:price:currency') || 'INR').toUpperCase();
+    if (ogPrice && (ogCurrency === 'INR' || ogCurrency === 'RS')) {
+      price = parsePriceFn(ogPrice);
+    }
+  }
+  if (!price) {
+    const itemPropMatch = html.match(/itemprop=["']price["'][^>]+content=["']([^"']+)["']/i);
+    if (itemPropMatch) price = parsePriceFn(itemPropMatch[1]);
+  }
+  if (!price) {
+    const desc = metaContent('description') || metaContent('og:description') || '';
+    const inrMatch = desc.match(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)/i);
+    if (inrMatch) price = parsePriceFn(inrMatch[1]);
+  }
+
+  return { title, price, mrp, imageUrl, inStock, brand, blocked: false };
 }

@@ -84,13 +84,15 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       <header
         ref={headerRef}
-        className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${
-          isScrolled
-            ? 'bg-ivory shadow-soft-lift py-3'
-            : 'bg-ivory py-5 border-b border-rose-100/60'
+        className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 px-2 sm:px-4 ${
+          isScrolled ? 'pt-2' : 'pt-3'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div
+          className={`max-w-7xl mx-auto px-3 sm:px-6 rounded-2xl glass-panel transition-all duration-300 ${
+            isScrolled ? 'py-2.5 shadow-luxury-card' : 'py-3 shadow-soft-lift'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             {/* Logo */}
             <Link
@@ -103,25 +105,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="text-left group flex items-center space-x-2 shrink-0 focus:outline-hidden"
             >
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-rose-300 to-rose-500 flex items-center justify-center text-ivory font-serif font-bold text-base sm:text-lg shadow-xs group-hover:scale-105 transition-transform shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-watermelon-500 via-watermelon-400 to-forest-700 flex items-center justify-center text-white font-serif font-bold text-base shadow-xs group-hover:scale-105 transition-transform shrink-0">
                 P
               </div>
               <div className="min-w-0">
-                <span className="font-editorial text-lg sm:text-2xl font-bold tracking-tight text-espresso-700 block leading-none whitespace-nowrap">
-                  PriceWise <span className="font-serif italic font-normal text-rose-500">Beauty</span>
+                <span className="font-editorial text-base sm:text-xl font-bold tracking-tight text-forest-900 block leading-none whitespace-nowrap">
+                  PriceWise <span className="font-serif italic font-normal text-watermelon-500">India</span>
                 </span>
-                <span className="hidden sm:block text-[9px] tracking-widest uppercase text-espresso-400 font-sans mt-0.5 whitespace-nowrap">
-                  India • Editorial Price Intelligence
+                <span className="hidden sm:block text-[9px] tracking-widest uppercase text-forest-600 font-sans mt-0.5 whitespace-nowrap">
+                  Universal INR Price Intelligence
                 </span>
               </div>
             </Link>
 
             {/* Desktop Navigation */}
-            <nav className="hidden lg:flex items-center space-x-5">
+            <nav className="hidden lg:flex items-center space-x-4 xl:space-x-5">
               <button
                 onClick={() => handleNavClick('all', 'catalog')}
-                className={`text-sm tracking-wide font-medium transition-colors hover:text-rose-600 ${
-                  activeCategory === 'all' ? 'text-rose-600 font-semibold' : 'text-espresso-600'
+                className={`text-sm tracking-wide font-medium whitespace-nowrap transition-colors hover:text-watermelon-600 ${
+                  activeCategory === 'all' ? 'text-watermelon-600 font-semibold' : 'text-forest-800'
                 }`}
               >
                 Discover
@@ -129,56 +131,56 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <button
                 onClick={() => handleNavClick('skincare', 'catalog')}
-                className={`text-sm tracking-wide font-medium transition-colors hover:text-rose-600 flex items-center space-x-1 ${
-                  activeCategory === 'skincare' ? 'text-rose-600 font-semibold' : 'text-espresso-600'
+                className={`text-sm tracking-wide font-medium whitespace-nowrap transition-colors hover:text-watermelon-600 flex items-center space-x-1 ${
+                  activeCategory === 'skincare' ? 'text-watermelon-600 font-semibold' : 'text-forest-800'
                 }`}
               >
                 <span>Skincare</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-sage-400 inline-block"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-lime-400 inline-block"></span>
               </button>
 
               <button
                 onClick={() => handleNavClick('makeup', 'catalog')}
-                className={`text-sm tracking-wide font-medium transition-colors hover:text-rose-600 flex items-center space-x-1 ${
-                  activeCategory === 'makeup' ? 'text-rose-600 font-semibold' : 'text-espresso-600'
+                className={`text-sm tracking-wide font-medium whitespace-nowrap transition-colors hover:text-watermelon-600 flex items-center space-x-1 ${
+                  activeCategory === 'makeup' ? 'text-watermelon-600 font-semibold' : 'text-forest-800'
                 }`}
               >
                 <span>Makeup</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-watermelon-400 inline-block"></span>
               </button>
 
               <button
                 onClick={() => onScrollToSection ? onScrollToSection('deals') : navigate('/#deals')}
-                className="text-sm tracking-wide font-medium text-espresso-600 hover:text-rose-600 transition-colors"
+                className="text-sm tracking-wide font-medium whitespace-nowrap text-forest-800 hover:text-watermelon-600 transition-colors"
               >
                 Deals
               </button>
 
               <button
                 onClick={() => onScrollToSection ? onScrollToSection('dupes') : navigate('/#dupes')}
-                className="text-sm tracking-wide font-medium text-espresso-600 hover:text-rose-600 transition-colors flex items-center space-x-1 text-champagne-600"
+                className="text-sm tracking-wide font-medium whitespace-nowrap text-forest-800 hover:text-watermelon-600 transition-colors flex items-center space-x-1"
               >
-                <Sparkles className="w-3.5 h-3.5 text-champagne-500" />
+                <Sparkles className="w-3.5 h-3.5 text-watermelon-500" />
                 <span>Dupes</span>
               </button>
 
               <Link
                 to="/routines"
-                className="text-sm tracking-wide font-medium text-espresso-600 hover:text-rose-600 transition-colors"
+                className="text-sm tracking-wide font-medium whitespace-nowrap text-forest-800 hover:text-watermelon-600 transition-colors"
               >
                 Routines
               </Link>
 
               <Link
                 to="/compare"
-                className="text-sm tracking-wide font-medium text-espresso-600 hover:text-rose-600 transition-colors"
+                className="text-sm tracking-wide font-medium whitespace-nowrap text-forest-800 hover:text-watermelon-600 transition-colors"
               >
                 Compare
               </Link>
 
               <Link
                 to="/watchlist"
-                className="text-sm tracking-wide font-medium text-espresso-600 hover:text-rose-600 transition-colors"
+                className="text-sm tracking-wide font-medium whitespace-nowrap text-forest-800 hover:text-watermelon-600 transition-colors"
               >
                 Watchlist
               </Link>

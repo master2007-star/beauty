@@ -1059,3 +1059,10 @@ export async function saveAccountShopping(trackedProducts: TrackedProduct[], ale
     return { success: response.ok };
   } catch { return { success: false }; }
 }
+
+export {
+  searchUniversalProducts as searchLiveProducts,
+  fetchLiveRetailerOffers as compareLiveProduct,
+  getWorkerBaseUrl,
+  setWorkerBaseUrl,
+} from '../lib/searchEngine';
