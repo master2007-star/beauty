@@ -1064,6 +1064,7 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
   // 1. Purplle Search API with timeout
   try {
     const apiUrl = `https://www.purplle.com/api/v1/search?query=${encodeURIComponent(query)}`;
+    if (!(await isAllowedByRobots(apiUrl))) throw new Error('Purplle robots policy disallows this endpoint');
     const resp = await fetch(apiUrl, {
       headers: COMMON_BROWSER_HEADERS,
       signal: AbortSignal.timeout(4500),
@@ -1265,10 +1266,8 @@ export default {
       }
 
       // Concurrently query all 5 retailers with 4.5s max timeouts
-      const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches, discoveredProducts] =
+      const [amazonRes, purplleRes, myntraRes, catalogMatches, discoveredProducts] =
         await Promise.all([
-          fetchTira(q).catch(() => null),
-          fetchNykaa(q).catch(() => null),
           fetchAmazon(q).catch(() => null),
           fetchPurplle(q).catch(() => null),
           fetchMyntra(q).catch(() => null),
@@ -1295,7 +1294,7 @@ export default {
         })
       );
       const normalized = normalizeCompareResults([
-        tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, ...catalogMatches, ...scrapedOffers,
+        amazonRes, purplleRes, myntraRes, ...catalogMatches, ...scrapedOffers,
       ].filter((result): result is RetailerCompareResult => Boolean(result)));
 
       const responsePayload: CompareApiResponse = {
