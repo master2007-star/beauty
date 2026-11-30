@@ -1,12 +1,12 @@
-# PriceWise Beauty
+# PriceWise — India Shopping Discovery & Price Comparison
 
-PriceWise Beauty helps users discover beauty products, compare sample retailer prices, find affordable alternatives and save their shopping preferences.
+PriceWise combines a curated beauty catalogue with query-driven product discovery across Indian shopping categories. Search phones, laptops, PC components, electronics, fashion, footwear, watches, appliances, furniture, automotive products and beauty items; inspect retailer destinations; and compare only prices whose source and availability evidence are clearly identified.
 
 The website has two connected parts: a **React frontend** for browsing and a **Python backend** for accounts and saved data.
 
 **[Live website](https://master2007-star.github.io/beauty/)** · **[Live API docs](https://pricewise-beauty-api.onrender.com/docs)** · **[Download source code](https://github.com/master2007-star/beauty/archive/refs/heads/main.zip)**
 
-> Product prices, discounts and reviews are demo data. Signup, login and saved account data use a real backend and database.
+> The original curated beauty catalogue still contains sample prices, discounts and reviews. Products discovered from public retailer data are labelled as live retailer data, cached snapshots or indexed discovery; these states are not interchangeable. Signup, login and saved account data use the existing backend and database.
 
 ## Contents
 
@@ -29,11 +29,11 @@ The website has two connected parts: a **React frontend** for browsing and a **P
 
 | Feature | What users can do |
 | --- | --- |
-| Product discovery | Browse 23 beauty products through 19 category tiles. |
-| Search and filters | Search names, brands or ingredients; filter by category, brand, skin type and budget. |
-| Sorting | Sort by price, name, rating or featured/deal order. |
-| Retailer comparison | Compare demo offers across Nykaa, Tira, Purplle, Amazon India and Myntra. |
-| Product links | Visit a product page, or search the retailer when an exact listing is unavailable. |
+| Product discovery | Search the curated beauty catalogue and query-time public product listings across shopping categories. |
+| Retailer discovery | Uses known Indian merchants and can identify additional retailer domains from public shopping search results. |
+| Search and filters | Search product names and brands; use the local catalogue filters where those fields exist. |
+| Retailer comparison | Combines public retailer endpoints, robots-permitted product-page structured data and cached observations. |
+| Product links | Opens a validated merchant product URL when available; otherwise opens a merchant-specific search destination. |
 | Affordable alternatives | Explore curated alternatives and their sample savings. |
 | Product guidance | Read ingredients, usage instructions, precautions and demo reviews. |
 | Accounts | Create an account, sign in and sign out. |
@@ -71,23 +71,32 @@ Signing in merges guest favourites into the account. Guest price-target records 
 
 The project uses **SQLite for local development** and **Postgres on Neon for the deployed account backend**. Accounts are kept separate: protected API operations use the identity from the signed session.
 
-There is no live price feed, SerpApi integration or automated retailer scraping. A saved target does not turn the demo catalogue into a live market-price monitor.
+Query-time discovery is handled by the Cloudflare Worker. It checks public Tira and Nykaa search endpoints where robots.txt permits, then discovers other merchant pages through public search results. It fetches at most one candidate page per merchant domain and reads Product JSON-LD only when the destination is an Indian product listing and the offer price is explicitly denominated in INR.
+
+The existing scheduled snapshot job is a separate path: it refreshes the pre-curated products from frontend/src/data/products.ts every four hours. It does not crawl the entire Indian retail web or add every discovered item to that curated catalogue.
+
+Search-engine snippets are discovery evidence, not verified live prices. A currency-marked indexed amount is labelled as unverified discovery; it cannot become the best live price. Cached snapshots remain historical observations. The comparison panel ranks a best price only when the source is a live retailer response and stock is explicitly reported in stock. Unknown stock is never silently converted to in-stock.
+
+There is no paid product-search API key required by these code paths. Coverage depends on public endpoints, search indexing, robots.txt policy, retailer page structure and the presence of product structured data; some merchants will return links only, with no comparable live price.
 
 ## How the project works
 
 ```mermaid
 flowchart LR
-    Catalogue["Demo products and local images"] --> UI["React frontend on GitHub Pages"]
+    Catalogue["Curated beauty catalogue and snapshot"] --> UI["React frontend on GitHub Pages"]
+    UI -->|"Search and price comparison"| Worker["Cloudflare Worker"]
+    Worker -->|"Public retailer endpoints"| Retailers["Indian retailer websites"]
+    Worker -->|"Public search discovery + robots-permitted Product JSON-LD"| Web["Retailer product pages"]
     UI -->|"Account requests over HTTPS"| API["FastAPI backend on Render"]
     API --> DB[("Postgres on Neon")]
-    Export["Exported demo catalogue"] --> API
+    Worker --> Snapshot["Cached price snapshot"]
 ```
 
-1. The frontend reads its catalogue and images from local source files.
-2. Signup, login, watchlist, profile, routine and target requests go to the backend.
-3. The backend checks the session before accessing account data.
-4. The backend reads or writes the current user's records in the database.
-5. The browser displays the result and keeps an account-specific local cache.
+1. The frontend loads the curated catalogue and local images, then sends typed search queries to the Worker.
+2. The Worker combines the local price snapshot, allowed public retailer endpoints and product-page discovery.
+3. Product-page scraping is limited by robots.txt and only accepts INR Product JSON-LD offers from matching Indian retailer listings.
+4. The frontend keeps live retailer data, cached observations and search-index discovery visibly distinct.
+5. Signup, login, watchlist, profile, routines and account records continue to use the FastAPI backend.
 
 At backend startup, the application initializes its schema and imports the exported demo catalogue. Catalogue updates use stable product IDs so saved favourites remain connected to their products.
 
@@ -98,6 +107,7 @@ At backend startup, the application initializes its schema and imports the expor
 | Frontend | React, TypeScript, Vite | Pages, components and development/build tools. |
 | Styling | Tailwind CSS | Layout, colours and responsive styling. |
 | Navigation | React Router | Home, product, watchlist, profile and routine routes. |
+| Search and comparison | Cloudflare Workers | Query-time retailer discovery, structured-data extraction and source-aware comparison. |
 | Motion/icons | Framer Motion, Lucide | Animations and interface icons. |
 | Backend | Python, FastAPI, Uvicorn | Account and product API. |
 | Database | SQLite locally; Postgres in production | Demo catalogue and account storage. |
@@ -148,7 +158,7 @@ beauty/
 └── README.md
 ```
 
-Useful starting points: [frontend routes](frontend/src/App.tsx), [API client](frontend/src/utils/api.ts), [backend routes](backend/src/api/main.py), [saved target/alert API](backend/src/api/shopping.py) and [catalogue loader](backend/src/database/catalogue.py).
+Useful starting points: [frontend routes](frontend/src/App.tsx), [universal search](frontend/src/components/UniversalSearchModal.tsx), [retailer link validation](frontend/src/utils/productLinks.ts), [Worker API](worker/src/index.ts), [retailer identification and variant matching](worker/src/retailers.ts), [scheduled snapshot scraper](scripts/scrape_live_prices.py), [backend routes](backend/src/api/main.py) and [catalogue loader](backend/src/database/catalogue.py).
 
 ## Local setup
 
@@ -301,7 +311,7 @@ The complete request/response schemas are available in [the live API documentati
 
 Protected endpoints accept a signed bearer token in the Authorization header or a valid session cookie. The frontend manages these requests automatically. Sessions are issued for seven days by default.
 
-The legacy /api/compare/auto and /api/compare/url endpoints do not fetch live prices in this demo configuration.
+The shopping discovery service is separate from the FastAPI account API. The Cloudflare Worker exposes GET /search?q=... and GET /compare?q=... at the configured Worker URL. /search returns discovered products and retailer destinations; /compare returns per-retailer price, availability and source fields.
 
 ## Testing and verification
 
@@ -320,6 +330,17 @@ On macOS/Linux:
 ```
 
 Tests cover accounts, invalid login, duplicate registration, private account records, profiles, routines, saved products, price-target persistence, catalogue handling and comparison/service calculations.
+
+### Worker checks
+
+From the repository root:
+
+```bash
+node --experimental-strip-types --test worker/test/*.test.mjs
+npx --yes --package typescript@5.8.3 tsc -p worker/tsconfig.audit.json --pretty false
+```
+
+The Worker tests cover discovery, retailer identification, robots rules, hardware variant separation, source provenance and conservative availability handling.
 
 ### Frontend checks
 
@@ -341,7 +362,7 @@ npm run check:links
 | check:categories | All 19 category photos exist and no photograph is repeated. |
 | check:links | Product/retailer URL mappings and safe search fallbacks. |
 
-**Verification snapshot — 25 November 2026:** 179 backend tests passed; the frontend build and image/category/link checks passed. The image checks covered 44 unique product/category assets. Rerun the checks after changes.
+**Historical baseline — 25 November 2026:** 179 backend tests passed; the frontend build and image/category/link checks passed. Those results predate the universal-discovery branch. The branch has its own Worker regression tests, strict Worker type audit and frontend CI workflow; check the branch/PR Actions results for current status.
 
 ## Deployment
 
@@ -405,8 +426,10 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the current service settings an
 
 ## Current limitations
 
-- Prices, discounts, reviews and deal examples are curated demo content.
-- Stock, checkout delivery fees and retailer promotions must be confirmed on the retailer website.
+- The original beauty catalogue still contains curated sample prices, discounts and reviews; do not treat those fields as a live feed.
+- Query-time discovery coverage is not exhaustive. A merchant can be discovered without exposing a structured INR price, in which case PriceWise shows a retailer link and no verified live comparison.
+- Indexed snippet amounts and cached snapshots are not live retailer quotes and are not used as the best live price.
+- Availability is unknown unless a retailer response explicitly reports it. Checkout price, stock, seller, shipping and delivery must still be confirmed on the retailer website.
 - Photographs may show similar packaging; confirm the exact size/shade before buying.
 - Targets and notifications are an in-app demo feature; no background market monitoring, email or SMS delivery is configured.
 - Email verification and a password-reset workflow are not implemented.
