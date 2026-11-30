@@ -847,7 +847,7 @@ def scrape_myntra(
                             in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
                         else:
                             out_of_stock = parse_availability(first.get("outOfStock"))
-                            in_stock = False if out_of_stock is True else True if out_of_stock is False else None
+                            in_stock = False if out_of_stock is True else None
 
                         if price and price > 0:
                             return {
@@ -894,8 +894,8 @@ def scrape_myntra(
                         return {
                             "price": p,
                             "originalPrice": m if (m and m >= p) else None,
-                            "inStock": True,
-                            "stockStatus": "In Stock",
+                            "inStock": False,
+                            "stockStatus": "Availability unknown",
                         }, direct_url
         except Exception as e:
             logger.debug("Playwright Myntra error: %s", e)
