@@ -90,6 +90,57 @@ function getRetailerFromUrl(value: string): string | null {
   return identifyRetailer(value)?.name || null;
 }
 
+export function robotsAllowsPath(robotsText: string, pathname: string, userAgent = 'PriceWiseBot'): boolean {
+  type Rule = { type: 'allow' | 'disallow'; value: string };
+  type Group = { agents: string[]; rules: Rule[] };
+  const groups: Group[] = [];
+  let current: Group | null = null;
+
+  for (const rawLine of robotsText.split(/\r?\n/)) {
+    const line = rawLine.split('#')[0].trim();
+    if (!line) continue;
+    const separator = line.indexOf(':');
+    if (separator < 0) continue;
+    const key = line.slice(0, separator).trim().toLowerCase();
+    const value = line.slice(separator + 1).trim();
+    if (key === 'user-agent') {
+      if (!current || current.rules.length > 0) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(value.toLowerCase());
+      continue;
+    }
+    if ((key === 'allow' || key === 'disallow') && current && value) {
+      current.rules.push({ type: key, value });
+    }
+  }
+
+  const normalizedAgent = userAgent.toLowerCase();
+  const exactGroups = groups.filter((group) => group.agents.some((agent) =>
+    agent !== '*' && normalizedAgent.includes(agent)
+  ));
+  const selectedGroups = exactGroups.length
+    ? exactGroups
+    : groups.filter((group) => group.agents.includes('*'));
+  const rules = selectedGroups.flatMap((group) => group.rules);
+  if (!rules.length) return true;
+
+  const matching = rules.flatMap((rule) => {
+    let pattern = rule.value;
+    const anchoredEnd = pattern.endsWith('$');
+    if (anchoredEnd) pattern = pattern.slice(0, -1);
+    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    const regex = new RegExp('^' + escaped + (anchoredEnd ? '$' : ''));
+    return regex.test(pathname) ? [{ ...rule, specificity: rule.value.replace(/[\*$]/g, '').length }] : [];
+  }).sort((a, b) => b.specificity - a.specificity);
+
+  if (!matching.length) return true;
+  const longestSpecificity = matching[0].specificity;
+  const equallySpecific = matching.filter((rule) => rule.specificity === longestSpecificity);
+  return equallySpecific.some((rule) => rule.type === 'allow');
+}
+
 async function isAllowedByRobots(url: string): Promise<boolean> {
   try {
     const target = new URL(url);
@@ -100,28 +151,7 @@ async function isAllowedByRobots(url: string): Promise<boolean> {
     } as any);
     if (response.status === 404) return true;
     if (!response.ok) return false;
-    const text = await response.text();
-    const lines = text.split(/\r?\n/);
-    let applies = false;
-    const disallowed: string[] = [];
-    const allowed: string[] = [];
-    for (const raw of lines) {
-      const line = raw.split('#')[0].trim();
-      const match = line.match(/^(user-agent|disallow|allow):\s*(.*)$/i);
-      if (!match) continue;
-      const key = match[1].toLowerCase();
-      const value = match[2].trim();
-      if (key === 'user-agent') {
-        applies = value === '*' || value.toLowerCase() === 'pricewisebot';
-      } else if (applies && value) {
-        if (key === 'disallow') disallowed.push(value);
-        if (key === 'allow') allowed.push(value);
-      }
-    }
-    const pathname = target.pathname;
-    const matchingDisallow = disallowed.filter((rule) => pathname.startsWith(rule)).sort((a, b) => b.length - a.length)[0];
-    const matchingAllow = allowed.filter((rule) => pathname.startsWith(rule)).sort((a, b) => b.length - a.length)[0];
-    return !matchingDisallow || Boolean(matchingAllow && matchingAllow.length >= matchingDisallow.length);
+    return robotsAllowsPath(await response.text(), target.pathname + target.search);
   } catch {
     return false;
   }
@@ -256,10 +286,16 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
 
   // Public retailer search APIs: API product data is live only when a positive price is supplied.
   if (query) {
-    const [tira, nykaa, snippets] = await Promise.all([
-      fetch(`https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q=${encodeURIComponent(query)}&page_size=24`, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.tirabeauty.com', Referer: 'https://www.tirabeauty.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null),
-      fetch(`https://www.nykaa.com/app-api/index.php/products/search?q=${encodeURIComponent(query)}&page=1`, { headers: { ...COMMON_BROWSER_HEADERS, Origin: 'https://www.nykaa.com', Referer: 'https://www.nykaa.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null),
+    const tiraSearchUrl = `https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q=${encodeURIComponent(query)}&page_size=24`;
+    const nykaaSearchUrl = `https://www.nykaa.com/app-api/index.php/products/search?q=${encodeURIComponent(query)}&page=1`;
+    const [tiraAllowed, nykaaAllowed, snippets] = await Promise.all([
+      isAllowedByRobots(tiraSearchUrl),
+      isAllowedByRobots(nykaaSearchUrl),
       fetchWebSnippets(`${query} buy online India`).catch(() => []),
+    ]);
+    const [tira, nykaa] = await Promise.all([
+      tiraAllowed ? fetch(tiraSearchUrl, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.tirabeauty.com', Referer: 'https://www.tirabeauty.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null) : Promise.resolve(null),
+      nykaaAllowed ? fetch(nykaaSearchUrl, { headers: { ...COMMON_BROWSER_HEADERS, Origin: 'https://www.nykaa.com', Referer: 'https://www.nykaa.com/' }, signal: AbortSignal.timeout(4500) }).then((r) => r.ok ? r.json() as Promise<any> : null).catch(() => null) : Promise.resolve(null),
     ]);
 
     const apiItems: Array<{ retailer: string; item: any }> = [
@@ -319,10 +355,17 @@ export async function getSearchProducts(query: string): Promise<SearchProduct[]>
     }
 
     // Fetch a small, robots.txt-permitted set of discovered merchant pages and read Product JSON-LD.
-    const pageCandidates = snippets
+    const pageCandidates = [...new Map(snippets
       .map((snippet) => ({ ...snippet, retailer: getRetailerFromUrl(snippet.url) }))
       .filter((snippet) => snippet.retailer && snippet.url.startsWith('https://'))
-      .slice(0, 8);
+      .flatMap((snippet) => {
+        try {
+          const host = new URL(snippet.url).hostname.toLowerCase();
+          return [[host, snippet] as const];
+        } catch {
+          return [];
+        }
+      })).values()].slice(0, 8);
     const scrapedPages = await Promise.all(pageCandidates.map((candidate) =>
       scrapePublicProductPage(candidate.url, query, candidate.retailer!)
     ));
