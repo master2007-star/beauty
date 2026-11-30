@@ -26,6 +26,7 @@ export interface RetailerCompareResult {
   url: string;
   productUrl?: string; // backwards compatibility alias
   source: 'live' | 'snapshot' | 'discovery';
+  availabilityStatus?: 'in_stock' | 'out_of_stock' | 'unknown';
   updatedAt: string;
 }
 
@@ -45,6 +46,7 @@ interface RetailerLink {
   price?: number | null;
   mrp?: number | null;
   inStock?: boolean;
+  availabilityStatus?: 'in_stock' | 'out_of_stock' | 'unknown';
   updatedAt?: string;
 }
 
@@ -61,6 +63,26 @@ interface SearchProduct {
   productUrl: string | null;
   retailerLinks: RetailerLink[];
   source: 'live' | 'snapshot' | 'discovery';
+}
+
+export function availabilityFromFlags(...values: unknown[]): 'in_stock' | 'out_of_stock' | 'unknown' {
+  for (const value of values) {
+    if (typeof value === 'boolean') return value ? 'in_stock' : 'out_of_stock';
+    if (value === 1) return 'in_stock';
+    if (value === 0) return 'out_of_stock';
+    if (typeof value === 'string') {
+      const normalized = value.toLowerCase().replace(/[\\s_-]+/g, '');
+      if (/^(true|1|instock|available|readytoship)$/.test(normalized)) return 'in_stock';
+      if (/^(false|0|outofstock|soldout|unavailable|discontinued)$/.test(normalized)) return 'out_of_stock';
+    }
+  }
+  return 'unknown';
+}
+
+export function availabilityFromText(text: string): 'in_stock' | 'out_of_stock' | 'unknown' {
+  if (/\\b(out of stock|sold out|currently unavailable|not available|discontinued)\\b/i.test(text)) return 'out_of_stock';
+  if (/\\b(in stock|available now|available to buy|ready to ship)\\b/i.test(text)) return 'in_stock';
+  return 'unknown';
 }
 
 function getRetailerFromUrl(value: string): string | null {
@@ -106,7 +128,7 @@ async function isAllowedByRobots(url: string): Promise<boolean> {
 
 async function scrapePublicProductPage(url: string, query: string, retailer: string): Promise<{
   title: string; brand: string; price: number; mrp: number | null; inStock: boolean;
-  imageUrl: string | null; url: string; retailer: string;
+  availabilityStatus: 'in_stock' | 'out_of_stock' | 'unknown'; imageUrl: string | null; url: string; retailer: string;
 } | null> {
   if (!url.startsWith('https://') || !(await isAllowedByRobots(url))) return null;
   try {
@@ -155,14 +177,14 @@ async function scrapePublicProductPage(url: string, query: string, retailer: str
         const currency = String(offer.priceCurrency || product.priceCurrency || '').toUpperCase();
         const price = currency === 'INR' ? parsePrice(offer.price ?? offer.lowPrice) : null;
         if (!price) continue;
-        const availability = String(offer.availability || '').toLowerCase();
-        const inStock = availability.includes('instock');
+        const availabilityStatus = availabilityFromFlags(offer.availability?.toString().toLowerCase().includes('instock') ? true : offer.availability?.toString().toLowerCase().includes('outofstock') ? false : null);
+        const inStock = availabilityStatus === 'in_stock';
         const mrp = parsePrice(offer.highPrice || offer.listPrice);
         const imageValue = Array.isArray(product.image) ? product.image[0] : product.image;
         const imageUrl = typeof imageValue === 'string' ? imageValue : imageValue?.url || null;
         return {
           title, brand, price, mrp: mrp && mrp > price ? mrp : null,
-          inStock, imageUrl, url: finalUrl, retailer: finalRetailer,
+          inStock, availabilityStatus, imageUrl, url: finalUrl, retailer: finalRetailer,
         };
       }
     }
@@ -240,10 +262,11 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const brand = String(item.brand?.name || item.brand || '').trim();
       if (!hasRelevantQueryMatch(`${brand} ${title}`, tokens, 0.4)) continue;
       const isTira = entry.retailer === 'Tira';
-      const inStock = isTira
-        ? item.sellable === true || item.is_in_stock === true
-        : item.is_saleable === true || item.in_stock === true;
-      const price = inStock ? (isTira
+      const availabilityStatus = isTira
+        ? availabilityFromFlags(item.sellable, item.is_in_stock)
+        : availabilityFromFlags(item.is_saleable, item.in_stock);
+      const inStock = availabilityStatus === 'in_stock';
+      const price = availabilityStatus !== 'out_of_stock' ? (isTira
         ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min)
         : parsePrice(item.final_price || item.offer_price || item.discounted_price || item.price)) : null;
       const mrp = isTira
@@ -265,7 +288,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const validPrice = price && price > 0 ? price : null;
       const lowestPrice = existing?.lowestPrice && validPrice
         ? Math.min(existing.lowestPrice, validPrice) : existing?.lowestPrice || validPrice;
-      const links = [...(existing?.retailerLinks || []), { retailer: entry.retailer, url, source: validPrice ? 'live' as const : 'retailer_api' as const, price: validPrice, mrp: mrp || null, inStock, updatedAt: new Date().toISOString() }];
+      const links = [...(existing?.retailerLinks || []), { retailer: entry.retailer, url, source: validPrice ? 'live' as const : 'retailer_api' as const, price: validPrice, mrp: mrp || null, inStock, availabilityStatus, updatedAt: new Date().toISOString() }];
       products.set(key, {
         id: key, title: existing?.title || title, brand: existing?.brand || brand,
         category: existing?.category || 'general', imageUrl: existing?.imageUrl || imageUrl,
@@ -299,7 +322,7 @@ async function getSearchProducts(query: string): Promise<SearchProduct[]> {
       const link: RetailerLink = {
         retailer: scraped.retailer, url: scraped.url, source: 'live',
         price: scraped.price, mrp: scraped.mrp, inStock: scraped.inStock,
-        updatedAt: new Date().toISOString(),
+        availabilityStatus: scraped.availabilityStatus, updatedAt: new Date().toISOString(),
       };
       const links = [...(current?.retailerLinks || []).filter((entry) => entry.url !== link.url), link];
       const currentLowest = current?.lowestPrice || null;
@@ -375,18 +398,27 @@ export function rankSearchProducts(products: SearchProduct[], query = ''): Searc
       continue;
     }
     const current = unique[duplicateIndex];
+    const sourceRank = (source: SearchProduct['source']) => source === 'live' ? 3 : source === 'discovery' ? 2 : 1;
+    const currentRank = sourceRank(current.source);
+    const candidateRank = sourceRank(candidate.source);
+    const preferred = candidateRank > currentRank ? candidate : current;
     const oldPrice = current.lowestPrice && current.lowestPrice > 0 ? current.lowestPrice : null;
     const newPrice = candidate.lowestPrice && candidate.lowestPrice > 0 ? candidate.lowestPrice : null;
-    const lowestPrice = oldPrice && newPrice ? Math.min(oldPrice, newPrice) : oldPrice || newPrice;
-    const mrp = Math.max(current.mrp || 0, candidate.mrp || 0) || null;
+    const lowestPrice = currentRank === candidateRank
+      ? (oldPrice && newPrice ? Math.min(oldPrice, newPrice) : oldPrice || newPrice)
+      : (preferred.lowestPrice && preferred.lowestPrice > 0 ? preferred.lowestPrice : null);
+    const mrp = currentRank === candidateRank
+      ? Math.max(current.mrp || 0, candidate.mrp || 0) || null
+      : preferred.mrp || null;
     unique[duplicateIndex] = {
-      ...current,
-      brand: current.brand || candidate.brand,
-      imageUrl: current.imageUrl || candidate.imageUrl,
-      productUrl: current.productUrl || candidate.productUrl,
+      ...preferred,
+      brand: preferred.brand || current.brand || candidate.brand,
+      imageUrl: preferred.imageUrl || current.imageUrl || candidate.imageUrl,
+      productUrl: preferred.productUrl || current.productUrl || candidate.productUrl,
       lowestPrice: lowestPrice || null,
       mrp,
-      source: current.source === 'live' || candidate.source === 'live' ? 'live' : 'snapshot',
+      source: preferred.source,
+      retailerLinks: [...(current.retailerLinks || []), ...(candidate.retailerLinks || [])],
       availableStores: [...new Set([...current.availableStores, ...candidate.availableStores])],
       discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
     };
@@ -450,10 +482,6 @@ function extractPricesFromText(text: string): { price: number | null; mrp: numbe
       price = val;
       break;
     }
-  }
-
-  if (!price && matches.length > 0) {
-    price = parsePrice(matches[0][1]);
   }
 
   if (price && mrp && mrp < price) {
@@ -660,16 +688,18 @@ export function normalizeCompareResults(results: RetailerCompareResult[]) {
       price,
       mrp: mrp && mrp >= price ? mrp : null,
       discountPercent: mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0,
-      inStock: candidate.inStock === true,
+      inStock: candidate.availabilityStatus === 'in_stock' || candidate.inStock === true,
+      availabilityStatus: candidate.availabilityStatus || (candidate.inStock === true ? 'in_stock' : 'unknown'),
       url: candidate.url || candidate.productUrl || '',
       productUrl: candidate.productUrl || candidate.url || '',
     };
     const key = candidate.retailer.toLowerCase().replace(/[^a-z0-9]/g, '');
     const previous = byRetailer.get(key);
+    const sourceRank = (source: RetailerCompareResult['source']) => source === 'live' ? 3 : source === 'discovery' ? 2 : 1;
     const candidateIsBetter = !previous
       || (normalized.inStock && !previous.inStock)
-      || (normalized.inStock === previous.inStock && normalized.price < previous.price)
-      || (normalized.inStock === previous.inStock && normalized.price === previous.price && normalized.source === 'live' && previous.source !== 'live');
+      || (normalized.inStock === previous.inStock && sourceRank(normalized.source) > sourceRank(previous.source))
+      || (normalized.inStock === previous.inStock && sourceRank(normalized.source) === sourceRank(previous.source) && normalized.price < previous.price);
     if (candidateIsBetter) byRetailer.set(key, normalized);
   }
   const normalized = [...byRetailer.values()].sort((a, b) => Number(b.inStock) - Number(a.inStock) || a.price - b.price);
@@ -1052,7 +1082,7 @@ async function fetchMyntra(query: string): Promise<RetailerCompareResult | null>
             discountPercent,
             url: cleanUrl,
             productUrl: cleanUrl,
-            inStock: !s.snippet.toLowerCase().includes('out of stock'),
+            inStock: false,
             source: 'live',
             updatedAt: new Date().toISOString(),
           };
