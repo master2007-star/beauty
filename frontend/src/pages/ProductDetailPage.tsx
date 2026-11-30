@@ -96,6 +96,7 @@ export const ProductDetailPage: React.FC = () => {
     (d) => d.originalProductId === product.id || d.alternativeProductId === product.id
   );
 
+  const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
   const isTracked = isTracking(product.id);
   const trackingRecord = getTrackedRecord(product.id);
   const wishlisted = isWishlisted(product.id);
@@ -225,10 +226,10 @@ export const ProductDetailPage: React.FC = () => {
               )}
 
               <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
-                Lowest Stored Offer {computePricePerUnit(product.price, product.quantity)?.formatted ? `· ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}
+                {product.price > 0 ? `Lowest stored offer${computePricePerUnit(product.price, product.quantity)?.formatted ? ` · ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}` : 'Price not verified yet'}
               </span>
 
-              {(() => {
+              {product.price > 0 ? (() => {
                 const discount = computeVerifiedDiscount(product.price, product.originalPrice);
                 return (
                   <div className="flex items-baseline space-x-3">
@@ -249,7 +250,7 @@ export const ProductDetailPage: React.FC = () => {
                     )}
                   </div>
                 );
-              })()}
+              })() : <p className="text-sm leading-6 text-espresso-600">No verified price is available for this product yet. Open a retailer listing below to check the current price and availability.</p>}
 
               {/* Action Buttons: Wishlist, Price Alert, Assistant, Share */}
               <div className="pt-2 flex flex-wrap gap-2.5">
@@ -336,8 +337,8 @@ export const ProductDetailPage: React.FC = () => {
         {/* Phase 5: 7/30/90-day Stored Price History */}
         <PriceHistoryPanel productId={product.id} productName={product.name} />
 
-        {/* Beauty Product Usage Guide & Ingredient Intelligence */}
-        <BeautyUsageGuide product={product} />
+        {/* Beauty-specific guidance is hidden for products from other shopping categories. */}
+        {isBeautyProduct && <BeautyUsageGuide product={product} />}
 
         {/* Cheapest Alternative Recommendation */}
         {matchedDupe && (
@@ -377,8 +378,8 @@ export const ProductDetailPage: React.FC = () => {
           </section>
         )}
 
-        {/* Phase 4: Reviews Intelligence & Multi-Platform Comparison Hub */}
-        <ReviewIntelligenceHub product={product} />
+        {/* Beauty review sources apply only to beauty catalogue products. */}
+        {isBeautyProduct && <ReviewIntelligenceHub product={product} />}
       </div>
 
       {/* Target Price Tracking Modal */}
