@@ -199,7 +199,7 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
     const text = normalize(`${brand} ${title}`);
     if (tokens.length && tokens.filter((token) => text.includes(token)).length / tokens.length < .35) return [];
     const offers = Array.isArray(entry.offers) ? entry.offers as Array<Record<string, unknown>> : [];
-    const valid = offers.filter((offer) => offer.inStock === true && Number(offer.price) > 0);
+    const valid = offers.filter((offer) => ['live', 'verified_live', 'cached'].includes(String(offer.sourceType || '')) && offer.inStock === true && Number(offer.price) > 0);
     const prices = valid.map((offer) => Number(offer.price));
     const mrps = offers.map((offer) => Number(offer.originalPrice)).filter((price) => price > 0);
     const lowestPrice = prices.length ? Math.min(...prices) : null;
@@ -211,7 +211,7 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
       lowestPrice, mrp, discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
       availableStores: [...new Set(valid.map((offer) => String(offer.storeName || offer.storeId || '')).filter(Boolean))],
       productUrl: lowest?.resolvedUrl ? String(lowest.resolvedUrl) : lowest?.purchaseUrl ? String(lowest.purchaseUrl) : null,
-      retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true, availabilityStatus: offer.inStock === true ? 'in_stock' : offer.inStock === false ? 'unknown' : 'unknown' })),
+      retailerLinks: offers.map((offer) => { const trusted = ['live', 'verified_live', 'cached'].includes(String(offer.sourceType || '')); return { retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: trusted ? Number(offer.price) || null : null, mrp: trusted ? Number(offer.originalPrice) || null : null, inStock: trusted && offer.inStock === true, availabilityStatus: trusted && offer.inStock === true ? 'in_stock' : 'unknown' }; }),
       source: 'snapshot' as const,
     }];
   });
