@@ -256,7 +256,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
     setSearchError(false);
     try {
       const response = await fetch(
-        `${workerApiUrl.trim().replace(/\\/+$/, '')}/search?q=${encodeURIComponent(trimmed)}`,
+        `${workerApiUrl.trim().replace(/\/+$/, '')}/search?q=${encodeURIComponent(trimmed)}`,
         { headers: { Accept: 'application/json' }, signal: controller.signal }
       );
       if (!response.ok) throw new Error(`Search returned ${response.status}`);
