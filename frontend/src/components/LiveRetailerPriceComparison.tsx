@@ -184,7 +184,7 @@ export function LiveRetailerPriceComparison({
           purchaseUrl: url ?? fallbackOffers[0]?.purchaseUrl ?? '',
           sourceType: row.source === 'live' ? 'verified_live' : row.source === 'discovery' ? 'discovery' : 'cached',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
-          matchClassification: 'verified_match',
+          matchClassification: row.source === 'live' && (product?.category === 'skincare' || product?.category === 'makeup' || product?.category === 'haircare' || product?.category === 'bodycare') ? 'verified_match' : 'possible_match',
         });
       }
 
@@ -192,7 +192,7 @@ export function LiveRetailerPriceComparison({
       setWorkerStatusMsg(
         rejectedCount > 0
           ? `Retrieved ${accepted.length} retailer listings; ${rejectedCount} mismatched offers filtered out.`
-          : `Retrieved ${accepted.length} retailer listings. Each price and availability state is labeled by source.`
+          : `Retrieved ${accepted.length} retailer listings. Exact product, seller, variant and availability must be checked before purchase.`
       );
     } catch {
       if (!controller.signal.aborted) {
