@@ -7,7 +7,7 @@ import { ProductImage } from './ProductImage';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { searchProductsLocal } from '../lib/matching';
 import { computeVerifiedDiscount, formatINR } from '../lib/validation';
-import { getRetailerProductUrl, retailerSearchUrl } from '../utils/productLinks';
+import { getRetailerProductUrl, retailerNameFromUrl, retailerSearchUrl } from '../utils/productLinks';
 
 interface UniversalSearchModalProps {
   isOpen: boolean;
@@ -27,7 +27,7 @@ interface SearchProduct {
   availableStores: string[];
   productUrl?: string | null;
   source?: 'live' | 'snapshot' | 'discovery';
-  retailerLinks?: Array<{ retailer: string; url: string; source?: string }>;
+  retailerLinks?: Array<{ retailer: string; url: string; source?: string; price?: number | null; mrp?: number | null; inStock?: boolean; updatedAt?: string }>;
 }
 interface DiscoveryResult { id: string; product: Product; stores: string[]; source: string; }
 interface StoreMeta {
@@ -130,17 +130,25 @@ function asProduct(item: SearchProduct): Product {
   const offers: RetailerOffer[] = linkRows.map((link) => ({
     storeId: link.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     storeName: link.retailer,
-    price: 0,
+    price: typeof link.price === 'number' && Number.isFinite(link.price) && link.price > 0 ? link.price : 0,
+    originalPrice: typeof link.mrp === 'number' && Number.isFinite(link.mrp) && link.mrp > 0 ? link.mrp : undefined,
     shippingFee: null,
     deliveryDays: 'Check retailer',
-    inStock: false,
+    inStock: link.inStock === true,
+    stockStatus: link.inStock === true ? 'In Stock' : 'Availability unknown',
     purchaseUrl: getRetailerProductUrl({ name: title, brand }, link.retailer, link.url),
-    sourceType: link.source === 'snapshot' ? 'cached' : 'discovery',
-    lastUpdated: link.source === 'snapshot' ? 'Saved snapshot' : 'Not price-verified',
+    sourceType: link.source === 'live' ? 'verified_live' : link.source === 'snapshot' ? 'cached' : 'discovery',
+    lastUpdated: link.updatedAt || (link.source === 'snapshot' ? 'Saved snapshot' : 'Not price-verified'),
   }));
-  const firstRetailerUrl = linkRows.length
-    ? getRetailerProductUrl({ name: title, brand }, linkRows[0].retailer, linkRows[0].url)
-    : item.productUrl || undefined;
+  const productLink = item.productUrl
+    ? linkRows.find((link) => {
+        const discoveredName = retailerNameFromUrl(item.productUrl!);
+        return discoveredName && discoveredName.toLowerCase().replace(/[^a-z0-9]/g, '') === link.retailer.toLowerCase().replace(/[^a-z0-9]/g, '');
+      })
+    : undefined;
+  const firstRetailerUrl = productLink
+    ? getRetailerProductUrl({ name: title, brand }, productLink.retailer, item.productUrl || productLink.url)
+    : item.productUrl || (linkRows[0] ? getRetailerProductUrl({ name: title, brand }, linkRows[0].retailer, linkRows[0].url) : undefined);
   return {
     id: slugId,
     slug: slugId,
@@ -153,7 +161,7 @@ function asProduct(item: SearchProduct): Product {
     price: item.lowestPrice && item.lowestPrice > 0 ? item.lowestPrice : 0,
     originalPrice: item.mrp && item.mrp > 0 ? item.mrp : undefined,
     image: item.imageUrl || '',
-    officialUrl: item.productUrl ? getRetailerProductUrl({ name: title, brand }, linkRows[0]?.retailer || '', item.productUrl) : firstRetailerUrl,
+    officialUrl: firstRetailerUrl,
     officialUrlKind: firstRetailerUrl ? 'retailer' : undefined,
     officialUrlNote: 'Confirm the exact variant, seller and availability on the retailer page.',
     priceStatus: item.source === 'live' && item.lowestPrice ? 'live' : item.source === 'discovery' ? 'discovery' : 'checking',
@@ -201,6 +209,7 @@ async function fetchLocalSnapshot(query: string): Promise<SearchProduct[]> {
       lowestPrice, mrp, discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round((mrp - lowestPrice) / mrp * 100) : 0,
       availableStores: [...new Set(valid.map((offer) => String(offer.storeName || offer.storeId || '')).filter(Boolean))],
       productUrl: lowest?.resolvedUrl ? String(lowest.resolvedUrl) : lowest?.purchaseUrl ? String(lowest.purchaseUrl) : null,
+      retailerLinks: offers.map((offer) => ({ retailer: String(offer.storeName || offer.storeId || ''), url: String(offer.resolvedUrl || offer.purchaseUrl || ''), source: 'snapshot', price: Number(offer.price) || null, mrp: Number(offer.originalPrice) || null, inStock: offer.inStock === true })),
       source: 'snapshot' as const,
     }];
   });
@@ -315,7 +324,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
         existing.stores = stores;
         existing.source = remote.source === 'live' ? 'Live retailer API' : remote.source === 'discovery' ? 'Web discovery (price unverified)' : existing.source;
       } else {
-        rows.push({ id: product.id, product, stores, source: remote.source === 'live' ? 'Live retailer API' : remote.source === 'discovery' ? 'Web discovery (price unverified)' : 'Saved price snapshot' });
+        rows.push({ id: product.id, product, stores, source: remote.source === 'live' ? 'Live retailer data' : remote.source === 'discovery' ? 'Web discovery (price unverified)' : 'Saved price snapshot' });
       }
     }
     if (!selectedStores.length) return rows;
@@ -375,7 +384,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
                 const percent = discount?.percent ?? 0;
                 return <button key={id} type="button" onClick={() => selectProduct(product)} aria-label={`Compare ${product.brand} ${product.name} across stores`} className="group min-w-0 overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#B86B5E]/50 hover:shadow-luxury-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B86B5E]">
                   <div className="relative aspect-[4/5] overflow-hidden bg-[#F3EAE6]"><ProductImage src={product.image} alt={`${product.brand} ${product.name}`} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />{percent > 0 && <span className="absolute right-2 top-2 rounded-full bg-olive-800 px-2 py-1 text-[9px] font-bold text-white">{percent}% OFF</span>}</div>
-                  <span className="block p-3 sm:p-3.5"><span className="block truncate text-[9px] font-bold uppercase tracking-[.14em] text-[#B86B5E]">{product.brand}</span><span className="mt-1.5 line-clamp-2 min-h-10 font-editorial text-[15px] font-bold leading-5 text-[#1E1918] sm:text-base">{product.name}</span><span className="mt-2 flex items-baseline gap-2"><span className="text-sm font-extrabold tabular-nums text-[#1E1918]">{formatINR(product.price)}</span>{discount && product.originalPrice && <s className="text-[10px] tabular-nums text-stone-400">{formatINR(product.originalPrice)}</s>}</span><span className="mt-2 flex min-h-8 items-center gap-1 text-[9px] leading-4 text-stone-500"><Store aria-hidden="true" className="h-3 w-3 shrink-0 text-[#B86B5E]" /><span className="line-clamp-2">{stores.length ? stores.join(' · ') : 'Search across Indian beauty stores'}</span></span><span className="mt-2 flex items-center justify-between border-t border-stone-100 pt-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#1E1918]"><span>Compare stores</span><span className="normal-case tracking-normal text-stone-400">{source}</span><ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-[#B86B5E] transition-transform group-hover:translate-x-1" /></span></span>
+                  <span className="block p-3 sm:p-3.5"><span className="block truncate text-[9px] font-bold uppercase tracking-[.14em] text-[#B86B5E]">{product.brand}</span><span className="mt-1.5 line-clamp-2 min-h-10 font-editorial text-[15px] font-bold leading-5 text-[#1E1918] sm:text-base">{product.name}</span><span className="mt-2 flex items-baseline gap-2"><span className="text-sm font-extrabold tabular-nums text-[#1E1918]">{product.price > 0 ? formatINR(product.price) : 'Price not verified'}</span>{discount && product.originalPrice && <s className="text-[10px] tabular-nums text-stone-400">{formatINR(product.originalPrice)}</s>}</span><span className="mt-2 flex min-h-8 items-center gap-1 text-[9px] leading-4 text-stone-500"><Store aria-hidden="true" className="h-3 w-3 shrink-0 text-[#B86B5E]" /><span className="line-clamp-2">{stores.length ? stores.join(' · ') : 'Search across Indian beauty stores'}</span></span><span className="mt-2 flex items-center justify-between border-t border-stone-100 pt-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#1E1918]"><span>Compare stores</span><span className="normal-case tracking-normal text-stone-400">{source}</span><ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-[#B86B5E] transition-transform group-hover:translate-x-1" /></span></span>
                 </button>;
               })}
             </div> : !isLoading && <div className="rounded-3xl border border-stone-200 bg-white px-5 py-12 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#F3EAE6] text-[#B86B5E]"><Search className="h-5 w-5" /></span><h3 className="mt-4 font-editorial text-2xl font-bold text-[#1E1918]">{searchError ? 'Search is taking a pause' : 'No matching products yet'}</h3><p className="mx-auto mt-2 max-w-md text-xs leading-5 text-stone-500">{searchError ? 'The product discovery service and saved catalogue are unavailable. Try again or open a retailer search.' : 'Try a broader phrase, a brand name, or explore a trending search.'}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{TRENDING.slice(0, 3).map((term) => <button key={term} type="button" onClick={() => setQuery(term)} className="min-h-10 rounded-full border border-stone-200 px-3 text-[10px] font-semibold text-stone-600 hover:border-[#B86B5E]">{term}</button>)}</div></div>}
