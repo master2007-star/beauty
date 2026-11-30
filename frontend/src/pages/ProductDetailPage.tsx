@@ -97,6 +97,7 @@ export const ProductDetailPage: React.FC = () => {
   );
 
   const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
+  const hasVerifiedLivePrice = product.priceStatus === 'live' || product.storeOffers.some((offer) => offer.sourceType === 'live' || offer.sourceType === 'verified_live');
   const isTracked = isTracking(product.id);
   const trackingRecord = getTrackedRecord(product.id);
   const wishlisted = isWishlisted(product.id);
@@ -175,13 +176,13 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Size & Variant Notice */}
             <div className="bg-white p-3.5 rounded-2xl border border-rose-100 flex items-center justify-between text-xs text-espresso-600">
-              <span>Standard Package Size:</span>
+              <span>{isBeautyProduct ? 'Standard Package Size:' : 'Package / configuration:'}</span>
               <strong className="text-espresso-900 font-sans">{product.quantity}</strong>
             </div>
 
             <div className="text-[11px] text-sage-800 bg-sage-50 border border-sage-200/80 p-3 rounded-2xl flex items-center space-x-2">
               <CheckCircle2 className="w-4 h-4 text-sage-600 shrink-0" />
-              <span>Exact size ({product.quantity}) and authentic formulation verified for comparison.</span>
+              <span>Confirm the exact size, model, configuration, seller and region on the retailer page before purchase.</span>
             </div>
           </div>
 
@@ -226,11 +227,11 @@ export const ProductDetailPage: React.FC = () => {
               )}
 
               <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
-                {product.price > 0 ? `Lowest stored offer${computePricePerUnit(product.price, product.quantity)?.formatted ? ` · ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}` : 'Price not verified yet'}
+                {product.price > 0 ? product.priceStatus === 'live' ? `Live retailer quote${computePricePerUnit(product.price, product.quantity)?.formatted ? ` · ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}` : product.priceStatus === 'discovery' ? 'Indexed price · not verified' : product.priceStatus === 'cached' ? 'Cached snapshot price' : 'Catalogue sample price' : 'Price not verified yet'}
               </span>
 
               {product.price > 0 ? (() => {
-                const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+                const discount = hasVerifiedLivePrice ? computeVerifiedDiscount(product.price, product.originalPrice) : null;
                 return (
                   <div className="flex items-baseline space-x-3">
                     <span className="text-3xl sm:text-4xl price-numeric font-extrabold text-olive-950">
@@ -281,14 +282,14 @@ export const ProductDetailPage: React.FC = () => {
                   </span>
                 </button>
 
-                <button
+                {isBeautyProduct && <button
                   type="button"
                   onClick={() => setIsAssistantOpen(true)}
                   className="px-4 py-2.5 rounded-xl bg-ivory-200 hover:bg-ivory-300 text-olive-900 border border-olive-200 text-xs font-bold flex items-center space-x-1.5 transition-colors"
                 >
                   <Bot className="w-4 h-4 text-terracotta-600" />
                   <span>Ask Assistant</span>
-                </button>
+                </button>}
 
                 <button
                   type="button"
