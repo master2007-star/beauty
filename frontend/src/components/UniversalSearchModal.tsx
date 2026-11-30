@@ -255,6 +255,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
     searchController.current = controller;
     setIsLoading(true);
     setSearchError(false);
+    const timeout = window.setTimeout(() => controller.abort(), 25000);
     try {
       const response = await fetch(
         `${workerApiUrl.trim().replace(/\/+$/, '')}/search?q=${encodeURIComponent(trimmed)}`,
