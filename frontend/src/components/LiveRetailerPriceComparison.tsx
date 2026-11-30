@@ -165,9 +165,9 @@ export function LiveRetailerPriceComparison({
           isShippingDisclosed: false,
           deliveryDays: 'Check retailer',
           inStock: row.inStock === true,
-          stockStatus: row.inStock ? 'In Stock' : 'Out of Stock',
+          stockStatus: row.source === 'discovery' ? 'Availability unknown' : row.inStock ? 'In Stock' : 'Out of Stock',
           purchaseUrl: url ?? fallbackOffers[0]?.purchaseUrl ?? '',
-          sourceType: row.source === 'live' ? 'verified_live' : 'cached',
+          sourceType: row.source === 'live' ? 'verified_live' : row.source === 'discovery' ? 'discovery' : 'cached',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
           matchClassification: 'verified_match',
         });
