@@ -37,7 +37,11 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: worker
           command: deploy
-          secrets: |
-            GEMINI_API_KEY
+
+      - name: Sync GEMINI_API_KEY secret to Cloudflare Worker
+        if: ${{ env.GEMINI_API_KEY != '' }}
+        working-directory: worker
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY
