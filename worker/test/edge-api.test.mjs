@@ -138,11 +138,12 @@ test('detects beauty categories and extracts public JSON-LD INR metadata without
   const blocked = isBlockedResponse(403, '<html>Verify you are human</html>');
   assert.equal(blocked.blocked, true);
 
-  const html = `<html><head><script type="application/ld+json">{"@type":"Product","name":"Dot & Key Watermelon Sunscreen","offers":{"priceCurrency":"INR","price":"445","highPrice":"595","availability":"https://schema.org/InStock"}}</script></head></html>`;
+  const html = `<html><head><script type="application/ld+json">{"@type":"Product","name":"Dot & Key Watermelon Sunscreen","offers":{"priceCurrency":"INR","price":"445","highPrice":"595","availability":"https://schema.org/InStock"}}</script></head><body>Net Quantity: 50 g</body></html>`;
   const meta = extractPublicProductMetadata(html, parsePrice);
   assert.equal(meta.title, 'Dot & Key Watermelon Sunscreen');
   assert.equal(meta.price, 445);
   assert.equal(meta.mrp, 595);
+  assert.equal(meta.size, '50 g');
   assert.equal(meta.inStock, true);
 });
 

@@ -788,8 +788,8 @@ async function verifyOffersWithProductPages(
   target: { brand?: string; variant?: string }
 ): Promise<RetailerCompareResult[]> {
   const candidates = offers
-    .filter((offer) => (offer.evidence === 'search_snippet' || offer.evidence === 'gemini_grounding') && isDirectBeautyProductUrl(offer.url))
-    .slice(0, 6);
+    .filter((offer) => isDirectBeautyProductUrl(offer.url) && classifyCompareOffer(query, offer, target) === 'possible_match')
+    .slice(0, 8);
   if (!candidates.length) return offers;
   const verified = await Promise.all(candidates.map(async (offer) => {
     try {
@@ -799,7 +799,7 @@ async function verifyOffersWithProductPages(
       const meta = extractPublicProductMetadata(html, parsePrice);
       if (!meta.price) return offer;
       const title = meta.title || offer.title;
-      const variantDetected = extractSizeText(`${title} ${offer.url}`) || offer.variantDetected;
+      const variantDetected = meta.size || extractSizeText(`${title} ${offer.url}`) || offer.variantDetected;
       const updated: RetailerCompareResult = {
         ...offer,
         title,
@@ -1395,7 +1395,7 @@ async function discoverUniversalRetailerOffers(
           evidence: 'product_page' as const,
           verificationStatus: 'verified_live' as const,
           brand: meta.brand || brandFromTitle(meta.title || cand.title),
-          variantDetected: extractSizeText(`${meta.title || cand.title} ${cand.url}`),
+          variantDetected: meta.size || extractSizeText(`${meta.title || cand.title} ${cand.url}`),
           category,
           updatedAt: new Date().toISOString(),
         };

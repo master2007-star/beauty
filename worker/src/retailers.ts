@@ -220,6 +220,7 @@ export interface ExtractedPageProduct {
   imageUrl: string | null;
   inStock: boolean;
   brand: string | null;
+  size: string | null;
   blocked: boolean;
   blockReason?: string;
 }
@@ -251,6 +252,12 @@ export function extractPublicProductMetadata(
   let imageUrl: string | null = null;
   let inStock = true;
   let brand: string | null = null;
+  let size: string | null = null;
+  const extractSize = (value: unknown): string | null => {
+    const match = String(value || '').match(/\b(\d+(?:\.\d+)?)\s*(ml|g|gm|grams?)\b/i);
+    if (!match) return null;
+    return `${match[1]} ${match[2].toLowerCase().startsWith('g') ? 'g' : 'ml'}`;
+  };
 
   const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let ldMatch: RegExpExecArray | null;
@@ -264,6 +271,7 @@ export function extractPublicProductMetadata(
         if (!type.includes('product')) continue;
 
         if (!title && typeof node.name === 'string') title = node.name.trim();
+        if (!size) size = extractSize(node.name) || extractSize(node.description) || extractSize(node.weight?.value || node.weight) || extractSize(node.size);
         if (!brand) {
           brand = typeof node.brand === 'string' ? node.brand : node.brand?.name || null;
         }
@@ -318,6 +326,12 @@ export function extractPublicProductMetadata(
     const inrMatch = desc.match(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)/i);
     if (inrMatch) price = parsePriceFn(inrMatch[1]);
   }
+  if (!size) {
+    size = extractSize(title)
+      || extractSize(metaContent('description'))
+      || extractSize(metaContent('og:description'))
+      || extractSize(html.match(/(?:net\s*(?:quantity|weight|content)|pack\s*size|size|weight)[^<]{0,80}?(\d+(?:\.\d+)?\s*(?:ml|g|gm|grams?))/i)?.[1]);
+  }
 
-  return { title, price, mrp, imageUrl, inStock, brand, blocked: false };
+  return { title, price, mrp, imageUrl, inStock, brand, size, blocked: false };
 }
