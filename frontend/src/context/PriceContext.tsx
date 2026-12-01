@@ -102,10 +102,12 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               sanitizeExternalUrl(existingOffer.purchaseUrl);
 
             // Strict Phase 4 match validation: reject cross-brand or mismatched product URLs (e.g., Hyphen on Dot & Key)
+            const snapshotQuantity = String(match.quantity || match.variant || product.quantity);
             const matchResult = evaluateProductMatch(product, {
-              productId: String(liveEntry.productId || product.id),
-              brand: String(liveEntry.brand || product.brand),
-              name: String(match.productTitle || liveEntry.productName || product.name),
+              productId: liveEntry.productId ? String(liveEntry.productId) : undefined,
+              brand: liveEntry.brand ? String(liveEntry.brand) : undefined,
+              name: String(match.productTitle || liveEntry.productName || ''),
+              quantity: snapshotQuantity,
               url: rawUrl,
             });
 
@@ -121,12 +123,14 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             }
 
             const isSnapshotVerified =
-              match.sourceType === 'live' || match.sourceType === 'cached';
+              (match.sourceType === 'live' || match.sourceType === 'cached') &&
+              matchResult.verdict === 'verified_match';
 
             if (!isSnapshotVerified) {
               return {
                 ...existingOffer,
                 sourceType: 'demo' as const,
+                matchClassification: matchResult.verdict === 'possible_match' ? ('possible_match' as const) : existingOffer.matchClassification,
                 lastUpdated: undefined,
               };
             }
@@ -169,10 +173,12 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             };
           });
 
-          const inStockOffers = updatedOffers.filter((o) => o.inStock && sanitizePrice(o.price) !== null);
+          const inStockOffers = updatedOffers.filter(
+            (o) => o.inStock && sanitizePrice(o.price) !== null && o.matchClassification === 'verified_match'
+          );
           const lowestOffer =
             inStockOffers.length > 0
-              ? inStockOffers.reduce((min, o) => (o.price < min.price ? o : min), inStockOffers[0])
+              ? inStockOffers.reduce((min, o) => ((o.totalCost ?? o.price) < (min.totalCost ?? min.price) ? o : min), inStockOffers[0])
               : null;
 
           const finalOffers = updatedOffers.map((o) => ({

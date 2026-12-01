@@ -1,6 +1,6 @@
 import Fuse from 'fuse.js';
 import type { Product } from '../types';
-import { extractGtinFromProduct, parseQuantityUnit } from './validation';
+import { extractGtinFromProduct, isDirectProductUrl, parseQuantityUnit } from './validation';
 
 export type MatchVerdict =
   | 'exact_barcode'
@@ -193,6 +193,17 @@ export function evaluateProductMatch(
         reasons: [sizeCheck.reason ?? 'Incompatible product size'],
       };
     }
+    const hasNameEvidence = Boolean(candidate.name && tokenizeSignificant(candidate.name).length > 0);
+    const hasDirectUrl = !candidate.url || isDirectProductUrl(candidate.url);
+    if (!candidate.quantity || !hasNameEvidence || !hasDirectUrl) {
+      return {
+        verdict: 'possible_match',
+        compatible: true,
+        score: 0.62,
+        matchedBy: 'identifier',
+        reasons: ['Product identifier matches, but exact retailer variant evidence is incomplete'],
+      };
+    }
     return {
       verdict: 'verified_match',
       compatible: true,
@@ -231,7 +242,7 @@ export function evaluateProductMatch(
 
   // 4b. Reject combo/duo packs when searching for a single pack, and reject obvious product-type mismatches
   const expLowerFull = `${product.name} ${product.subcategory || ''}`.toLowerCase();
-  const candLowerFull = candText.toLowerCase();
+  const candLowerFull = `${candText} ${candidate.variant || ''} ${candidate.url || ''}`.toLowerCase();
   const isComboExpected = /\b(combo|duo|trio|pack of \d|set of \d|twin pack)\b/.test(expLowerFull);
   const isComboCandidate = /\b(combo|duo|trio|pack of \d|set of \d|twin pack)\b/.test(candLowerFull);
   if (!isComboExpected && isComboCandidate) {
@@ -257,18 +268,16 @@ export function evaluateProductMatch(
     };
   }
 
-  // 5. Product Size check (relaxed for live grounded offers when page title omits volume/SPF)
-  if (!candidate.isLiveGrounded || candidate.quantity) {
-    const sizeCheck = checkSizesCompatible(product.quantity, candidate.quantity);
-    if (!sizeCheck.compatible) {
-      return {
-        verdict: 'size_mismatch',
-        compatible: false,
-        score: overlapScore * 0.5,
-        matchedBy: 'brand_name_size',
-        reasons: [sizeCheck.reason ?? 'Incompatible size'],
-      };
-    }
+  // 5. Product Size check: a missing retailer size can be possible, never verified.
+  const sizeCheck = checkSizesCompatible(product.quantity, candidate.quantity);
+  if (!sizeCheck.compatible) {
+    return {
+      verdict: 'size_mismatch',
+      compatible: false,
+      score: overlapScore * 0.5,
+      matchedBy: 'brand_name_size',
+      reasons: [sizeCheck.reason ?? 'Incompatible size'],
+    };
   }
 
   // 6. Variant / formulation / hardware configuration check
@@ -350,16 +359,23 @@ export function evaluateProductMatch(
     }
   }
 
-  const isStrong = overlapScore >= 0.7;
+  const productSizeKnown = Boolean(parseQuantityUnit(product.quantity));
+  const candidateSizeKnown = Boolean(parseQuantityUnit(candidate.quantity));
+  const directUrl = !candidate.url || isDirectProductUrl(candidate.url);
+  const isStrong = overlapScore >= 0.7 && directUrl && (!productSizeKnown || candidateSizeKnown);
   return {
     verdict: isStrong ? 'verified_match' : 'possible_match',
     compatible: true,
-    score: Math.min(0.95, 0.5 + overlapScore * 0.45),
+    score: Math.min(isStrong ? 0.95 : 0.68, 0.5 + overlapScore * 0.45),
     matchedBy: 'brand_name_size',
     reasons: [
       isStrong
         ? 'Matched on brand, formulation tokens, and compatible size'
-        : 'Partial name match on compatible brand and size',
+        : !directUrl
+          ? 'Search-page link needs direct retailer variant confirmation'
+          : productSizeKnown && !candidateSizeKnown
+            ? 'Name matches, but retailer pack size is not confirmed'
+            : 'Partial name match on compatible brand and size',
     ],
   };
 }
@@ -368,6 +384,27 @@ export function findProductByBarcode(products: Product[], rawCode: string): Prod
   const cleaned = rawCode.replace(/\D/g, '').trim();
   if (!cleaned || cleaned.length < 8) return undefined;
   return products.find((p) => extractGtinFromProduct(p) === cleaned);
+}
+
+function requiredLocalType(query: string): string | null {
+  const text = normalizeText(query);
+  if (/\b(sunscreen|spf)\b/.test(text)) return 'sunscreen';
+  if (/\blipstick\b/.test(text)) return 'lipstick';
+  if (/\bfoundation\b/.test(text)) return 'foundation';
+  if (/\bmascara\b/.test(text)) return 'mascara';
+  if (/\b(cleanser|face wash)\b/.test(text)) return 'cleanser';
+  if (/\b(moisturiser|moisturizer)\b/.test(text)) return 'moisturiser';
+  if (/\bserum\b/.test(text)) return 'serum';
+  if (/\btoner\b/.test(text)) return 'toner';
+  return null;
+}
+
+function productMatchesLocalType(product: Product, type: string): boolean {
+  const text = normalizeText(`${product.name} ${product.subcategory}`);
+  if (type === 'sunscreen') return /\b(sunscreen|spf)\b/.test(text);
+  if (type === 'cleanser') return /\b(cleanser|face wash)\b/.test(text);
+  if (type === 'moisturiser') return /\b(moisturiser|moisturizer|cream|lotion)\b/.test(text);
+  return text.includes(type);
 }
 
 export function searchProductsLocal(products: Product[], query: string): Product[] {
@@ -380,8 +417,14 @@ export function searchProductsLocal(products: Product[], query: string): Product
     if (exact) return [exact];
   }
 
+  const requiredType = requiredLocalType(trimmed);
+  const scopedProducts = requiredType
+    ? products.filter((product) => productMatchesLocalType(product, requiredType))
+    : products;
+  if (requiredType && scopedProducts.length === 0) return [];
+
   // Priority 2: Fuse.js ranked fuzzy search across combined identity, brand, name, subcategory, actives
-  const searchable = products.map((p) => ({
+  const searchable = scopedProducts.map((p) => ({
     product: p,
     barcode: extractGtinFromProduct(p) ?? '',
     fullText: `${p.brand} ${p.name} ${p.subcategory} ${p.quantity}`,
@@ -412,7 +455,7 @@ export function searchProductsLocal(products: Product[], query: string): Product
   // Fallback token-intersection ranking for multi-word out-of-order queries
   const tokens = tokenizeSignificant(trimmed);
   if (tokens.length === 0) return [];
-  return products
+  return scopedProducts
     .map((p) => {
       const hay = normalizeText(`${p.brand} ${p.name} ${p.subcategory} ${p.keyIngredients.join(' ')}`);
       const matched = tokens.filter((t) => hay.includes(t)).length;

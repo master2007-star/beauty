@@ -23,11 +23,13 @@ function installFetchMock() {
     const url = String(input);
     if (url.includes('raw.githubusercontent.com')) return Response.json(snapshot);
     if (url.includes('tirabeauty.com/ext/search')) return Response.json({ items: [
-      { id: 'tira-dotkey', name: 'Dot & Key Watermelon Cooling Sunscreen SPF 50', brand: { name: 'Dot & Key' }, slug: 'dot-key-watermelon-sunscreen', price: { effective: { min: 349 }, marked: { min: 595 } }, medias: [{ url: 'https://img.example/tira.jpg' }], sellable: true },
+      { id: 'tira-dotkey', name: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', brand: { name: 'Dot & Key' }, slug: 'dot-key-watermelon-sunscreen-50-g', price: { effective: { min: 349 }, marked: { min: 595 } }, medias: [{ url: 'https://img.example/tira.jpg' }], sellable: true },
+      { id: 'tira-minimalist', name: 'Minimalist Sunscreen SPF 50 PA++++ 50 g', brand: { name: 'Minimalist' }, slug: 'minimalist-sunscreen-spf-50-50-g', price: { effective: { min: 399 }, marked: { min: 545 } }, medias: [{ url: 'https://img.example/minimalist.jpg' }], sellable: true },
       { id: 'tira-lip', name: 'Dot & Key Gloss Boss Lip Tint', brand: { name: 'Dot & Key' }, slug: 'dot-key-lip-tint', price: { effective: { min: 299 }, marked: { min: 399 } }, sellable: true },
     ] });
     if (url.includes('nykaa.com/app-api/index.php/products/search')) return Response.json({ response: { products: [
-      { id: 123, title: 'Dot & Key Watermelon Sunscreen SPF 50', brand: 'Dot & Key', final_price: 359, mrp: 595, imageUrl: 'https://img.example/nykaa.jpg', is_saleable: true },
+      { id: 123, title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', brand: 'Dot & Key', final_price: 359, mrp: 595, imageUrl: 'https://img.example/nykaa.jpg', is_saleable: true },
+      { id: 124, title: 'Aqualogica Glow+ Dewy Sunscreen SPF 50 50 g', brand: 'Aqualogica', final_price: 329, mrp: 449, imageUrl: 'https://img.example/aqualogica.jpg', is_saleable: true },
     ] } });
     return new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
   };
@@ -65,14 +67,27 @@ test('normalizes retailer prices, keeps in-stock best deal, and computes savings
   assert.equal(result.results[0].discountPercent, 50);
 });
 
+test('best price excludes possible snippet offers and wrong-size variants', () => {
+  const result = normalizeCompareResults([
+    { retailer: 'Nykaa', title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', imageUrl: null, price: 399, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/dot-key/p/123', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
+    { retailer: 'Amazon India', title: 'Dot & Key Watermelon Sunscreen SPF 50', imageUrl: null, price: 299, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.amazon.in/dp/B09XYZ1234', source: 'live', evidence: 'search_snippet', brand: 'Dot & Key', updatedAt: '' },
+    { retailer: 'Purplle', title: 'Dot & Key Watermelon Sunscreen SPF 50 100 g', imageUrl: null, price: 249, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.purplle.com/product/dot-key-sunscreen-100-g', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '100 g', updatedAt: '' },
+  ], 'Dot & Key Watermelon Sunscreen', { brand: 'Dot & Key', variant: '50 g' });
+  assert.equal(result.bestPrice, 399);
+  assert.equal(result.results.find((offer) => offer.retailer === 'Amazon India')?.matchClassification, 'possible_match');
+  assert.equal(result.results.some((offer) => offer.retailer === 'Purplle'), false);
+});
+
 test('GET /api/search returns multiple catalog and live products with images', async () => {
   const restore = installFetchMock();
   try {
-    const response = await worker.fetch(new Request('https://worker.example/api/search?q=Dot%20Key%20sunscreen'));
+    const response = await worker.fetch(new Request('https://worker.example/api/search?q=sunscreen'));
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.equal(body.query, 'Dot Key sunscreen');
-    assert.ok(body.total >= 2);
+    assert.equal(body.query, 'sunscreen');
+    assert.ok(body.total >= 3);
+    assert.ok(new Set(body.products.map((item) => item.brand)).size >= 3);
+    assert.ok(body.products.every((item) => /sunscreen|spf/i.test(item.title)));
     assert.ok(body.products.some((item) => item.imageUrl));
     assert.ok(body.products.every((item) => item.id && item.title && Array.isArray(item.availableStores)));
   } finally { restore(); }
@@ -85,7 +100,8 @@ test('GET /api/compare?title and id returns exact selected catalog matches and n
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.ok(body.results.length >= 2);
-    assert.equal(body.bestPrice, 334);
+    assert.equal(body.bestPrice, 349);
+    assert.equal(body.results.find((offer) => offer.retailer === 'Tira Beauty')?.source, 'live');
     assert.ok(body.results.every((offer) => offer.price > 0 && offer.url.startsWith('https://')));
   } finally { restore(); }
 });

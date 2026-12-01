@@ -7,6 +7,7 @@ import {
 } from './retailers';
 import {
   decodeHtmlEntities,
+  isDirectProductUrl,
   sanitizeExternalUrl,
   sanitizePrice,
   toIsoOrNull,
@@ -30,6 +31,19 @@ export interface WorkerSearchProduct {
   availableStores: string[];
   productUrl?: string | null;
   source?: 'live' | 'snapshot';
+  quantity?: string;
+  offers?: Array<{
+    retailer: string;
+    title: string;
+    price: number;
+    mrp: number | null;
+    inStock: boolean;
+    url: string;
+    source: 'live' | 'snapshot';
+    matchClassification: 'verified_match' | 'possible_match';
+    verificationStatus: 'verified_live' | 'cached_live' | 'snapshot';
+    variantDetected?: string;
+  }>;
 }
 
 export interface WorkerCompareOffer {
@@ -44,6 +58,10 @@ export interface WorkerCompareOffer {
   productUrl?: string;
   source?: 'live' | 'snapshot';
   verificationStatus?: string;
+  matchClassification?: 'verified_match' | 'possible_match' | 'incompatible_mismatch';
+  variantDetected?: string;
+  brand?: string;
+  evidence?: string;
   updatedAt?: string;
 }
 
@@ -249,6 +267,8 @@ export async function fetchLiveRetailerOffers(params: {
     try {
       const qs = new URLSearchParams({ title: trimmed, q: trimmed });
       if (params.productId) qs.set('id', params.productId);
+      if (params.product?.brand) qs.set('brand', params.product.brand);
+      if (params.targetVariant || params.product?.quantity) qs.set('variant', params.targetVariant || params.product?.quantity || '');
 
       const payload = await fetchJsonWithRetry(`${base}/api/compare?${qs.toString()}`, params.signal, 11000);
       const rows = Array.isArray(payload?.results) ? (payload.results as WorkerCompareOffer[]) : [];
@@ -275,24 +295,29 @@ export async function fetchLiveRetailerOffers(params: {
           )
         );
 
+        let matchClassification: RetailerOffer['matchClassification'] = row.matchClassification === 'verified_match' ? 'verified_match' : 'possible_match';
         if (params.product) {
-          const titleSizeMatch = row.title?.match(/\b(\d+(?:\.\d+)?\s*(?:ml|g|gm))\b/i);
+          const titleSizeMatch = `${row.title || ''} ${url || ''}`.match(/\b(\d+(?:\.\d+)?\s*(?:ml|g|gm))\b/i);
           const match = evaluateProductMatch(params.product, {
-            brand: params.product.brand,
-            name: row.title || params.product.name,
-            quantity: titleSizeMatch ? titleSizeMatch[1] : undefined,
+            brand: row.brand,
+            name: row.title || '',
+            quantity: row.variantDetected || (titleSizeMatch ? titleSizeMatch[1] : undefined),
             url,
             isLiveGrounded: row.source === 'live',
           });
-          if (!match.compatible) {
+          if (!match.compatible || row.matchClassification === 'incompatible_mismatch') {
             rejectedCount++;
             continue;
           }
+          matchClassification = match.verdict === 'exact_barcode' || match.verdict === 'verified_match'
+            ? 'verified_match'
+            : 'possible_match';
         }
 
         const cleanMrp = sanitizePrice(row.mrp);
         const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
-        const isLive = row.source === 'live';
+        const direct = isDirectProductUrl(url);
+        const isVerifiedLive = row.source === 'live' && row.verificationStatus === 'verified_live' && matchClassification === 'verified_match' && direct;
 
         const cleanTitle = decodeHtmlEntities(String(row.title || params.product?.name || trimmed));
         accepted.push({
@@ -308,10 +333,10 @@ export async function fetchLiveRetailerOffers(params: {
           inStock: row.inStock === true,
           stockStatus: row.inStock ? 'In Stock' : 'Out of Stock',
           purchaseUrl: url ?? '',
-          sourceType: isLive ? 'verified_live' : 'cached',
-          verificationStatus: isLive ? 'verified_live' : 'cached_live',
+          sourceType: isVerifiedLive ? 'verified_live' : 'cached',
+          verificationStatus: isVerifiedLive ? 'verified_live' : 'cached_live',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
-          matchClassification: 'verified_match',
+          matchClassification,
         });
       }
 

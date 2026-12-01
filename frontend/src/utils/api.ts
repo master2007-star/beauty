@@ -20,6 +20,7 @@ import { PRODUCTS_DATA } from '../data/products';
 import {
   computeVerifiedDiscount,
   formatObservationDate,
+  isDirectProductUrl,
   sanitizePrice,
   toIsoOrNull,
 } from '../lib/validation';
@@ -438,10 +439,10 @@ export async function getAutoLiveComparison(
           inStock: o.in_stock,
           purchaseUrl: getRetailerProductUrl({ name: data.product_title, brand: data.brand }, o.retailer_name, o.purchase_url),
           variantDetected: o.variant_detected,
-          matchClassification: (o.match_classification as LiveRetailerOffer['matchClassification']) || 'verified_match',
+          matchClassification: (o.match_classification as LiveRetailerOffer['matchClassification']) || 'possible_match',
           isLowestListed: o.is_lowest_listed,
           isLowestTotal: o.is_lowest_total,
-          sourceType: (o.source_type as LiveRetailerOffer['sourceType']) || 'verified_live',
+          sourceType: (o.source_type as LiveRetailerOffer['sourceType']) || 'cached',
           retrievedAt: o.retrieved_at,
           validationNotes: o.validation_notes,
         })),
@@ -486,7 +487,7 @@ export async function getAutoLiveComparison(
           inStock: so.inStock,
           purchaseUrl: so.purchaseUrl,
           variantDetected: local.quantity,
-          matchClassification: so.matchClassification ?? 'verified_match',
+          matchClassification: so.matchClassification ?? 'possible_match',
           isLowestListed: false,
           isLowestTotal: false,
           sourceType: 'demo',
@@ -496,7 +497,7 @@ export async function getAutoLiveComparison(
       });
 
       const inStockOffers = fallbackOffers.filter(
-        (o) => o.inStock && sanitizePrice(o.listedPrice) !== null
+        (o) => o.inStock && sanitizePrice(o.listedPrice) !== null && o.matchClassification === 'verified_match' && isDirectProductUrl(o.purchaseUrl)
       );
       const lowestListed =
         inStockOffers.length > 0

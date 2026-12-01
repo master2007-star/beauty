@@ -121,7 +121,9 @@ const TRACKING_PARAMS = new Set(['srsltid', 'ref', 'tag', 'gclid', 'fbclid']);
 export function stripTrackingParams(rawUrl: string): string {
   try {
     const parsed = new URL(rawUrl);
-    for (const key of [...parsed.searchParams.keys()]) {
+    const keys: string[] = [];
+    parsed.searchParams.forEach((_value, key) => keys.push(key));
+    for (const key of keys) {
       if (TRACKING_PARAMS.has(key.toLowerCase()) || key.toLowerCase().startsWith('utm_')) {
         parsed.searchParams.delete(key);
       }
