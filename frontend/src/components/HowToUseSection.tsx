@@ -62,9 +62,14 @@ export const HowToUseSection: React.FC = () => {
             transition={{ duration: 0.4 }}
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6"
           >
-            {activeRoutine.map((step) => (
-              <div
+            {activeRoutine.map((step, index) => (
+              <motion.div
                 key={step.step}
+                initial={{ opacity: 0, y: 26, rotateX: 10 }}
+                whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+                viewport={{ once: true, margin: '-30px' }}
+                transition={{ duration: 0.5, delay: index * 0.07 }}
+                style={{ transformPerspective: 1000 }}
                 className="rounded-2xl bg-ivory border border-rose-200/80 p-5 shadow-soft-lift flex flex-col justify-between hover:border-rose-300 transition-colors"
               >
                 <div>
@@ -96,7 +101,7 @@ export const HowToUseSection: React.FC = () => {
                     Freq: {step.frequency}
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </motion.div>
         </AnimatePresence>

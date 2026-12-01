@@ -188,14 +188,14 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
               </span>
               <span className="text-espresso-300">•</span>
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-champagne-100 text-espresso-700 border border-champagne-300">
-                Phase 3 Live
+                Trust-first comparison
               </span>
             </div>
             <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-espresso-800 tracking-tight">
               Product Discovery & Price Comparison
             </h2>
             <p className="text-espresso-600 text-xs sm:text-sm mt-1">
-              Showing {filteredProducts.length} authentic beauty products with multi-store comparison across Nykaa, Tira, Amazon, Purplle, and Myntra.
+              Showing {filteredProducts.length} beauty products with stored multi-store offers. Confirm the exact variant and checkout total at the retailer before buying.
             </p>
           </div>
 
@@ -229,7 +229,7 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="🔍 Search product name, brand, category, or ingredients (e.g. Niacinamide, Sunscreen, Cetaphil, Ruby Woo)..."
+              placeholder="Search product name, brand, category, or ingredients (e.g. Niacinamide, Sunscreen, Cetaphil, Ruby Woo)..."
               className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-ivory-100 border border-rose-200 text-xs sm:text-sm text-espresso-800 placeholder-espresso-400 focus:outline-hidden focus:border-rose-400 focus:bg-white transition-all"
             />
             {searchQuery && (
@@ -308,11 +308,11 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-rose-200 bg-ivory-50 text-espresso-800 font-medium focus:outline-hidden focus:border-rose-400 cursor-pointer"
               >
-                <option value="featured">✨ Featured</option>
-                <option value="price-asc">💵 Price: Low to High</option>
-                <option value="price-desc">💎 Price: High to Low</option>
-                <option value="name-asc">🔤 Name: A to Z</option>
-                <option value="best-deal">🔥 Best Deal Score</option>
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: Low to High</option>
+                <option value="price-desc">Price: High to Low</option>
+                <option value="name-asc">Name: A to Z</option>
+                <option value="best-deal">Best Deal Score</option>
                 <option value="rating">★ Highest Rated</option>
               </select>
             </div>

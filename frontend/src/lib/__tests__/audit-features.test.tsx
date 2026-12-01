@@ -296,6 +296,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       ...PRODUCTS_DATA[0],
       price: 500,
       originalPrice: 400,
+      dealExpiresAt: undefined,
     };
 
     render(

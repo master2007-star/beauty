@@ -4,9 +4,17 @@ import { motion } from 'framer-motion';
 import { Heart, Star, Sparkles, Scale, Info, Bell, Crown } from 'lucide-react';
 import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
+import { ThreeDTilt } from './ThreeDTilt';
 import { OfficialProductLink } from './OfficialProductLink';
 import { usePriceTracker } from '../hooks/usePriceTracker';
-import { computePricePerUnit, computeVerifiedDiscount, formatINR, sanitizePrice } from '../lib/validation';
+import {
+  computePricePerUnit,
+  computeVerifiedDiscount,
+  formatINR,
+  formatObservationDate,
+  normalizeAvailability,
+  sanitizePrice,
+} from '../lib/validation';
 
 interface ProductCardProps {
   product: Product;
@@ -32,26 +40,47 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const targetPrice = getTargetPrice(product.id);
   const targetReached = isTargetReached(product.id);
 
-  // Find lowest in-stock valid price store
-  const validOffers = product.storeOffers.filter((o) => sanitizePrice(o.price) !== null);
-  const lowestOffer =
-    validOffers.reduce(
-      (min, o) => ((sanitizePrice(o.price) ?? Infinity) < (sanitizePrice(min?.price) ?? Infinity) ? o : min),
-      validOffers[0]
-    ) ?? product.storeOffers[0];
-  const discountCalc = computeVerifiedDiscount(product.price, product.originalPrice);
+  // Prefer in-stock, non-mismatched offers and compare by known total cost first.
+  const eligibleOffers = product.storeOffers.filter(
+    (offer) =>
+      sanitizePrice(offer.price) !== null &&
+      offer.inStock &&
+      offer.matchClassification !== 'incompatible_mismatch'
+  );
+  const offerTotal = (offer: (typeof eligibleOffers)[number]) =>
+    sanitizePrice(offer.totalCost) ?? sanitizePrice(offer.price) ?? Infinity;
+  const lowestOffer = [...eligibleOffers].sort((a, b) => offerTotal(a) - offerTotal(b))[0];
+  const displayPrice = sanitizePrice(lowestOffer?.price) ?? sanitizePrice(product.price);
+  const displayMrp = sanitizePrice(lowestOffer?.originalPrice) ?? sanitizePrice(product.originalPrice);
+  const discountCalc = computeVerifiedDiscount(displayPrice, displayMrp);
   const savingsAmount = discountCalc?.amount ?? 0;
   const savingsPct = discountCalc?.percent ?? 0;
-  const unitPrice = computePricePerUnit(product.price, product.quantity);
+  const unitPrice = computePricePerUnit(displayPrice, product.quantity);
+  const isVerifiedOffer =
+    lowestOffer?.verificationStatus === 'verified_live' && lowestOffer?.matchClassification === 'verified_match';
+  const availability = lowestOffer
+    ? normalizeAvailability(lowestOffer.inStock, lowestOffer.stockStatus)
+    : null;
+  const checkedDate = lowestOffer ? formatObservationDate(lowestOffer.lastUpdated) : 'Date unavailable';
+  const shippingLabel = !lowestOffer
+    ? 'Check retailer'
+    : sanitizePrice(lowestOffer.totalCost) !== null
+      ? `Total ${formatINR(lowestOffer.totalCost)}`
+      : lowestOffer.isShippingDisclosed === false || lowestOffer.shippingFee === null
+        ? 'Shipping at checkout'
+        : lowestOffer.shippingFee === 0
+          ? 'Free delivery'
+          : `+ ${formatINR(lowestOffer.shippingFee)} shipping`;
   const hasAlternative = Boolean(product.dupeId);
   const productUrl = `/product/${product.slug || product.id}`;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.4 }}
+      initial={{ opacity: 0, y: 22, rotateX: 7 }}
+      whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+      viewport={{ once: true, margin: '-30px' }}
+      transition={{ duration: 0.45 }}
+      style={{ transformPerspective: 1100 }}
       className={`group relative rounded-3xl glass-surface ${
         targetReached
           ? 'border-forest-400 ring-2 ring-lime-400/60 shadow-glow-champagne'
@@ -60,14 +89,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       {/* Top Media Area */}
       <div className="relative aspect-[4/3] w-full bg-ivory-100 overflow-hidden">
-        <Link to={productUrl} className="block w-full h-full">
-          <ProductImage
-            src={product.image}
-            alt={product.name}
-            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
-          />
-        </Link>
+        <ThreeDTilt intensity={3.5} className="h-full w-full">
+          <Link to={productUrl} className="block w-full h-full">
+            <ProductImage
+              src={product.image}
+              alt={product.name}
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+              loading="lazy"
+            />
+          </Link>
+        </ThreeDTilt>
 
         {/* Target Reached Glowing Celebratory Pill */}
         {targetReached && targetPrice && (
@@ -210,18 +241,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-[11px] text-olive-600 block font-normal">
-                {lowestOffer?.sourceType === 'verified_live' || lowestOffer?.sourceType === 'live'
-                  ? 'Verified lowest price'
-                  : 'Lowest stored offer'}
+                {isVerifiedOffer ? 'Verified lowest price' : 'Lowest stored offer'}
                 {unitPrice ? ` · ${unitPrice.formatted}` : ''}
               </span>
               <div className="flex items-baseline space-x-2">
                 <span className="text-xl font-extrabold text-espresso-900 font-mono tabular-nums">
-                  {formatINR(product.price)}
+                  {formatINR(displayPrice)}
                 </span>
-                {discountCalc && product.originalPrice && (
+                {discountCalc && displayMrp && (
                   <span className="text-xs text-espresso-400 line-through font-mono tabular-nums">
-                    {formatINR(product.originalPrice)}
+                    {formatINR(displayMrp)}
                   </span>
                 )}
               </div>
@@ -252,13 +281,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   Lowest on <strong>{lowestOffer.storeName}</strong>
                 </span>
               </span>
-              <span className="text-sage-700 font-medium">
-                {lowestOffer.isShippingDisclosed === false
-                  ? 'Shipping at checkout'
-                  : lowestOffer.shippingFee === 0
-                  ? 'Free Delivery'
-                  : 'Shipping extra'}
-              </span>
+              <span className="text-sage-700 font-medium">{shippingLabel}</span>
+            </div>
+          )}
+
+          {lowestOffer && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-espresso-500">
+              <span>{product.quantity}</span>
+              <span aria-hidden="true">·</span>
+              <span>{availability?.label ?? 'Availability unknown'}</span>
+              <span aria-hidden="true">·</span>
+              <span>{checkedDate === 'Date unavailable' ? 'Checked date unavailable' : `Checked ${checkedDate}`}</span>
             </div>
           )}
 

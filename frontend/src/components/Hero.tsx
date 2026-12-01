@@ -1,15 +1,19 @@
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useMemo, useRef } from 'react';
+import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
   Search,
   Sparkles,
   ArrowDown,
   ExternalLink,
+  ShieldCheck,
+  Truck,
+  CalendarCheck,
 } from 'lucide-react';
 import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
+import { ThreeDTilt } from './ThreeDTilt';
 import { useCatalogue } from '../hooks/useCatalogue';
-import { computeVerifiedDiscount, formatINR } from '../lib/validation';
+import { computeVerifiedDiscount, formatINR, formatObservationDate, sanitizePrice } from '../lib/validation';
 
 interface HeroProps {
   spotlight: Product;
@@ -31,6 +35,22 @@ export const Hero: React.FC<HeroProps> = ({
   const [searchInput, setSearchInput] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const { products: PRODUCTS_DATA } = useCatalogue();
+  const sectionRef = useRef<HTMLElement>(null);
+  const shouldReduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end start'],
+  });
+  const ambientY = useTransform(scrollYProgress, [0, 1], [0, shouldReduceMotion ? 0 : 90]);
+  const spotlightY = useTransform(scrollYProgress, [0, 1], [0, shouldReduceMotion ? 0 : -46]);
+  const spotlightRotate = useTransform(scrollYProgress, [0, 1], [0, shouldReduceMotion ? 0 : -2.5]);
+
+  const spotlightOffer = useMemo(() => {
+    const eligible = spotlight.storeOffers.filter(
+      (offer) => sanitizePrice(offer.price) !== null && offer.inStock && offer.matchClassification !== 'incompatible_mismatch'
+    );
+    return eligible.sort((a, b) => (a.totalCost ?? a.price) - (b.totalCost ?? b.price))[0];
+  }, [spotlight]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,13 +94,13 @@ export const Hero: React.FC<HeroProps> = ({
   ];
 
   return (
-    <section id="hero" className="relative pt-10 pb-16 sm:pt-14 sm:pb-20 overflow-hidden">
+    <section ref={sectionRef} id="hero" className="relative pt-10 pb-16 sm:pt-14 sm:pb-20 overflow-hidden">
       {/* Watermelon & Lime ambient lighting accents */}
-      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[520px] pointer-events-none opacity-50">
+      <motion.div style={{ y: ambientY }} className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[520px] pointer-events-none opacity-50">
         <div className="absolute top-6 left-8 w-96 h-96 rounded-full bg-watermelon-300/35 blur-3xl" />
         <div className="absolute top-20 right-10 w-80 h-80 rounded-full bg-lime-300/40 blur-3xl" />
         <div className="absolute bottom-6 left-1/3 w-72 h-72 rounded-full bg-watermelon-200/35 blur-3xl" />
-      </div>
+      </motion.div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -117,9 +137,9 @@ export const Hero: React.FC<HeroProps> = ({
               transition={{ duration: 0.6, delay: 0.16 }}
               className="text-base sm:text-lg text-forest-800 max-w-xl mx-auto md:mx-0 font-normal leading-relaxed"
             >
-              Compare live INR prices across{' '}
+              Compare INR prices across{' '}
               <strong className="text-forest-950 font-semibold">Nykaa, Tira Beauty, Purplle, Myntra, Amazon India, Flipkart &amp; Blinkit</strong>
-              — for skincare, makeup, haircare &amp; fragrance.
+              — with exact variant, shipping, and last-checked context where available.
             </motion.p>
 
             {/* Unified Seamless Rounded Beauty Search Bar (single continuous container) */}
@@ -326,6 +346,24 @@ export const Hero: React.FC<HeroProps> = ({
                 Myntra
               </span>
             </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.58 }}
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2 max-w-xl mx-auto md:mx-0"
+            >
+              {[
+                { icon: ShieldCheck, label: 'Exact variant first' },
+                { icon: Truck, label: 'Shipping shown separately' },
+                { icon: CalendarCheck, label: 'Checked date when available' },
+              ].map(({ icon: Icon, label }) => (
+                <div key={label} className="pw-chip rounded-2xl px-3 py-2 flex items-center gap-2 text-[11px] font-semibold text-forest-800">
+                  <Icon className="w-4 h-4 text-watermelon-500 shrink-0" />
+                  <span>{label}</span>
+                </div>
+              ))}
+            </motion.div>
           </div>
 
           {/* Right Column: Editorial Hero Campaign Visual */}
@@ -334,13 +372,23 @@ export const Hero: React.FC<HeroProps> = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.9, delay: 0.2 }}
-              className="relative mx-auto max-w-md md:max-w-none"
+              style={{ y: spotlightY, rotate: spotlightRotate }}
+              className="relative mx-auto max-w-md md:max-w-none pw-perspective"
             >
               {/* Outer decorative border frame */}
               <div className="absolute -inset-3 rounded-3xl border border-champagne-300/40 transform rotate-1 pointer-events-none" />
 
+              <div className="pw-chip pw-depth-2 absolute -left-3 top-8 z-20 hidden sm:flex items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-bold text-forest-900">
+                <ShieldCheck className="w-4 h-4 text-forest-700" />
+                Variant matched
+              </div>
+              <div className="pw-chip pw-depth-1 absolute -right-2 bottom-24 z-20 hidden sm:flex items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-bold text-forest-900">
+                <Truck className="w-4 h-4 text-watermelon-500" />
+                Total before checkout
+              </div>
+
               {/* Main campaign image card */}
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-rose-200/60 bg-white">
+              <ThreeDTilt intensity={5} className="relative rounded-3xl overflow-hidden shadow-2xl border border-rose-200/60 bg-white">
                 <ProductImage
                   compact
                   loading="eager"
@@ -365,6 +413,11 @@ export const Hero: React.FC<HeroProps> = ({
                           ? `Lowest Stored: ${formatINR(spotlight.price)}`
                           : 'Price unavailable'}
                       </p>
+                      {spotlightOffer && (
+                        <p className="text-[11px] text-espresso-500 font-medium">
+                          {spotlightOffer.storeName} · {spotlight.quantity} · {formatObservationDate(spotlightOffer.lastUpdated)}
+                        </p>
+                      )}
                     </div>
 
                     <div className="text-right shrink-0">
@@ -380,7 +433,7 @@ export const Hero: React.FC<HeroProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
+              </ThreeDTilt>
             </motion.div>
           </div>
         </div>
