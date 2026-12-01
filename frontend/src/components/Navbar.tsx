@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Sparkles, Heart, Search, Menu, X, Bell, User as UserIcon, LogOut, ScanBarcode, Bot } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
 
 import type { ProductCategory } from '../types';
@@ -40,6 +40,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { user, openAuthModal, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { scrollYProgress } = useScroll();
+  const scrollProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.4 });
 
   useEffect(() => {
     const header = headerRef.current;
@@ -361,6 +363,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
         </div>
+        <motion.div
+          aria-hidden="true"
+          className="max-w-7xl mx-auto mt-1 h-0.5 rounded-full bg-gradient-to-r from-watermelon-500 via-watermelon-400 to-lime-400 origin-left"
+          style={{ scaleX: scrollProgress }}
+        />
       </header>
 
       {/* Mobile Drawer Menu */}
