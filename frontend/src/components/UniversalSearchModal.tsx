@@ -79,29 +79,51 @@ function asProduct(item: WorkerSearchProduct): Product {
   const intent = detectQueryIntent(`${query} ${item.category}`);
   const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
 
-  const categoryStores = getRetailersForCategory(intent.category).slice(0, 6);
-  const storeNames = item.availableStores.length > 0 ? item.availableStores : categoryStores.map((s) => s.name);
-
-  const offers: RetailerOffer[] = storeNames.map((storeName, idx) => {
-    const reg = registerDiscoveredRetailer(item.productUrl || '', storeName, intent.category);
-    const searchUrl = reg?.searchUrlTemplate
-      ? reg.searchUrlTemplate(query)
-      : `https://www.amazon.in/s?k=${encodeURIComponent(query)}`;
-    const hasPrice = idx === 0 && item.lowestPrice && item.lowestPrice > 0;
+  const offers: RetailerOffer[] = (item.offers || []).map((offer) => {
+    const reg = registerDiscoveredRetailer(offer.url || '', offer.retailer, intent.category);
     return {
+      storeId: reg?.id || offer.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      storeName: offer.retailer,
+      retailerDomain: reg?.domain,
+      title: offer.title,
+      price: offer.price,
+      originalPrice: offer.mrp && offer.mrp > offer.price ? offer.mrp : undefined,
+      shippingFee: null,
+      isShippingDisclosed: false,
+      deliveryDays: 'Check retailer',
+      inStock: offer.inStock,
+      stockStatus: offer.inStock ? 'In Stock' : 'Out of Stock',
+      purchaseUrl: offer.url,
+      sourceType: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached',
+      verificationStatus: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached_live',
+      matchClassification: offer.matchClassification,
+      lastUpdated: new Date().toISOString(),
+    };
+  });
+  if (!offers.length && item.productUrl && item.lowestPrice && item.lowestPrice > 0) {
+    const storeName = item.availableStores[0] || 'Retailer';
+    const reg = registerDiscoveredRetailer(item.productUrl, storeName, intent.category);
+    offers.push({
       storeId: reg?.id || storeName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       storeName,
       retailerDomain: reg?.domain,
-      price: hasPrice ? item.lowestPrice! : 0,
-      originalPrice: hasPrice && item.mrp && item.mrp > 0 ? item.mrp : undefined,
+      title,
+      price: item.lowestPrice,
+      originalPrice: item.mrp && item.mrp > item.lowestPrice ? item.mrp : undefined,
       shippingFee: null,
+      isShippingDisclosed: false,
       deliveryDays: 'Check retailer',
-      inStock: Boolean(hasPrice),
-      purchaseUrl: idx === 0 && item.productUrl ? item.productUrl : searchUrl,
-      sourceType: hasPrice ? (item.source === 'live' ? 'verified_live' : 'cached') : 'unavailable',
-      lastUpdated: hasPrice ? new Date().toISOString() : 'Not indexed',
-    };
-  });
+      inStock: true,
+      stockStatus: 'In Stock',
+      purchaseUrl: item.productUrl,
+      sourceType: 'cached',
+      verificationStatus: 'cached_live',
+      matchClassification: 'possible_match',
+      lastUpdated: new Date().toISOString(),
+    });
+  }
+  const verifiedOffers = offers.filter((offer) => offer.matchClassification === 'verified_match' && offer.inStock && offer.price > 0);
+  const displayPrice = verifiedOffers.length ? Math.min(...verifiedOffers.map((offer) => offer.price)) : 0;
 
   return {
     id: slugId,
@@ -111,13 +133,13 @@ function asProduct(item: WorkerSearchProduct): Product {
     brandTier: 'Premium',
     category: intent.category,
     subcategory: intent.subcategory,
-    quantity: intent.specs.size || 'Standard',
-    price: item.lowestPrice && item.lowestPrice > 0 ? item.lowestPrice : 0,
-    originalPrice: item.mrp && item.mrp > 0 ? item.mrp : undefined,
+    quantity: item.quantity || intent.specs.size || 'Standard',
+    price: displayPrice,
+    originalPrice: displayPrice && item.mrp && item.mrp > displayPrice ? item.mrp : undefined,
     image: item.imageUrl || '',
     officialUrl: item.productUrl || undefined,
     officialUrlKind: item.productUrl ? 'retailer' : undefined,
-    priceStatus: item.lowestPrice && item.lowestPrice > 0 ? (item.source === 'live' ? 'live' : 'unavailable') : 'unavailable',
+    priceStatus: displayPrice ? (verifiedOffers.some((offer) => offer.sourceType === 'verified_live') ? 'live' : 'cached') : 'unavailable',
     description: `Compare Indian retailer listings for ${query} in INR. Confirm exact variant, seller, and delivery with the retailer.`,
     keyIngredients: [],
     howToUse: {
@@ -287,7 +309,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
       const existing = rows.find((row) => sameProduct(row.product, product));
       const stores = [...new Set([...(remote.availableStores || []), ...(existing?.stores || [])])];
       if (existing) {
-        const apiPrice = remote.lowestPrice && remote.lowestPrice > 0 ? remote.lowestPrice : null;
+        const apiPrice = product.price > 0 ? product.price : null;
         const localPrice = existing.product.price > 0 ? existing.product.price : null;
         const lowest = apiPrice && localPrice ? Math.min(apiPrice, localPrice) : apiPrice || localPrice || 0;
         existing.product = {
@@ -296,7 +318,8 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
           originalPrice: remote.mrp && remote.mrp > lowest ? remote.mrp : existing.product.originalPrice,
           image: existing.product.image || remote.imageUrl || '',
           officialUrl: remote.productUrl || existing.product.officialUrl,
-          priceStatus: remote.source === 'live' ? 'live' : existing.product.priceStatus,
+          priceStatus: product.priceStatus === 'live' ? 'live' : existing.product.priceStatus,
+          storeOffers: product.storeOffers.length ? product.storeOffers : existing.product.storeOffers,
         };
         existing.stores = stores;
         existing.source = remote.source === 'live' ? 'Live store search' : existing.source;

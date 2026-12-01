@@ -63,4 +63,23 @@ describe('matching.ts — Exact Product Matching Engine', () => {
     const niacinamideMatches = searchProductsLocal(PRODUCTS_DATA, 'Minimalist Niacinamide');
     expect(niacinamideMatches[0]?.id).toBe('prod-03');
   });
+
+  it('keeps generic sunscreen search to sunscreen products only', () => {
+    const sunscreens = searchProductsLocal(PRODUCTS_DATA, 'sunscreen');
+    expect(sunscreens.length).toBeGreaterThan(0);
+    expect(sunscreens.every((p) => /sunscreen|spf/i.test(`${p.name} ${p.subcategory}`))).toBe(true);
+  });
+
+  it('does not verify ID-only or search-link offers without exact variant evidence', () => {
+    const idOnly = evaluateProductMatch(dotAndKeySunscreen, { productId: 'prod-01' });
+    expect(idOnly.verdict).toBe('possible_match');
+
+    const searchLink = evaluateProductMatch(dotAndKeySunscreen, {
+      brand: 'Dot & Key',
+      name: 'Watermelon Cooling Sunscreen SPF 50+ PA++++',
+      quantity: dotAndKeySunscreen.quantity,
+      url: 'https://www.amazon.in/s?k=Dot+Key+Sunscreen',
+    });
+    expect(searchLink.verdict).toBe('possible_match');
+  });
 });

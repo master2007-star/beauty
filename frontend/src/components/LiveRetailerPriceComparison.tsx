@@ -228,15 +228,23 @@ export function LiveRetailerPriceComparison({
       list = list.filter((o) => storeKey(o.storeName) === retailerFilter);
     }
 
+    const eligible = (offer: RetailerOffer) =>
+      offer.matchClassification === 'verified_match' &&
+      offer.inStock &&
+      sanitizePrice(offer.price) !== null &&
+      isDirectProductUrl(sanitizeExternalUrl(getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl)));
     return list.sort((a, b) => {
+      const aEligible = eligible(a);
+      const bEligible = eligible(b);
+      if (aEligible !== bEligible) return aEligible ? -1 : 1;
       const aValid = sanitizePrice(a.price) !== null && a.inStock;
       const bValid = sanitizePrice(b.price) !== null && b.inStock;
       if (aValid !== bValid) return aValid ? -1 : 1;
-      const aP = sanitizePrice(a.price) ?? Infinity;
-      const bP = sanitizePrice(b.price) ?? Infinity;
+      const aP = sanitizePrice(a.totalCost ?? a.price) ?? Infinity;
+      const bP = sanitizePrice(b.totalCost ?? b.price) ?? Infinity;
       return sortOrder === 'price-asc' ? aP - bP : bP - aP;
     });
-  }, [fallbackOffers, storedObservations, workerOffers, inStockOnly, retailerFilter, sortOrder]);
+  }, [fallbackOffers, storedObservations, workerOffers, inStockOnly, retailerFilter, sortOrder, brand, productName]);
 
   const allRetailerOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -247,13 +255,17 @@ export function LiveRetailerPriceComparison({
   }, [fallbackOffers, workerOffers]);
 
   const validOffers = offers.filter(
-    (offer) => offer.inStock && sanitizePrice(offer.price) !== null
+    (offer) =>
+      offer.inStock &&
+      sanitizePrice(offer.price) !== null &&
+      offer.matchClassification === 'verified_match' &&
+      isDirectProductUrl(sanitizeExternalUrl(getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl)))
   );
   const best = validOffers.length
-    ? validOffers.reduce((min, o) => ((sanitizePrice(o.price) ?? Infinity) < (sanitizePrice(min.price) ?? Infinity) ? o : min), validOffers[0])
+    ? validOffers.reduce((min, o) => ((sanitizePrice(o.totalCost ?? o.price) ?? Infinity) < (sanitizePrice(min.totalCost ?? min.price) ?? Infinity) ? o : min), validOffers[0])
     : undefined;
   const highest = validOffers.length
-    ? Math.max(...validOffers.map((offer) => sanitizePrice(offer.price) ?? 0))
+    ? Math.max(...validOffers.map((offer) => sanitizePrice(offer.totalCost ?? offer.price) ?? 0))
     : 0;
 
   const blockedRetailers = retailerStatuses.filter((s) => s.status !== 'retrieved');
@@ -441,6 +453,12 @@ export function LiveRetailerPriceComparison({
         </div>
       )}
 
+      {!best && offers.length > 0 && (
+        <div className="rounded-2xl border border-watermelon-200 bg-watermelon-50 px-4 py-3 text-xs text-watermelon-800">
+          No verified exact-variant offer yet. Possible matches are shown below for retailer checking and are not used as the best price.
+        </div>
+      )}
+
       {!offers.length && (
         <div className="glass-surface rounded-3xl p-8 text-center text-sm text-forest-700">
           <Store className="mx-auto mb-2 h-5 w-5 text-watermelon-500" />
@@ -461,7 +479,9 @@ export function LiveRetailerPriceComparison({
             Boolean(best) &&
             storeKey(best!.storeName) === storeKey(offer.storeName) &&
             offer.inStock &&
-            cleanPrice !== null;
+            cleanPrice !== null &&
+            offer.matchClassification === 'verified_match' &&
+            isDirect;
 
           const sourceInfo = classifySourceType(
             offer.sourceType === 'manually_curated' ? 'user_entered' : offer.sourceType
@@ -492,6 +512,9 @@ export function LiveRetailerPriceComparison({
                   )}
                   <span className="rounded-full border border-watermelon-200/80 bg-cream px-2.5 py-0.5 text-[10px] font-semibold text-forest-800">
                     {sourceInfo.label}
+                  </span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${offer.matchClassification === 'verified_match' && isDirect ? 'bg-lime-100 text-forest-800' : 'bg-watermelon-50 text-watermelon-700'}`}>
+                    {offer.matchClassification === 'verified_match' && isDirect ? 'Exact variant match' : 'Possible match — check variant'}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
