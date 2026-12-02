@@ -13,7 +13,7 @@ import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
 import { ThreeDTilt } from './ThreeDTilt';
 import { useCatalogue } from '../hooks/useCatalogue';
-import { computeVerifiedDiscount, formatINR, formatObservationDate, sanitizePrice } from '../lib/validation';
+import { computeVerifiedDiscount, formatINR, formatObservationDate, getVerifiedLowestOffer } from '../lib/validation';
 
 interface HeroProps {
   spotlight: Product;
@@ -45,12 +45,7 @@ export const Hero: React.FC<HeroProps> = ({
   const spotlightY = useTransform(scrollYProgress, [0, 1], [0, shouldReduceMotion ? 0 : -46]);
   const spotlightRotate = useTransform(scrollYProgress, [0, 1], [0, shouldReduceMotion ? 0 : -2.5]);
 
-  const spotlightOffer = useMemo(() => {
-    const eligible = spotlight.storeOffers.filter(
-      (offer) => sanitizePrice(offer.price) !== null && offer.inStock && offer.matchClassification !== 'incompatible_mismatch'
-    );
-    return eligible.sort((a, b) => (a.totalCost ?? a.price) - (b.totalCost ?? b.price))[0];
-  }, [spotlight]);
+  const spotlightOffer = useMemo(() => getVerifiedLowestOffer(spotlight.storeOffers), [spotlight]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,10 +220,7 @@ export const Hero: React.FC<HeroProps> = ({
                           Instant Catalog Matches
                         </span>
                         {heroMatches.map((p) => {
-                          const lowest = p.storeOffers.reduce(
-                            (min, o) => (o.price < min.price ? o : min),
-                            p.storeOffers[0]
-                          );
+                          const lowest = getVerifiedLowestOffer(p.storeOffers);
                           return (
                             <div
                               key={p.id}
@@ -256,7 +248,7 @@ export const Hero: React.FC<HeroProps> = ({
                               </div>
                               <div className="text-right shrink-0 pl-3">
                                 <span className="text-sm font-extrabold text-espresso-950 font-mono tabular-nums block">
-                                  {formatINR(p.price)}
+                                  {lowest ? formatINR(lowest.price) : 'Check live price'}
                                 </span>
                                 {lowest && (
                                   <span className="text-[10px] text-emerald-700 font-semibold block">
@@ -380,7 +372,7 @@ export const Hero: React.FC<HeroProps> = ({
 
               <div className="pw-chip pw-depth-2 absolute -left-3 top-8 z-20 hidden sm:flex items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-bold text-forest-900">
                 <ShieldCheck className="w-4 h-4 text-forest-700" />
-                Variant matched
+                Variant checked live
               </div>
               <div className="pw-chip pw-depth-1 absolute -right-2 bottom-24 z-20 hidden sm:flex items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-bold text-forest-900">
                 <Truck className="w-4 h-4 text-watermelon-500" />
@@ -409,9 +401,9 @@ export const Hero: React.FC<HeroProps> = ({
                         {spotlight.name}
                       </h4>
                       <p className="text-xs text-espresso-600 font-medium price-numeric">
-                        {spotlight.price > 0
-                          ? `Lowest Stored: ${formatINR(spotlight.price)}`
-                          : 'Price unavailable'}
+                        {spotlightOffer
+                          ? `Verified live price: ${formatINR(spotlightOffer.price)}`
+                          : 'Live price check on product page'}
                       </p>
                       {spotlightOffer && (
                         <p className="text-[11px] text-espresso-500 font-medium">
@@ -424,8 +416,8 @@ export const Hero: React.FC<HeroProps> = ({
                       <span className="inline-block bg-rose-500 hover:bg-rose-600 text-ivory text-xs font-bold px-3 py-1.5 rounded-full shadow-xs transition-colors">
                         {(() => {
                           const disc = computeVerifiedDiscount(
-                            spotlight.price,
-                            spotlight.originalPrice
+                            spotlightOffer?.price,
+                            spotlightOffer?.originalPrice
                           );
                           return disc ? `Save ${disc.percent}%` : 'View Deal';
                         })()}

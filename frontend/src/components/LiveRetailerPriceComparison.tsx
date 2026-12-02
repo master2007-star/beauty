@@ -64,6 +64,7 @@ export function LiveRetailerPriceComparison({
   const {
     liveUpdatedLabel,
     recordObservation,
+    recordVerifiedOffers,
     observationVersion,
     syncLocalSnapshot,
     isSyncingSnapshot,
@@ -113,25 +114,26 @@ export function LiveRetailerPriceComparison({
         if (signal?.aborted || reqId !== requestSeqRef.current) return;
 
         setWorkerOffers(res.offers);
+        if (productId) void recordVerifiedOffers(productId, res.offers);
         setRetailerStatuses(res.retailerStatuses);
         const cacheNote = res.fromCache ? ' (cached)' : '';
         setWorkerStatusMsg(
           res.rejectedCount > 0
-            ? `Retrieved ${res.offers.length} verified Indian retailer offers${cacheNote} (${res.rejectedCount} mismatched offers filtered out).`
+            ? `Retrieved ${res.offers.length} Indian retailer offers${cacheNote} (${res.rejectedCount} mismatched offers filtered out).`
             : res.offers.length > 0
               ? `Retrieved ${res.offers.length} Indian retailer offers${cacheNote}.`
-              : 'No additional live retailer offers returned; showing verified local observations.'
+              : 'No additional live retailer offers returned; showing local catalogue observations.'
         );
       } catch {
         if (signal?.aborted || reqId !== requestSeqRef.current) return;
-        setWorkerStatusMsg('Live Worker sync unavailable; displaying verified local observations.');
+        setWorkerStatusMsg('Live Worker sync unavailable; displaying local catalogue observations.');
       } finally {
         if (!signal?.aborted && reqId === requestSeqRef.current) {
           setIsSyncingWorker(false);
         }
       }
     },
-    [brand, product, productId, productName, targetVariant]
+    [brand, product, productId, productName, recordVerifiedOffers, targetVariant]
   );
 
   // Restore automatic live price retrieval on mount/product change (with 5-min cache & abort cleanup)

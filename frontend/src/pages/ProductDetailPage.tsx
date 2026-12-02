@@ -24,7 +24,7 @@ import { LiveRetailerPriceComparison } from '../components/LiveRetailerPriceComp
 import { PriceHistoryPanel } from '../components/PriceHistoryPanel';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
-import { computePricePerUnit, computeVerifiedDiscount, formatINR } from '../lib/validation';
+import { computePricePerUnit, computeVerifiedDiscount, formatINR, getVerifiedLowestOffer } from '../lib/validation';
 import type { Product } from '../types';
 
 const BeautyAssistantDrawer = lazy(() =>
@@ -107,8 +107,11 @@ export const ProductDetailPage: React.FC = () => {
   );
 
   const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
-  const hasVerifiedLivePrice = product.priceStatus === 'live' || product.storeOffers.some((offer) => (offer.sourceType === 'live' || offer.sourceType === 'verified_live') && offer.price > 0);
-  const hasLiveInStockPrice = product.storeOffers.some((offer) => (offer.sourceType === 'live' || offer.sourceType === 'verified_live') && offer.inStock && offer.price > 0);
+  const verifiedOffer = getVerifiedLowestOffer(product.storeOffers);
+  const hasVerifiedLivePrice = Boolean(verifiedOffer);
+  const hasLiveInStockPrice = hasVerifiedLivePrice;
+  const displayPrice = verifiedOffer?.price ?? 0;
+  const displayMrp = verifiedOffer?.originalPrice;
   const isTracked = isTracking(product.id);
   const trackingRecord = getTrackedRecord(product.id);
   const wishlisted = isWishlisted(product.id);
@@ -236,32 +239,32 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Price Box */}
             <div className="bg-white p-5 rounded-3xl border border-rose-200/80 shadow-soft-lift space-y-3">
-              {isTracked && trackingRecord?.targetPrice && hasLiveInStockPrice && product.price > 0 && product.price <= trackingRecord.targetPrice && (
+              {isTracked && trackingRecord?.targetPrice && hasLiveInStockPrice && displayPrice > 0 && displayPrice <= trackingRecord.targetPrice && (
                 <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-white border border-emerald-300 flex items-center justify-between text-xs text-emerald-950 shadow-xs">
                   <div className="flex items-center space-x-2">
                     <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
                     <span className="price-numeric">
-                      <strong>Price Drop Hit! Target Reached:</strong> Current lowest {formatINR(product.price)} meets your alert threshold of {formatINR(trackingRecord.targetPrice)}.
+                      <strong>Price Drop Hit! Target Reached:</strong> Current verified price {formatINR(displayPrice)} meets your alert threshold of {formatINR(trackingRecord.targetPrice)}.
                     </span>
                   </div>
                 </div>
               )}
 
               <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
-                {product.price > 0 ? hasVerifiedLivePrice ? `Live retailer quote${computePricePerUnit(product.price, product.quantity)?.formatted ? ` · ${computePricePerUnit(product.price, product.quantity)?.formatted}` : ''}` : product.priceStatus === 'discovery' ? 'Indexed price · not verified' : product.priceStatus === 'cached' ? 'Cached snapshot price' : 'Catalogue sample price' : 'Price not verified yet'}
+                {displayPrice > 0 ? `Verified live price${computePricePerUnit(displayPrice, product.quantity)?.formatted ? ` · ${computePricePerUnit(displayPrice, product.quantity)?.formatted}` : ''}` : 'Price not verified yet'}
               </span>
 
-              {product.price > 0 ? (() => {
-                const discount = hasVerifiedLivePrice ? computeVerifiedDiscount(product.price, product.originalPrice) : null;
+              {displayPrice > 0 ? (() => {
+                const discount = hasVerifiedLivePrice ? computeVerifiedDiscount(displayPrice, displayMrp) : null;
                 return (
                   <div className="flex items-baseline space-x-3">
                     <span className="text-3xl sm:text-4xl price-numeric font-extrabold text-olive-950">
-                      {formatINR(product.price)}
+                      {formatINR(displayPrice)}
                     </span>
 
-                    {discount && product.originalPrice && (
+                    {discount && displayMrp && (
                       <span className="text-base price-numeric text-olive-500 line-through">
-                        {formatINR(product.originalPrice)}
+                        {formatINR(displayMrp)}
                       </span>
                     )}
 

@@ -245,7 +245,7 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
               {matchedProduct.brand} {matchedProduct.name}
             </p>
             <p className="price-numeric mt-0.5 text-xs text-olive-700">
-              {matchedProduct.quantity} · Lowest stored {formatINR(matchedProduct.price)}
+              {matchedProduct.quantity} · Verified live price {formatINR(matchedProduct.price)}
             </p>
             <Link
               to={`/product/${matchedProduct.slug || generateProductSlug(matchedProduct)}`}

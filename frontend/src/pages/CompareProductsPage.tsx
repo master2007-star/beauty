@@ -154,7 +154,7 @@ export function CompareProductsPage() {
 
         {[
           {
-            label: 'Lowest Stored Price',
+            label: 'Verified Live Price',
             valA: formatINR(productA.price),
             valB: formatINR(productB.price),
             mono: true,

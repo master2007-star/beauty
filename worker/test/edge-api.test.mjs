@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.ts';
-import { parsePrice, normalizeCompareResults, rankSearchProducts } from '../src/index.ts';
+import { extractPricesFromText, extractSizeText, parsePrice, normalizeCompareResults, rankSearchProducts } from '../src/index.ts';
 import { detectProductCategory, extractPublicProductMetadata, identifyRetailerFromUrl, isBlockedResponse, matchChunkToRetailer, unwrapGroundingRedirect } from '../src/retailers.ts';
 
 const snapshot = {
@@ -25,11 +25,17 @@ function installFetchMock() {
     if (url.includes('tirabeauty.com/ext/search')) return Response.json({ items: [
       { id: 'tira-dotkey', name: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', brand: { name: 'Dot & Key' }, slug: 'dot-key-watermelon-sunscreen-50-g', price: { effective: { min: 349 }, marked: { min: 595 } }, medias: [{ url: 'https://img.example/tira.jpg' }], sellable: true },
       { id: 'tira-minimalist', name: 'Minimalist Sunscreen SPF 50 PA++++ 50 g', brand: { name: 'Minimalist' }, slug: 'minimalist-sunscreen-spf-50-50-g', price: { effective: { min: 399 }, marked: { min: 545 } }, medias: [{ url: 'https://img.example/minimalist.jpg' }], sellable: true },
+      { id: 'tira-plum', name: 'Plum Green Tea Sunscreen SPF 50 50 g', brand: { name: 'Plum' }, slug: 'plum-sunscreen-spf-50-50-g', price: { effective: { min: 319 }, marked: { min: 499 } }, sellable: true },
+      { id: 'tira-aqualogica', name: 'Aqualogica Glow+ Dewy Sunscreen SPF 50 50 g', brand: { name: 'Aqualogica' }, slug: 'aqualogica-sunscreen-spf-50-50-g', price: { effective: { min: 329 }, marked: { min: 449 } }, sellable: true },
       { id: 'tira-lip', name: 'Dot & Key Gloss Boss Lip Tint', brand: { name: 'Dot & Key' }, slug: 'dot-key-lip-tint', price: { effective: { min: 299 }, marked: { min: 399 } }, sellable: true },
     ] });
     if (url.includes('nykaa.com/app-api/index.php/products/search')) return Response.json({ response: { products: [
       { id: 123, title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', brand: 'Dot & Key', final_price: 359, mrp: 595, imageUrl: 'https://img.example/nykaa.jpg', is_saleable: true },
-      { id: 124, title: 'Aqualogica Glow+ Dewy Sunscreen SPF 50 50 g', brand: 'Aqualogica', final_price: 329, mrp: 449, imageUrl: 'https://img.example/aqualogica.jpg', is_saleable: true },
+      { id: 124, title: 'The Derma Co 1% Hyaluronic Sunscreen SPF 50 50 g', brand: 'The Derma Co', final_price: 339, mrp: 499, imageUrl: 'https://img.example/dermaco.jpg', is_saleable: true },
+      { id: 125, title: 'WishCare Niacinamide Sunscreen SPF 50 50 g', brand: 'WishCare', final_price: 299, mrp: 399, imageUrl: 'https://img.example/wishcare.jpg', is_saleable: true },
+      { id: 126, title: 'Deconstruct Gel Sunscreen SPF 50 50 g', brand: 'Deconstruct', final_price: 349, mrp: 499, imageUrl: 'https://img.example/deconstruct.jpg', is_saleable: true },
+      { id: 127, title: 'Hyphen All I Need Sunscreen SPF 50 50 g', brand: 'Hyphen', final_price: 359, mrp: 549, imageUrl: 'https://img.example/hyphen.jpg', is_saleable: true },
+      { id: 128, title: 'Beauty of Joseon Relief Sun Sunscreen SPF 50 50 g', brand: 'Beauty of Joseon', final_price: 899, mrp: 1200, imageUrl: 'https://img.example/boj.jpg', is_saleable: true },
     ] } });
     return new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
   };
@@ -41,6 +47,12 @@ test('parses Indian currency and rejects zero or malformed prices', () => {
   assert.equal(parsePrice('Rs. 1.2k'), 1200);
   assert.equal(parsePrice('0'), null);
   assert.equal(parsePrice('not a price'), null);
+});
+
+test('extracts selling price separately from MRP and tolerates percent titles', () => {
+  assert.deepEqual(extractPricesFromText('Flipkart ₹445 ₹387 13% off'), { price: 387, mrp: 445 });
+  assert.deepEqual(extractPricesFromText('M.R.P. ₹595 Selling price ₹387'), { price: 387, mrp: 595 });
+  assert.equal(extractSizeText('The Derma Co 1% Hyaluronic Sunscreen 50 g'), '50 g');
 });
 
 test('ranks and deduplicates product search results', () => {
@@ -78,6 +90,19 @@ test('best price excludes possible snippet offers and wrong-size variants', () =
   assert.equal(result.results.some((offer) => offer.retailer === 'Purplle'), false);
 });
 
+test('best price excludes combo, cross-brand, and search-link offers', () => {
+  const result = normalizeCompareResults([
+    { retailer: 'Myntra', title: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', imageUrl: null, price: 387, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.myntra.com/face-sunscreen/dot--key/21404558/buy', source: 'live', evidence: 'product_page', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
+    { retailer: 'Nykaa', title: 'Dot & Key Watermelon Sunscreen Combo Pack of 2 50 g', imageUrl: null, price: 299, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/dot-key-combo/p/456', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
+    { retailer: 'Tira Beauty', title: 'Minimalist Sunscreen SPF 50 50 g', imageUrl: null, price: 249, mrp: 545, discountPercent: 0, inStock: true, url: 'https://www.tirabeauty.com/product/minimalist-sunscreen-50-g', source: 'live', evidence: 'retailer_api', brand: 'Minimalist', variantDetected: '50 g', updatedAt: '' },
+    { retailer: 'Amazon India', title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', imageUrl: null, price: 199, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.amazon.in/s?k=Dot+Key+Sunscreen', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
+  ], 'Dot & Key Watermelon Sunscreen', { brand: 'Dot & Key', variant: '50 g' });
+  assert.equal(result.bestPrice, 387);
+  assert.equal(result.results.some((offer) => offer.retailer === 'Nykaa'), false);
+  assert.equal(result.results.some((offer) => offer.retailer === 'Tira Beauty'), false);
+  assert.equal(result.results.find((offer) => offer.retailer === 'Amazon India')?.matchClassification, 'possible_match');
+});
+
 test('GET /api/search returns multiple catalog and live products with images', async () => {
   const restore = installFetchMock();
   try {
@@ -85,8 +110,8 @@ test('GET /api/search returns multiple catalog and live products with images', a
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.query, 'sunscreen');
-    assert.ok(body.total >= 3);
-    assert.ok(new Set(body.products.map((item) => item.brand)).size >= 3);
+    assert.ok(body.total >= 8);
+    assert.ok(new Set(body.products.map((item) => item.brand)).size >= 6);
     assert.ok(body.products.every((item) => /sunscreen|spf/i.test(item.title)));
     assert.ok(body.products.some((item) => item.imageUrl));
     assert.ok(body.products.every((item) => item.id && item.title && Array.isArray(item.availableStores)));

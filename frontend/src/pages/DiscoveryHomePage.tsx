@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 
 import { useCatalogue } from '../hooks/useCatalogue';
 import { CATEGORIES_DATA } from '../data/categories';
 import { searchProductsLocal } from '../lib/matching';
+import { convertWorkerSearchProduct, searchUniversalProducts } from '../lib/searchEngine';
 import { computeVerifiedDiscount, sanitizePrice } from '../lib/validation';
 import type { Product, ProductCategory, Subcategory } from '../types';
 
@@ -49,6 +50,31 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
   const [selectedSkinType, setSelectedSkinType] = useState<string | 'all'>('all');
   const [selectedBudget, setSelectedBudget] = useState<'all' | 'under-500' | '500-1000' | '1000-2500' | 'above-2500'>('all');
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'name-asc' | 'rating' | 'best-deal'>('featured');
+  const [remoteProducts, setRemoteProducts] = useState<Product[]>([]);
+  const [isRemoteSearching, setIsRemoteSearching] = useState(false);
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setIsRemoteSearching(true);
+      void searchUniversalProducts(query, { signal: controller.signal })
+        .then((rows) => {
+          if (!controller.signal.aborted) setRemoteProducts(rows.map(convertWorkerSearchProduct));
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setRemoteProducts([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsRemoteSearching(false);
+        });
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
 
   // Extract all distinct brands
   const allBrands = useMemo(() => {
@@ -69,9 +95,15 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
 
   // Filter & Sort Products
   const filteredProducts = useMemo(() => {
-    const basePool = searchQuery.trim()
+    const localPool = searchQuery.trim()
       ? searchProductsLocal(PRODUCTS_DATA, searchQuery)
       : PRODUCTS_DATA;
+    const basePool = searchQuery.trim()
+      ? [
+          ...localPool,
+          ...remoteProducts.filter((remote) => !localPool.some((local) => local.brand.toLowerCase() === remote.brand.toLowerCase() && local.name.toLowerCase() === remote.name.toLowerCase())),
+        ]
+      : localPool;
 
     return basePool.filter((product) => {
       if (activeCategory !== 'all' && product.category !== activeCategory) return false;
@@ -118,7 +150,7 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
       }
       return (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0);
     });
-  }, [PRODUCTS_DATA, activeCategory, activeSubcategory, selectedBrand, selectedStore, selectedSkinType, selectedBudget, searchQuery, sortBy]);
+  }, [PRODUCTS_DATA, remoteProducts, activeCategory, activeSubcategory, selectedBrand, selectedStore, selectedSkinType, selectedBudget, searchQuery, sortBy]);
 
   const bestDeals = useMemo(() => {
     return PRODUCTS_DATA.filter(
@@ -195,7 +227,7 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
               Product Discovery & Price Comparison
             </h2>
             <p className="text-espresso-600 text-xs sm:text-sm mt-1">
-              Showing {filteredProducts.length} beauty products with stored multi-store offers. Confirm the exact variant and checkout total at the retailer before buying.
+              Showing {filteredProducts.length} beauty products{isRemoteSearching ? ' · searching live retailers…' : ''}. Confirm the exact variant and checkout total at the retailer before buying.
             </p>
           </div>
 
@@ -437,7 +469,7 @@ export const DiscoveryHomePage: React.FC<DiscoveryHomePageProps> = ({
                 product={product}
                 isWishlisted={isWishlisted(product.id)}
                 onToggleWishlist={toggleWishlist}
-                onViewProduct={() => navigate(`/product/${product.slug || product.id}`)}
+                onViewProduct={() => { const route = product.slug || product.id; try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(product)); } catch { /* Route remains available. */ } navigate(`/product/${route}`, { state: { product, fromDiscovery: true } }); }}
                 onComparePrices={() => {
                   const route = product.slug || product.id;
                   try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(product)); } catch { /* Route state remains available. */ }

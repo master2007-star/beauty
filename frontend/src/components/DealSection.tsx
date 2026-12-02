@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Tag, Sparkles, ArrowRight, Heart } from 'lucide-react';
-import { computeVerifiedDiscount, formatINR, formatObservationDate, parseValidDate, sanitizePrice } from '../lib/validation';
+import { computeVerifiedDiscount, formatINR, formatObservationDate, getVerifiedLowestOffer, parseValidDate, sanitizePrice } from '../lib/validation';
 import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
 
@@ -21,7 +21,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
   const [now] = React.useState(() => Date.now());
   const visibleDeals = deals.filter((deal) => {
     const expiry = parseValidDate(deal.dealExpiresAt);
-    return !expiry || expiry.getTime() >= now;
+    return Boolean(getVerifiedLowestOffer(deal.storeOffers)) && (!expiry || expiry.getTime() >= now);
   });
 
   if (visibleDeals.length === 0) return null;
@@ -34,13 +34,13 @@ export const DealSection: React.FC<DealSectionProps> = ({
           <div>
             <div className="inline-flex items-center space-x-1.5 text-xs font-bold uppercase tracking-wider text-rose-500 bg-rose-100/70 px-3 py-1 rounded-full mb-2">
               <Tag className="w-3.5 h-3.5" />
-              <span>Stored Catalogue Offers</span>
+              <span>Verified Live Offers</span>
             </div>
             <h2 className="font-editorial text-3xl sm:text-5xl font-bold text-espresso-800 tracking-tight">
               Price Drops Worth Checking
             </h2>
             <p className="text-espresso-600 text-sm sm:text-base mt-2 max-w-xl">
-              Stored offers can change. Open a product to confirm the exact variant, shipping, and availability at the retailer before buying.
+              Verified offers can change. Open a product to confirm shipping and availability at the retailer before buying.
             </p>
           </div>
 
@@ -48,7 +48,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
           <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-champagne-100/80 border border-champagne-300/80 text-espresso-700 text-xs shrink-0 self-start md:self-auto">
             <Sparkles className="w-4 h-4 text-rose-600 shrink-0" />
             <span className="font-medium">
-              <strong>STORED CATALOGUE DEALS:</strong> Check variant, checkout total, and stock on the retailer page.
+              <strong>VERIFIED LIVE DEALS:</strong> Check checkout total and stock on the retailer page.
             </span>
           </div>
         </div>
@@ -56,10 +56,8 @@ export const DealSection: React.FC<DealSectionProps> = ({
         {/* Deals Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {visibleDeals.slice(0, 6).map((deal, idx) => {
-            const sortedOffers = [...deal.storeOffers]
-              .filter((offer) => sanitizePrice(offer.price) !== null && offer.inStock && offer.matchClassification !== 'incompatible_mismatch')
-              .sort((a, b) => (a.totalCost ?? a.price) - (b.totalCost ?? b.price));
-            const lowestOffer = sortedOffers[0];
+            const lowestOffer = getVerifiedLowestOffer(deal.storeOffers);
+            const sortedOffers = lowestOffer ? [lowestOffer] : [];
             const displayPrice = sanitizePrice(lowestOffer?.price) ?? sanitizePrice(deal.price);
             const displayMrp = sanitizePrice(lowestOffer?.originalPrice) ?? sanitizePrice(deal.originalPrice);
             const discount = computeVerifiedDiscount(displayPrice, displayMrp);
@@ -129,7 +127,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
                   <div className="mt-4 pt-3 border-t border-rose-100">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[11px] font-semibold text-espresso-500 uppercase tracking-wider block">
-                        Stored Retailer Offers:
+                        Verified Retailer Offer:
                       </span>
                       {expiryFormatted && expiryFormatted !== 'Date unavailable' && (
                         <span className="text-[10px] text-espresso-400">
@@ -153,7 +151,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
                             <span>{offer.storeName}</span>
                             {isLowest && (
                               <span className="text-[10px] bg-rose-500 text-ivory px-1.5 py-0.2 rounded-full uppercase tracking-tighter">
-                                Lowest stored
+                                Verified
                               </span>
                             )}
                             {offer.couponCode && (
@@ -175,7 +173,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
                 {/* Footer Pricing & CTA */}
                 <div className="mt-5 pt-3 border-t border-rose-100/80 flex items-center justify-between">
                   <div>
-                    <span className="text-[11px] text-espresso-400 block">Lowest stored price</span>
+                    <span className="text-[11px] text-espresso-400 block">Verified price</span>
                     <div className="flex items-baseline space-x-2">
                       <span className="text-2xl font-bold price-numeric text-espresso-900">
                         {formatINR(displayPrice)}
