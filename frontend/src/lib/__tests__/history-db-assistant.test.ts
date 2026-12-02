@@ -22,9 +22,9 @@ describe('historyStats.ts — 7D / 30D / 90D Calculations & Empty State', () => 
       observedPrice: 495,
       currency: 'INR',
       observedAt: '2026-08-10T00:00:00.000Z',
-      sourceType: 'imported_historical',
-      verificationStatus: 'imported',
-      availability: 'unknown',
+      sourceType: 'verified_retailer',
+      verificationStatus: 'verified',
+      availability: 'in_stock',
     },
     {
       id: '2',
@@ -33,9 +33,9 @@ describe('historyStats.ts — 7D / 30D / 90D Calculations & Empty State', () => 
       observedPrice: 410,
       currency: 'INR',
       observedAt: '2026-10-15T00:00:00.000Z',
-      sourceType: 'imported_historical',
-      verificationStatus: 'imported',
-      availability: 'unknown',
+      sourceType: 'verified_retailer',
+      verificationStatus: 'verified',
+      availability: 'in_stock',
     },
     {
       id: '3',
@@ -44,9 +44,9 @@ describe('historyStats.ts — 7D / 30D / 90D Calculations & Empty State', () => 
       observedPrice: 385,
       currency: 'INR',
       observedAt: '2026-10-30T00:00:00.000Z',
-      sourceType: 'imported_historical',
-      verificationStatus: 'imported',
-      availability: 'unknown',
+      sourceType: 'verified_retailer',
+      verificationStatus: 'verified',
+      availability: 'in_stock',
     },
     {
       id: 'invalid-ts',
@@ -81,6 +81,16 @@ describe('historyStats.ts — 7D / 30D / 90D Calculations & Empty State', () => 
     expect(stats90.lowestPrice).toBe(385);
     expect(stats90.highestPrice).toBe(495);
     expect(stats90.averagePrice).toBe(430);
+  });
+
+  it('excludes unverified and out-of-stock observations from history claims', () => {
+    const stats = computeHistoryStats([
+      ...sampleObs,
+      { id: 'cheap-unverified', productId: 'prod-06', retailer: 'Flipkart', observedPrice: 199, currency: 'INR', observedAt: '2026-10-31T00:00:00.000Z', sourceType: 'imported_historical', verificationStatus: 'imported', availability: 'in_stock' },
+      { id: 'cheap-oos', productId: 'prod-06', retailer: 'Myntra', observedPrice: 249, currency: 'INR', observedAt: '2026-10-31T00:00:00.000Z', sourceType: 'verified_retailer', verificationStatus: 'verified', availability: 'out_of_stock' },
+    ], 90, new Date('2026-11-01T00:00:00.000Z'));
+    expect(stats.lowestPrice).toBe(385);
+    expect(stats.observationCount).toBe(3);
   });
 
   it('returns clean empty state with null stats when no valid observations exist', () => {

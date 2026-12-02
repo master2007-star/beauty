@@ -201,7 +201,7 @@ export function PriceHistoryPanel({ productId, productName }: PriceHistoryPanelP
           <div className="flex items-center gap-2 text-[11px] text-olive-600">
             <Info className="h-3.5 w-3.5 shrink-0 text-terracotta-500" />
             <span>
-              Computed strictly from {stats.observationCount} stored IndexedDB/catalogue
+              Computed strictly from {stats.observationCount} verified in-stock retailer
               observations ending {formatObservationDate(anchorDate)}.
             </span>
           </div>

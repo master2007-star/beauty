@@ -6,9 +6,11 @@ import {
   formatObservationDate,
   normalizeAvailability,
   parseValidDate,
+  getVerifiedLowestOffer,
   sanitizeExternalUrl,
   sanitizePrice,
 } from '../validation';
+import type { RetailerOffer } from '../../types';
 
 describe('validation.ts — Price, Discount, Date & Integrity Guards', () => {
   it('sanitizes valid positive INR prices and rejects NaN, negative, zero, and null values', () => {
@@ -53,6 +55,22 @@ describe('validation.ts — Price, Discount, Date & Integrity Guards', () => {
     expect(formatObservationDate('not-a-date')).toBe('Date unavailable');
     expect(formatObservationDate('2026-10-30')).toContain('2026');
     expect(formatObservationDate('29 Nov 2026, 06:30 PM IST')).toContain('2026');
+  });
+
+  it('derives lowest claims only from verified live direct in-stock offers', () => {
+    const base: RetailerOffer = {
+      storeId: 'myntra', storeName: 'Myntra', price: 387, shippingFee: null, deliveryDays: 'Check retailer',
+      inStock: true, purchaseUrl: 'https://www.myntra.com/face-sunscreen/dot--key/21404558/buy',
+      sourceType: 'verified_live', verificationStatus: 'verified_live', matchClassification: 'verified_match',
+    };
+    const offers: RetailerOffer[] = [
+      base,
+      { ...base, storeId: 'flipkart', storeName: 'Flipkart', price: 299, matchClassification: 'possible_match', verificationStatus: 'cached_live', sourceType: 'cached', purchaseUrl: 'https://www.flipkart.com/dot-key/p/itm123' },
+      { ...base, storeId: 'amazon', storeName: 'Amazon India', price: 249, purchaseUrl: 'https://www.amazon.in/s?k=Dot+Key+Sunscreen' },
+      { ...base, storeId: 'nykaa', storeName: 'Nykaa', price: 199, inStock: false, purchaseUrl: 'https://www.nykaa.com/dot-key/p/123' },
+    ];
+    expect(getVerifiedLowestOffer(offers)?.storeName).toBe('Myntra');
+    expect(getVerifiedLowestOffer(offers.slice(1))).toBeUndefined();
   });
 
   it('enforces explicit unknown availability and sanitizes URLs safely', () => {

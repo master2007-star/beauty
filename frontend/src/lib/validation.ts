@@ -325,3 +325,30 @@ export function isOfferSearchFallback(offer: RetailerOffer): boolean {
   const safe = sanitizeExternalUrl(offer.purchaseUrl);
   return !isDirectProductUrl(safe);
 }
+
+export function isVerifiedLiveOffer(offer: RetailerOffer): boolean {
+  return Boolean(
+    offer.inStock &&
+    sanitizePrice(offer.price) !== null &&
+    offer.matchClassification === 'verified_match' &&
+    (offer.verificationStatus === 'verified_live' || offer.sourceType === 'verified_live') &&
+    offer.storeName.trim() &&
+    isDirectProductUrl(sanitizeExternalUrl(offer.purchaseUrl))
+  );
+}
+
+export function getVerifiedLowestOffer(offers: RetailerOffer[]): RetailerOffer | undefined {
+  return offers
+    .filter(isVerifiedLiveOffer)
+    .sort((a, b) => (sanitizePrice(a.totalCost ?? a.price) ?? Infinity) - (sanitizePrice(b.totalCost ?? b.price) ?? Infinity))[0];
+}
+
+export function verifiedOfferTotal(offer: RetailerOffer): number | null {
+  if (!isVerifiedLiveOffer(offer)) return null;
+  const price = sanitizePrice(offer.price);
+  if (price === null) return null;
+  if (offer.shippingFee === null || offer.isShippingDisclosed === false) return null;
+  const total = sanitizePrice(offer.totalCost);
+  if (total !== null) return total;
+  return Math.max(0, price + (offer.shippingFee ?? 0) - (offer.couponDiscount ?? 0));
+}

@@ -11,7 +11,8 @@ import {
   Crown,
 } from 'lucide-react';
 import type { Product } from '../types';
-import { computeVerifiedDiscount, formatINR, sanitizePrice } from '../lib/validation';
+import { computeVerifiedDiscount,
+  getVerifiedLowestOffer, formatINR, sanitizePrice } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 import { usePriceTracker } from '../hooks/usePriceTracker';
 import { getRetailerProductUrl } from '../utils/productLinks';
@@ -166,10 +167,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
               ) : (
                 <>
                   {wishlistedProducts.map((prod) => {
-                    const lowest = prod.storeOffers.reduce(
-                      (min, o) => (o.price < min.price ? o : min),
-                      prod.storeOffers[0]
-                    );
+                    const lowest = getVerifiedLowestOffer(prod.storeOffers);
                     return (
                       <div
                         key={prod.id}
@@ -215,7 +213,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                           </div>
                           {lowest && (
                             <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5">
-                              Lowest on {lowest.storeName}
+                              Verified on {lowest.storeName}
                             </span>
                           )}
                         </div>
@@ -287,10 +285,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                   {trackedItemsWithProduct.map(({ tracking, product }) => {
                     const isTargetHit =
                       product.price > 0 && product.price <= tracking.targetPrice;
-                    const lowestOffer = product.storeOffers.reduce(
-                      (min, o) => (o.price < min.price ? o : min),
-                      product.storeOffers[0]
-                    );
+                    const lowestOffer = getVerifiedLowestOffer(product.storeOffers);
                     const purchaseHref = getRetailerProductUrl(
                       product,
                       lowestOffer?.storeName || 'Nykaa',
@@ -342,7 +337,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                             {/* Price Comparison */}
                             <div className="mt-1 flex items-baseline justify-between">
                               <div>
-                                <span className="text-[10px] text-espresso-400 block">Current Lowest:</span>
+                                <span className="text-[10px] text-espresso-400 block">Verified live price:</span>
                                 <span className="text-sm font-extrabold text-espresso-950 price-numeric">
                                   {formatINR(product.price)}
                                 </span>
@@ -361,7 +356,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                               <div className="mt-1.5 flex items-center space-x-1 text-[11px] text-espresso-600">
                                 <Crown className="w-3 h-3 text-amber-500 shrink-0" />
                                 <span>
-                                  Lowest on <strong>{lowestOffer.storeName}</strong>
+                                  Verified on <strong>{lowestOffer.storeName}</strong>
                                 </span>
                               </div>
                             )}

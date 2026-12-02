@@ -326,6 +326,32 @@ export function extractPublicProductMetadata(
     const inrMatch = desc.match(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)/i);
     if (inrMatch) price = parsePriceFn(inrMatch[1]);
   }
+  if (!price || !mrp) {
+    const visibleText = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const mrpMatch = visibleText.match(/(?:m\.?r\.?p\.?|mrp|original price|list price)[^₹]{0,40}(?:₹|Rs\.?|INR)\s*([\d,]+)/i);
+    if (!mrp && mrpMatch) mrp = parsePriceFn(mrpMatch[1]);
+    const sellingMatch = visibleText.match(/(?:selling price|offer price|special price|now|price)[^₹]{0,40}(?:₹|Rs\.?|INR)\s*([\d,]+)/i);
+    if (!price && sellingMatch) price = parsePriceFn(sellingMatch[1]);
+    if (!price) {
+      const values = [...visibleText.matchAll(/(?:₹|Rs\.?|INR)\s*([\d,]+)/gi)]
+        .map((m) => parsePriceFn(m[1]))
+        .filter((value): value is number => Boolean(value));
+      const uniqueValues = [...new Set(values)];
+      if (mrp) {
+        price = uniqueValues.filter((value) => value !== mrp).sort((a, b) => a - b)[0] ?? null;
+      } else if (uniqueValues.length >= 2 && /\b(off|discount|save)\b/i.test(visibleText)) {
+        price = Math.min(...uniqueValues);
+        mrp = Math.max(...uniqueValues);
+      } else if (uniqueValues.length === 1) {
+        price = uniqueValues[0];
+      }
+    }
+    if (price && mrp && mrp < price) {
+      const temp = price;
+      price = mrp;
+      mrp = temp;
+    }
+  }
   if (!size) {
     size = extractSize(title)
       || extractSize(metaContent('description'))

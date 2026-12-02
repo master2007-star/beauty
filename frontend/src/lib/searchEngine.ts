@@ -46,6 +46,84 @@ export interface WorkerSearchProduct {
   }>;
 }
 
+export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
+  const title = decodeHtmlEntities(String(item.title || '').trim()) || 'Beauty Product';
+  const brand = decodeHtmlEntities(String(item.brand || '').trim()) || 'Beauty';
+  const query = `${brand} ${title}`.trim();
+  const intent = detectQueryIntent(`${query} ${item.category}`);
+  const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+  const offers: RetailerOffer[] = (item.offers || []).map((offer) => {
+    const reg = registerDiscoveredRetailer(offer.url || '', offer.retailer, intent.category);
+    return {
+      storeId: reg?.id || offer.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      storeName: offer.retailer,
+      retailerDomain: reg?.domain,
+      title: offer.title,
+      price: offer.price,
+      originalPrice: offer.mrp && offer.mrp > offer.price ? offer.mrp : undefined,
+      shippingFee: null,
+      isShippingDisclosed: false,
+      deliveryDays: 'Check retailer',
+      inStock: offer.inStock,
+      stockStatus: offer.inStock ? 'In Stock' : 'Out of Stock',
+      purchaseUrl: offer.url,
+      sourceType: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached',
+      verificationStatus: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached_live',
+      matchClassification: offer.matchClassification,
+      lastUpdated: new Date().toISOString(),
+    };
+  });
+  if (!offers.length && item.productUrl && item.lowestPrice && item.lowestPrice > 0) {
+    const storeName = item.availableStores[0] || 'Retailer';
+    const reg = registerDiscoveredRetailer(item.productUrl, storeName, intent.category);
+    offers.push({
+      storeId: reg?.id || storeName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      storeName,
+      retailerDomain: reg?.domain,
+      title,
+      price: item.lowestPrice,
+      originalPrice: item.mrp && item.mrp > item.lowestPrice ? item.mrp : undefined,
+      shippingFee: null,
+      isShippingDisclosed: false,
+      deliveryDays: 'Check retailer',
+      inStock: true,
+      stockStatus: 'In Stock',
+      purchaseUrl: item.productUrl,
+      sourceType: 'cached',
+      verificationStatus: 'cached_live',
+      matchClassification: 'possible_match',
+      lastUpdated: new Date().toISOString(),
+    });
+  }
+  const verifiedOffers = offers.filter((offer) => offer.matchClassification === 'verified_match' && offer.verificationStatus === 'verified_live' && offer.inStock && offer.price > 0);
+  const displayPrice = verifiedOffers.length ? Math.min(...verifiedOffers.map((offer) => offer.price)) : 0;
+  return {
+    id: slugId,
+    slug: slugId,
+    name: title,
+    brand,
+    brandTier: 'Premium',
+    category: intent.category,
+    subcategory: intent.subcategory,
+    quantity: item.quantity || intent.specs.size || 'Standard',
+    price: displayPrice,
+    originalPrice: displayPrice && item.mrp && item.mrp > displayPrice ? item.mrp : undefined,
+    image: item.imageUrl || '',
+    officialUrl: item.productUrl || undefined,
+    officialUrlKind: item.productUrl ? 'retailer' : undefined,
+    priceStatus: displayPrice ? 'live' : 'unavailable',
+    description: `Compare Indian retailer listings for ${query} in INR. Confirm exact variant, seller, and delivery with the retailer.`,
+    keyIngredients: [],
+    howToUse: {
+      routine: 'AM & PM',
+      stepNumber: 1,
+      stepName: 'Product Details',
+      instructions: 'Review specifications and seller details on the retailer page.',
+    },
+    storeOffers: offers,
+  };
+}
+
 export interface WorkerCompareOffer {
   retailer: string;
   domain?: string;

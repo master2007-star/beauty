@@ -20,7 +20,7 @@ function Providers({ children }: { children: React.ReactNode }) {
 }
 
 describe('Component Tests — History, Product vs Product, Scanner & Assistant', () => {
-  it('renders 90D history stats from seeded real observations on prod-06 and empty state for prod-02', async () => {
+  it('renders verified-only history empty state until a verified observation is recorded', async () => {
     render(
       <Providers>
         <PriceHistoryPanel productId="prod-06" productName="Barrier Repair Cream" />
@@ -28,8 +28,7 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Lowest Recorded')).toBeInTheDocument();
-      expect(screen.getAllByText('₹385').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/No historical observations in the 90-day window/i).length).toBeGreaterThanOrEqual(1);
     });
 
     render(
@@ -39,7 +38,7 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/No historical observations in the 90-day window/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/No historical observations in the 90-day window/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 

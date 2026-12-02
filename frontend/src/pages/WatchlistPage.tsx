@@ -19,7 +19,8 @@ import { ProductImage } from '../components/ProductImage';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
 import { PriceTrackingModal } from '../components/PriceTrackingModal';
-import { formatINR, formatObservationDate, sanitizePrice } from '../lib/validation';
+import { formatINR,
+  getVerifiedLowestOffer, formatObservationDate, sanitizePrice } from '../lib/validation';
 import { getRetailerProductUrl } from '../utils/productLinks';
 import type { Product } from '../types';
 
@@ -181,10 +182,7 @@ export const WatchlistPage: React.FC = () => {
                     const diff = currentPrice - targetPrice;
                     const isTargetReached = currentPrice > 0 && currentPrice <= targetPrice;
 
-                    const lowestOffer = product.storeOffers.reduce(
-                      (min, o) => (o.price < min.price ? o : min),
-                      product.storeOffers[0]
-                    );
+                    const lowestOffer = getVerifiedLowestOffer(product.storeOffers);
                     const purchaseHref = getRetailerProductUrl(
                       product,
                       lowestOffer?.storeName || 'Nykaa',
@@ -219,7 +217,7 @@ export const WatchlistPage: React.FC = () => {
 
                             <div className="mt-2 flex items-baseline space-x-3">
                               <div>
-                                <span className="text-[10px] text-espresso-400 block">Current Lowest</span>
+                                <span className="text-[10px] text-espresso-400 block">Verified live price</span>
                                 <span className="text-base font-extrabold text-espresso-950 price-numeric">
                                   {formatINR(currentPrice)}
                                 </span>
@@ -242,7 +240,7 @@ export const WatchlistPage: React.FC = () => {
                             <div className="flex items-center space-x-1.5 text-emerald-900 bg-emerald-100/80 px-3 py-1.5 rounded-xl border border-emerald-300">
                               <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
                               <span className="font-bold">
-                                🎯 Target Met! Current lowest is ₹{Math.abs(diff)} below target.
+                                🎯 Target Met! Verified price is ₹{Math.abs(diff)} below target.
                               </span>
                             </div>
                           ) : (

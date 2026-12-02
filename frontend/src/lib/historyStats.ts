@@ -33,6 +33,7 @@ export function computeHistoryStats(
   const cutoffMs = refMs - windowDays * 24 * 60 * 60 * 1000;
 
   const validPoints = observations
+    .filter((obs) => obs.verificationStatus === 'verified' && obs.availability === 'in_stock')
     .map((obs) => {
       const price = sanitizePrice(obs.observedPrice);
       const parsed = parseValidDate(obs.observedAt);

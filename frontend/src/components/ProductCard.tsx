@@ -12,8 +12,10 @@ import {
   computeVerifiedDiscount,
   formatINR,
   formatObservationDate,
+  getVerifiedLowestOffer,
   normalizeAvailability,
   sanitizePrice,
+  verifiedOfferTotal,
 } from '../lib/validation';
 
 interface ProductCardProps {
@@ -40,37 +42,24 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const targetPrice = getTargetPrice(product.id);
   const targetReached = isTargetReached(product.id);
 
-  // Prefer in-stock, non-mismatched offers and compare by known total cost first.
-  const eligibleOffers = product.storeOffers.filter(
-    (offer) =>
-      sanitizePrice(offer.price) !== null &&
-      offer.inStock &&
-      offer.matchClassification !== 'incompatible_mismatch'
-  );
-  const offerTotal = (offer: (typeof eligibleOffers)[number]) =>
-    sanitizePrice(offer.totalCost) ?? sanitizePrice(offer.price) ?? Infinity;
-  const lowestOffer = [...eligibleOffers].sort((a, b) => offerTotal(a) - offerTotal(b))[0];
-  const displayPrice = sanitizePrice(lowestOffer?.price) ?? sanitizePrice(product.price);
-  const displayMrp = sanitizePrice(lowestOffer?.originalPrice) ?? sanitizePrice(product.originalPrice);
+  const lowestOffer = getVerifiedLowestOffer(product.storeOffers);
+  const displayPrice = sanitizePrice(lowestOffer?.price);
+  const displayMrp = sanitizePrice(lowestOffer?.originalPrice);
   const discountCalc = computeVerifiedDiscount(displayPrice, displayMrp);
   const savingsAmount = discountCalc?.amount ?? 0;
   const savingsPct = discountCalc?.percent ?? 0;
   const unitPrice = computePricePerUnit(displayPrice, product.quantity);
-  const isVerifiedOffer =
-    lowestOffer?.verificationStatus === 'verified_live' && lowestOffer?.matchClassification === 'verified_match';
+  const isVerifiedOffer = Boolean(lowestOffer);
   const availability = lowestOffer
     ? normalizeAvailability(lowestOffer.inStock, lowestOffer.stockStatus)
     : null;
   const checkedDate = lowestOffer ? formatObservationDate(lowestOffer.lastUpdated) : 'Date unavailable';
+  const verifiedTotal = lowestOffer ? verifiedOfferTotal(lowestOffer) : null;
   const shippingLabel = !lowestOffer
     ? 'Check retailer'
-    : sanitizePrice(lowestOffer.totalCost) !== null
-      ? `Total ${formatINR(lowestOffer.totalCost)}`
-      : lowestOffer.isShippingDisclosed === false || lowestOffer.shippingFee === null
-        ? 'Shipping at checkout'
-        : lowestOffer.shippingFee === 0
-          ? 'Free delivery'
-          : `+ ${formatINR(lowestOffer.shippingFee)} shipping`;
+    : verifiedTotal !== null
+      ? `Total ${formatINR(verifiedTotal)}`
+      : 'Shipping at checkout';
   const hasAlternative = Boolean(product.dupeId);
   const productUrl = `/product/${product.slug || product.id}`;
 
@@ -241,7 +230,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-[11px] text-olive-600 block font-normal">
-                {isVerifiedOffer ? 'Verified lowest price' : 'Lowest stored offer'}
+                {isVerifiedOffer ? 'Verified live price' : 'Live price not verified yet'}
                 {unitPrice ? ` · ${unitPrice.formatted}` : ''}
               </span>
               <div className="flex items-baseline space-x-2">
@@ -278,7 +267,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <span className="flex items-center space-x-1">
                 <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span>
-                  Lowest on <strong>{lowestOffer.storeName}</strong>
+                  Verified on <strong>{lowestOffer.storeName}</strong>
                 </span>
               </span>
               <span className="text-sage-700 font-medium">{shippingLabel}</span>

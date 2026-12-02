@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest UI', () => {
-  it('updates PriceHistoryPanel immediately when logging a user observation on LiveRetailerPriceComparison', async () => {
+  it('keeps user observations out of verified history claims on LiveRetailerPriceComparison', async () => {
     const product = PRODUCTS_DATA.find((p) => p.id === 'prod-02')!;
 
     render(
@@ -82,8 +82,8 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
 
     await waitFor(() => {
       expect(screen.getByText(/Saved user observation \(₹450 at Nykaa\)/i)).toBeInTheDocument();
-      expect(screen.getByText('Lowest Recorded')).toBeInTheDocument();
-      expect(screen.getAllByText('₹450').length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText(/No historical observations in the 90-day window/i)).toBeInTheDocument();
+      expect(screen.queryByText('Lowest Recorded')).not.toBeInTheDocument();
     });
   });
 
@@ -183,7 +183,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
     }
   });
 
-  it('triggers active-tab notification without duplicates, pauses/resumes alerts, and preserves wishlist on stopTracking', async () => {
+  it('does not trigger alerts from unverified catalogue prices, pauses/resumes alerts, and preserves wishlist on stopTracking', async () => {
     const notificationCalls: Array<{ title: string; body?: string }> = [];
     const OriginalNotification = globalThis.Notification;
 
@@ -224,16 +224,16 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
 
       await waitFor(() => {
         expect(screen.getByTestId('is-tracking-p1').textContent).toBe('true');
-        expect(screen.getByTestId('alerts-count').textContent).toBe('1');
+        expect(screen.getByTestId('alerts-count').textContent).toBe('0');
       });
-      expect(notificationCalls.length).toBe(1);
+      expect(notificationCalls.length).toBe(0);
 
       // Re-saving same target with same lowest price should NOT create duplicate notifications
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: /Start Tracking/i }));
       });
-      expect(screen.getByTestId('alerts-count').textContent).toBe('1');
-      expect(notificationCalls.length).toBe(1);
+      expect(screen.getByTestId('alerts-count').textContent).toBe('0');
+      expect(notificationCalls.length).toBe(0);
 
       // Pause alert cleanly
       await act(async () => {
@@ -308,7 +308,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       />
     );
 
-    expect(screen.getByText(/STORED CATALOGUE DEALS/i)).toBeInTheDocument();
+    expect(screen.queryByText(/VERIFIED LIVE DEALS/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/-25% OFF/i)).not.toBeInTheDocument();
   });
 });

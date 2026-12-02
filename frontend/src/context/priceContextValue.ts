@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { Product } from '../types';
+import type { Product, RetailerOffer } from '../types';
 
 export interface PriceContextType {
   products: Product[];
@@ -15,6 +15,7 @@ export interface PriceContextType {
     originalMrp?: number | null;
     note?: string;
   }) => Promise<{ success: boolean; error?: string }>;
+  recordVerifiedOffers: (productId: string, offers: RetailerOffer[]) => Promise<void>;
 }
 
 export const PriceContext = createContext<PriceContextType | null>(null);

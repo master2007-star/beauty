@@ -601,7 +601,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
                   {query.trim() ? `Results for “${query.trim()}”` : 'Popular in India'}
                 </h3>
                 <p className="mt-1 text-[11px] text-forest-600">
-                  Instant local Fuse.js + live Worker retailer discovery. Select any product to inspect verified INR offers.
+                  Instant local Fuse.js + live Worker retailer discovery. Select any product to inspect retailer INR offers and exact-variant evidence.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
