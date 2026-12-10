@@ -282,34 +282,21 @@ export function isDirectProductUrl(url: string | null): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
     const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
     const path = parsed.pathname.toLowerCase();
-    if (
-      (host.endsWith('nykaa.com') && path.includes('/p/')) ||
-      (host.endsWith('tirabeauty.com') && path.includes('/product/')) ||
-      (host.endsWith('amazon.in') && (path.includes('/dp/') || path.includes('/gp/product/'))) ||
-      (host.endsWith('purplle.com') && path.includes('/product/')) ||
-      (host.endsWith('myntra.com') && path.includes('/buy')) ||
-      (host.endsWith('flipkart.com') && path.includes('/p/')) ||
-      (host.endsWith('dotandkey.com') && path.includes('/products/') && !parsed.searchParams.has('q'))
-    ) {
-      return true;
-    }
-    // Retailer search pages (/search?q=, /s?k=, /products/?q=) are search fallbacks, not direct SKU pages
-    if (
-      path.includes('/search') ||
-      (path === '/s' && parsed.searchParams.has('k')) ||
-      (path.startsWith('/products') && parsed.searchParams.has('q')) ||
-      (host.endsWith('myntra.com') && path.split('/').filter(Boolean).length === 1)
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+    if (['q','k','search','query'].some(key => parsed.searchParams.has(key)) || /\/(search|collections|category|categories)(\/|$)/.test(path)) return false;
+    const paths: Record<string, RegExp> = {
+      'nykaa.com': /\/p\/\d+/, 'tirabeauty.com': /\/product\/[^/]+/,
+      'amazon.in': /\/(dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)/,
+      'purplle.com': /\/product\/[^/]+/, 'myntra.com': /\/\d+\/buy(?:\/|$)/,
+      'flipkart.com': /\/p\/itm[a-z0-9]+/,
+    };
+    const retailer = Object.keys(paths).find(domain => host === domain || host.endsWith('.' + domain));
+    if (retailer) return paths[retailer].test(path);
+    return /^\/products?\/[^/]+\/?$/.test(path);
+  } catch { return false; }
 }
-
 export function extractGtinFromProduct(product: Product): string | undefined {
   if (product.barcode && /^\d{8,14}$/.test(product.barcode.trim())) {
     return product.barcode.trim();
@@ -327,11 +314,14 @@ export function isOfferSearchFallback(offer: RetailerOffer): boolean {
 }
 
 export function isVerifiedLiveOffer(offer: RetailerOffer): boolean {
+  const checked = parseValidDate(offer.lastUpdated)?.getTime();
+  const fresh = checked !== undefined && checked <= Date.now() + 60000 && Date.now() - checked <= 24 * 60 * 60 * 1000;
   return Boolean(
+    fresh &&
     offer.inStock &&
     sanitizePrice(offer.price) !== null &&
     offer.matchClassification === 'verified_match' &&
-    (offer.verificationStatus === 'verified_live' || offer.sourceType === 'verified_live') &&
+      offer.verificationStatus === 'verified_live' && offer.sourceType === 'verified_live' &&
     offer.storeName.trim() &&
     isDirectProductUrl(sanitizeExternalUrl(offer.purchaseUrl))
   );
@@ -340,7 +330,7 @@ export function isVerifiedLiveOffer(offer: RetailerOffer): boolean {
 export function getVerifiedLowestOffer(offers: RetailerOffer[]): RetailerOffer | undefined {
   return offers
     .filter(isVerifiedLiveOffer)
-    .sort((a, b) => (sanitizePrice(a.totalCost ?? a.price) ?? Infinity) - (sanitizePrice(b.totalCost ?? b.price) ?? Infinity))[0];
+    .sort((a, b) => a.price - b.price)[0];
 }
 
 export function verifiedOfferTotal(offer: RetailerOffer): number | null {
@@ -352,3 +342,4 @@ export function verifiedOfferTotal(offer: RetailerOffer): number | null {
   if (total !== null) return total;
   return Math.max(0, price + (offer.shippingFee ?? 0) - (offer.couponDiscount ?? 0));
 }
+

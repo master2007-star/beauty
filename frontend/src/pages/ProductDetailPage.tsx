@@ -66,7 +66,7 @@ export const ProductDetailPage: React.FC = () => {
     if (catalogueProduct) return catalogueProduct;
     if (routeProduct && (routeProduct.slug === slugOrId || routeProduct.id === slugOrId)) return routeProduct;
     try {
-      const saved = sessionStorage.getItem(`pricewise:search-product:${slugOrId}`);
+      const saved = localStorage.getItem(`pricewise:search-product:${slugOrId}`) || sessionStorage.getItem(`pricewise:search-product:${slugOrId}`);
       if (saved) return JSON.parse(saved) as Product;
     } catch { /* The not-found state remains usable when storage is unavailable. */ }
     return undefined;
@@ -126,7 +126,7 @@ export const ProductDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-cream text-forest-950 pb-20">
+    <div className="pw-product-page bg-cream text-forest-950 pb-20">
       {/* Sticky Breadcrumbs & Navigation Bar — high z-50 & opaque cream/95 so badges never overlap on mobile */}
       <div className="sticky top-0 z-50 border-b border-watermelon-100 bg-cream/95 backdrop-blur-md shadow-xs">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2">
@@ -430,3 +430,4 @@ export const ProductDetailPage: React.FC = () => {
     </div>
   );
 };
+

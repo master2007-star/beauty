@@ -7,6 +7,7 @@ import {
 } from './retailers';
 import {
   decodeHtmlEntities,
+  getVerifiedLowestOffer,
   isDirectProductUrl,
   sanitizeExternalUrl,
   sanitizePrice,
@@ -43,6 +44,7 @@ export interface WorkerSearchProduct {
     matchClassification: 'verified_match' | 'possible_match';
     verificationStatus: 'verified_live' | 'cached_live' | 'snapshot';
     variantDetected?: string;
+    updatedAt?: string;
   }>;
 }
 
@@ -70,7 +72,7 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       sourceType: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached',
       verificationStatus: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached_live',
       matchClassification: offer.matchClassification,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: toIsoOrNull(offer.updatedAt) ?? undefined,
     };
   });
   if (!offers.length && item.productUrl && item.lowestPrice && item.lowestPrice > 0) {
@@ -92,11 +94,10 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       sourceType: 'cached',
       verificationStatus: 'cached_live',
       matchClassification: 'possible_match',
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: undefined,
     });
   }
-  const verifiedOffers = offers.filter((offer) => offer.matchClassification === 'verified_match' && offer.verificationStatus === 'verified_live' && offer.inStock && offer.price > 0);
-  const displayPrice = verifiedOffers.length ? Math.min(...verifiedOffers.map((offer) => offer.price)) : 0;
+  const displayPrice = getVerifiedLowestOffer(offers)?.price ?? 0;
   return {
     id: slugId,
     slug: slugId,
@@ -439,3 +440,4 @@ export async function fetchLiveRetailerOffers(params: {
   inflightCompare.set(cacheKey, promise);
   return promise;
 }
+

@@ -76,7 +76,7 @@ interface SearchProduct {
   offers?: Array<{
     retailer: string; title: string; price: number; mrp: number | null; inStock: boolean;
     url: string; source: 'live' | 'snapshot'; matchClassification: 'verified_match' | 'possible_match';
-    verificationStatus: 'verified_live' | 'cached_live' | 'snapshot'; variantDetected?: string;
+    verificationStatus: 'verified_live' | 'cached_live' | 'snapshot'; variantDetected?: string; updatedAt?: string;
   }>;
 }
 
@@ -141,6 +141,7 @@ async function getSearchProducts(query: string, geminiApiKey?: string): Promise<
         matchClassification: verified ? 'verified_match' as const : 'possible_match' as const,
         verificationStatus: verified ? 'verified_live' as const : 'snapshot' as const,
         variantDetected: offerSize,
+        updatedAt: offer.lastUpdated || offer.lastChecked,
       }];
     });
     const verifiedOffers = searchOffers.filter((offer) => offer.matchClassification === 'verified_match');
@@ -205,6 +206,7 @@ async function getSearchProducts(query: string, geminiApiKey?: string): Promise<
         source: 'live' as const,
         matchClassification: direct && quantity ? 'verified_match' as const : 'possible_match' as const,
         verificationStatus: direct && quantity ? 'verified_live' as const : 'cached_live' as const,
+        updatedAt: new Date().toISOString(),
         variantDetected: quantity,
       } : null;
       const groupKey = searchGroupKey(title, brand, quantity);
@@ -296,7 +298,8 @@ async function getSearchProducts(query: string, geminiApiKey?: string): Promise<
         url: offer.url,
         source: offer.source,
         matchClassification: classification,
-        verificationStatus: classification === 'verified_match' ? 'verified_live' as const : 'cached_live' as const,
+        verificationStatus: classification === 'verified_match' && offer.source === 'live' ? 'verified_live' as const : 'cached_live' as const,
+        updatedAt: offer.updatedAt,
         variantDetected: quantity,
       };
       const norm = normalizeProductText(`${brand} ${cleanTitle}`);
@@ -1940,3 +1943,4 @@ export default {
     );
   },
 };
+

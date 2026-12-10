@@ -23,12 +23,14 @@ import {
   formatINR,
   formatObservationDate,
   isDirectProductUrl,
+  isVerifiedLiveOffer,
+  getVerifiedLowestOffer,
   normalizeAvailability,
   sanitizeExternalUrl,
   sanitizePrice,
 } from '../lib/validation';
 import type { LocalPriceObservation, Product, RetailerOffer } from '../types';
-import { getRetailerProductUrl } from '../utils/productLinks';
+
 
 interface LiveRetailerPriceComparisonProps {
   product?: Product;
@@ -137,15 +139,17 @@ export function LiveRetailerPriceComparison({
   );
 
   // Restore automatic live price retrieval on mount/product change (with 5-min cache & abort cleanup)
+  const syncRef = useRef(runLiveSync);
+  syncRef.current = runLiveSync;
   useEffect(() => {
     const controller = new AbortController();
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) {
-        void runLiveSync(false, controller.signal);
+        void syncRef.current(false, controller.signal);
       }
     });
     return () => controller.abort();
-  }, [runLiveSync]);
+  }, [productId, productName, brand, targetVariant]);
 
   const handleImportSnapshot = async () => {
     const ok = await syncLocalSnapshot();
@@ -222,19 +226,8 @@ export function LiveRetailerPriceComparison({
       chosen.set(key, offer);
     }
 
-    let list = [...chosen.values()];
-    if (inStockOnly) {
-      list = list.filter((o) => o.inStock && sanitizePrice(o.price) !== null);
-    }
-    if (retailerFilter !== 'all') {
-      list = list.filter((o) => storeKey(o.storeName) === retailerFilter);
-    }
-
-    const eligible = (offer: RetailerOffer) =>
-      offer.matchClassification === 'verified_match' &&
-      offer.inStock &&
-      sanitizePrice(offer.price) !== null &&
-      isDirectProductUrl(sanitizeExternalUrl(getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl)));
+    const list = [...chosen.values()];
+    const eligible = isVerifiedLiveOffer;
     return list.sort((a, b) => {
       const aEligible = eligible(a);
       const bEligible = eligible(b);
@@ -242,8 +235,8 @@ export function LiveRetailerPriceComparison({
       const aValid = sanitizePrice(a.price) !== null && a.inStock;
       const bValid = sanitizePrice(b.price) !== null && b.inStock;
       if (aValid !== bValid) return aValid ? -1 : 1;
-      const aP = sanitizePrice(a.totalCost ?? a.price) ?? Infinity;
-      const bP = sanitizePrice(b.totalCost ?? b.price) ?? Infinity;
+      const aP = sanitizePrice(a.price) ?? Infinity;
+      const bP = sanitizePrice(b.price) ?? Infinity;
       return sortOrder === 'price-asc' ? aP - bP : bP - aP;
     });
   }, [fallbackOffers, storedObservations, workerOffers, inStockOnly, retailerFilter, sortOrder, brand, productName]);
@@ -256,16 +249,8 @@ export function LiveRetailerPriceComparison({
     return [...map.entries()];
   }, [fallbackOffers, workerOffers]);
 
-  const validOffers = offers.filter(
-    (offer) =>
-      offer.inStock &&
-      sanitizePrice(offer.price) !== null &&
-      offer.matchClassification === 'verified_match' &&
-      isDirectProductUrl(sanitizeExternalUrl(getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl)))
-  );
-  const best = validOffers.length
-    ? validOffers.reduce((min, o) => ((sanitizePrice(o.totalCost ?? o.price) ?? Infinity) < (sanitizePrice(min.totalCost ?? min.price) ?? Infinity) ? o : min), validOffers[0])
-    : undefined;
+  const validOffers = offers.filter(isVerifiedLiveOffer);
+  const best = getVerifiedLowestOffer(offers);
   const highest = validOffers.length
     ? Math.max(...validOffers.map((offer) => sanitizePrice(offer.totalCost ?? offer.price) ?? 0))
     : 0;
@@ -281,7 +266,7 @@ export function LiveRetailerPriceComparison({
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-editorial text-2xl font-bold text-forest-950 sm:text-3xl">
-              Retailer Price Intelligence
+              Compare Prices Across Platforms
             </h2>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-forest-300/60 bg-lime-100/80 px-3 py-1 text-xs font-semibold text-forest-800">
               <span className={`h-2 w-2 rounded-full ${isSyncingWorker ? 'animate-pulse bg-watermelon-500' : 'bg-forest-600'}`} />
@@ -469,12 +454,12 @@ export function LiveRetailerPriceComparison({
       )}
 
       <div className="space-y-3">
-        {offers.map((offer) => {
-          const cleanPrice = sanitizePrice(offer.price);
+        {offers.filter(offer => (!inStockOnly || isVerifiedLiveOffer(offer)) && (retailerFilter === 'all' || storeKey(offer.storeName) === retailerFilter)).map((offer) => {
+          const cleanPrice = isVerifiedLiveOffer(offer) ? sanitizePrice(offer.price) : null;
           const discount = computeVerifiedDiscount(cleanPrice, offer.originalPrice);
           const unitCost = computePricePerUnit(cleanPrice, targetVariant);
           const safeHref = sanitizeExternalUrl(
-            getRetailerProductUrl({ name: productName, brand }, offer.storeName, offer.purchaseUrl)
+            offer.purchaseUrl
           );
           const isDirect = isDirectProductUrl(safeHref);
           const isBestDeal =
@@ -499,7 +484,7 @@ export function LiveRetailerPriceComparison({
               key={`${offer.storeId}-${offer.storeName}`}
               className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 transition backdrop-blur-sm sm:flex-row sm:items-center ${
                 isBestDeal
-                  ? 'border-forest-500/70 bg-gradient-to-r from-lime-50/90 to-white/90 shadow-soft-lift'
+                  ? 'border-emerald-500/70 bg-emerald-50/60 shadow-soft-lift'
                   : 'border-watermelon-100 bg-white/80 hover:border-watermelon-300'
               }`}
             >
@@ -507,7 +492,7 @@ export function LiveRetailerPriceComparison({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-base font-bold text-forest-950">{offer.storeName}</span>
                   {isBestDeal && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-forest-800 px-2.5 py-0.5 text-[10px] font-bold text-lime-200">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#1E8E5A] px-2.5 py-0.5 text-[10px] font-bold text-white">
                       <Crown className="h-3 w-3 text-lime-300" />
                       Best Price
                     </span>
@@ -553,7 +538,7 @@ export function LiveRetailerPriceComparison({
                 <div className="text-right">
                   <div className="flex items-baseline justify-end gap-2">
                     <span className="price-numeric text-xl font-bold text-forest-950">
-                      {formatINR(cleanPrice)}
+                      {cleanPrice === null ? 'Price not verified' : formatINR(cleanPrice)}
                     </span>
                     {discount && (
                       <span className="rounded-full bg-watermelon-500 px-2 py-0.5 text-[10px] font-bold text-white price-numeric">
@@ -569,14 +554,14 @@ export function LiveRetailerPriceComparison({
                   </div>
                 </div>
 
-                {safeHref ? (
+                {safeHref && isDirect ? (
                   <a
                     href={safeHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-forest-800 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-forest-950"
                   >
-                    <span>{isDirect ? 'Visit Store' : 'Search Store'}</span>
+                    <span>{isVerifiedLiveOffer(offer) ? 'Buy' : 'Check product'}</span>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 ) : (
@@ -604,3 +589,5 @@ export function LiveRetailerPriceComparison({
     </section>
   );
 }
+
+
