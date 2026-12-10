@@ -117,7 +117,7 @@ export function checkSizesCompatible(
   }
   const maxAmt = Math.max(parsedA.amount, parsedB.amount);
   const diffRatio = Math.abs(parsedA.amount - parsedB.amount) / maxAmt;
-  if (diffRatio > 0.15) {
+  if (diffRatio > 0.00001) {
     return {
       compatible: false,
       reason: `Size mismatch (${parsedA.raw} vs ${parsedB.raw})`,
@@ -135,6 +135,10 @@ export function evaluateProductMatch(
   candidate: ProductMatchCandidate
 ): ProductMatchResult {
   const reasons: string[] = [];
+  // Shade-sensitive products need structured shade evidence, not a similar title.
+  if (product.category === 'makeup') {
+    return { verdict: 'possible_match', compatible: true, score: 0.5, matchedBy: 'none', reasons: ['Exact shade evidence is not available in this catalogue'] };
+  }
   const productGtin = extractGtinFromProduct(product);
 
   // 1. Barcode / GTIN priority
@@ -501,3 +505,4 @@ export function checkCompareCompatibility(productA: Product, productB: Product):
 
   return { sizeCompatible, unitSame, categorySame, warnings };
 }
+

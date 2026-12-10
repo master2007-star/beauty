@@ -250,7 +250,7 @@ export function extractPublicProductMetadata(
   let price: number | null = null;
   let mrp: number | null = null;
   let imageUrl: string | null = null;
-  let inStock = true;
+  let inStock = false;
   let brand: string | null = null;
   let size: string | null = null;
   const extractSize = (value: unknown): string | null => {
@@ -289,6 +289,7 @@ export function extractPublicProductMetadata(
             if (high && (!mrp || high > mrp)) mrp = high;
           }
           const avail = String(offers.availability || '').toLowerCase();
+          if (avail.includes('instock') || avail.includes('limitedavailability')) inStock = true;
           if (avail.includes('outofstock') || avail.includes('soldout')) {
             inStock = false;
           }
@@ -361,3 +362,4 @@ export function extractPublicProductMetadata(
 
   return { title, price, mrp, imageUrl, inStock, brand, size, blocked: false };
 }
+

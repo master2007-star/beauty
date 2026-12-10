@@ -71,7 +71,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
 
     await waitFor(() => {
       expect(
-        screen.getByText(/No historical observations in the 90-day window/i)
+        screen.getByText(/No historical observations in the 30-day window/i)
       ).toBeInTheDocument();
     });
 
@@ -82,7 +82,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
 
     await waitFor(() => {
       expect(screen.getByText(/Saved user observation \(₹450 at Nykaa\)/i)).toBeInTheDocument();
-      expect(screen.getByText(/No historical observations in the 90-day window/i)).toBeInTheDocument();
+      expect(screen.getByText(/No historical observations in the 30-day window/i)).toBeInTheDocument();
       expect(screen.queryByText('Lowest Recorded')).not.toBeInTheDocument();
     });
   });
@@ -312,3 +312,4 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
     expect(screen.queryByText(/-25% OFF/i)).not.toBeInTheDocument();
   });
 });
+

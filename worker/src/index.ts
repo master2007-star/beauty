@@ -182,10 +182,10 @@ async function getSearchProducts(query: string, geminiApiKey?: string): Promise<
       const isTira = entry.store === 'Tira Beauty';
       const isPurplle = entry.store === 'Purplle';
       const inStock = isTira
-        ? item.sellable !== false && item.is_in_stock !== false
+        ? item.sellable === true || item.is_in_stock === true
         : isPurplle
-          ? item.in_stock !== false && item.is_in_stock !== false
-          : item.is_saleable !== false && item.in_stock !== false;
+          ? item.in_stock === true || item.is_in_stock === true
+          : item.is_saleable === true || item.in_stock === true;
       const price = inStock ? (isTira ? parsePrice(item.price?.effective?.min ?? item.price?.effective?.max ?? item.price?.effective ?? item.price?.min) : parsePrice(item.final_price || item.offer_price || item.discounted_price || item.special_price || item.price)) : null;
       const mrp = isTira ? parsePrice(item.price?.marked?.min ?? item.price?.marked?.max ?? item.price?.marked) : parsePrice(item.mrp || item.price);
       const imageUrl = item.medias?.[0]?.url || item.images?.[0] || item.imageUrl || item.image_url || item.media?.[0]?.url || null;
@@ -424,7 +424,7 @@ export function sizesAreCompatible(a?: string, b?: string): boolean {
   const right = sizeParts(b);
   if (!left || !right) return true;
   if (left.unit !== right.unit) return false;
-  return Math.abs(left.amount - right.amount) / Math.max(left.amount, right.amount) <= 0.15;
+  return Math.abs(left.amount - right.amount) / Math.max(left.amount, right.amount) <= 0.00001;
 }
 
 export function requiredProductType(query: string): string | null {
@@ -1242,7 +1242,7 @@ async function fetchPurplle(query: string): Promise<RetailerCompareResult | null
             discountPercent,
             url,
             productUrl: url,
-            inStock: p.in_stock !== false,
+            inStock: p.in_stock === true,
             source: 'live',
             evidence: 'retailer_api',
             brand: p.brand || brandFromTitle(title),
@@ -1943,4 +1943,5 @@ export default {
     );
   },
 };
+
 

@@ -69,8 +69,8 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       inStock: offer.inStock,
       stockStatus: offer.inStock ? 'In Stock' : 'Out of Stock',
       purchaseUrl: offer.url,
-      sourceType: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached',
-      verificationStatus: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached_live',
+      sourceType: offer.source === 'live' && offer.verificationStatus === 'verified_live' && intent.category !== 'makeup' ? 'verified_live' : 'cached',
+      verificationStatus: offer.source === 'live' && offer.verificationStatus === 'verified_live' && intent.category !== 'makeup' ? 'verified_live' : 'cached_live',
       matchClassification: offer.matchClassification,
       lastUpdated: toIsoOrNull(offer.updatedAt) ?? undefined,
     };

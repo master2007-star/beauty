@@ -229,3 +229,11 @@ test('matches Gemini grounding chunks by title/uri and unwraps vertexaisearch re
     globalThis.fetch = original;
   }
 });
+
+test('exact variants reject small quantity differences and missing stock is not in stock', async () => {
+  const { sizesAreCompatible } = await import('../src/index.ts');
+  assert.equal(sizesAreCompatible('50 g','55 g'),false);
+  assert.equal(sizesAreCompatible('50 g','50 gm'),true);
+  const meta=extractPublicProductMetadata('<script type="application/ld+json">{"@type":"Product","name":"Example Sunscreen 50 g","offers":{"price":"499","priceCurrency":"INR"}}</script>',parsePrice);
+  assert.equal(meta.inStock,false);
+});
