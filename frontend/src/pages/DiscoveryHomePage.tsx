@@ -7,6 +7,7 @@ import type { Product, ProductCategory, Subcategory } from '../types';
 import { Hero } from '../components/Hero';
 import { CategoryGrid } from '../components/CategoryGrid';
 import { BeautyStory } from '../components/BeautyStory';
+import { RecentlyViewed } from '../components/RecentlyViewed';
 import { ProductImage } from '../components/ProductImage';
 import { computeVerifiedDiscount, formatINR, getVerifiedLowestOffer, isVerifiedLiveOffer } from '../lib/validation';
 interface DiscoveryHomePageProps {
@@ -34,5 +35,6 @@ export function DiscoveryHomePage({toggleWishlist,isWishlisted,activeSubcategory
     </section>
     <CategoryGrid selectedSubcategory={activeSubcategory} onSelectSubcategory={setActiveSubcategory}/>
     <BeautyStory/>
+    <RecentlyViewed/>
   </main>;
 }

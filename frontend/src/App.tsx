@@ -16,6 +16,7 @@ import { usePriceTracker, PriceTrackerProvider } from './hooks/usePriceTracker';
 import { Navbar } from './components/Navbar';
 import { ScrollToTop } from './components/ScrollToTop';
 import { Footer } from './components/Footer';
+import { LuxuryInteractions } from './components/LuxuryInteractions';
 import { DiscoveryHomePage } from './pages/DiscoveryHomePage';
 
 // Lazy-Loaded Routes & Interactive Modals/Drawers
@@ -309,6 +310,7 @@ export const AppContent: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
+        <LuxuryInteractions />
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <ScrollToTop />
         <AuthProvider>

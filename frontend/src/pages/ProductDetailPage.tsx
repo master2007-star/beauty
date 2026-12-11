@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useState, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
+import { searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Heart,
@@ -40,6 +41,9 @@ export const ProductDetailPage: React.FC = () => {
   const location = useLocation();
   const routeState = location.state as { product?: Product; fromDiscovery?: boolean; searchQuery?: string } | null;
   const routeProduct = routeState?.product;
+  const [discoveredProduct, setDiscoveredProduct] = useState<Product>();
+  const [resolving, setResolving] = useState(false);
+  const recoveryQuery = new URLSearchParams(location.search).get('q') || '';
   const fromDiscovery = Boolean(routeState?.fromDiscovery);
   const stateSearchQuery = routeState?.searchQuery;
   const lastSearchQuery = useMemo(() => {
@@ -66,12 +70,32 @@ export const ProductDetailPage: React.FC = () => {
     const catalogueProduct = findProductBySlugOrId(PRODUCTS_DATA, slugOrId || '');
     if (catalogueProduct) return catalogueProduct;
     if (routeProduct && (routeProduct.slug === slugOrId || routeProduct.id === slugOrId)) return routeProduct;
+    if (discoveredProduct && (discoveredProduct.slug === slugOrId || discoveredProduct.id === slugOrId)) return discoveredProduct;
     try {
       const saved = localStorage.getItem(`pricewise:search-product:${slugOrId}`) || sessionStorage.getItem(`pricewise:search-product:${slugOrId}`);
       if (saved) return JSON.parse(saved) as Product;
     } catch { /* The not-found state remains usable when storage is unavailable. */ }
     return undefined;
-  }, [slugOrId, PRODUCTS_DATA, routeProduct]);
+  }, [slugOrId, PRODUCTS_DATA, routeProduct, discoveredProduct]);
+
+  useEffect(() => {
+    if (baseProduct || !recoveryQuery) return;
+    let active = true;
+    setResolving(true);
+    void searchUniversalProducts(recoveryQuery).then(rows => {
+      if (active) setDiscoveredProduct(rows.map(convertWorkerSearchProduct).find(p => p.id === slugOrId || p.slug === slugOrId));
+    }).catch(() => {}).finally(() => { if (active) setResolving(false); });
+    return () => { active = false; };
+  }, [baseProduct, recoveryQuery, slugOrId]);
+
+  useEffect(() => {
+    if (!baseProduct) return;
+    try {
+      const previous = JSON.parse(localStorage.getItem('pricewise:recently-viewed') || '[]') as Product[];
+      localStorage.setItem('pricewise:recently-viewed', JSON.stringify([baseProduct, ...(Array.isArray(previous) ? previous : []).filter(p => p.id !== baseProduct.id)].slice(0,8)));
+      localStorage.setItem(`pricewise:search-product:${baseProduct.slug || baseProduct.id}`, JSON.stringify(baseProduct));
+    } catch { /* Storage is optional. */ }
+  }, [baseProduct]);
 
   const product = useMemo(() => {
     if (!baseProduct || resolvedOffers?.id !== baseProduct.id) return baseProduct;
@@ -81,6 +105,7 @@ export const ProductDetailPage: React.FC = () => {
   }, [baseProduct, resolvedOffers]);
 
   // Polished 404 Not Found State
+  if (!product && resolving) return <main className="pw-results" role="status"><h1>Finding your beauty…</h1><div className="pw-skeleton" /></main>;
   if (!product) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center max-w-xl mx-auto space-y-4">
@@ -126,7 +151,7 @@ export const ProductDetailPage: React.FC = () => {
 
   const handleShare = () => {
     const canonicalSlug = product.slug || generateProductSlug(product);
-    const fullUrl = `${window.location.origin}${import.meta.env.BASE_URL}product/${canonicalSlug}`;
+    const fullUrl = `${window.location.origin}${import.meta.env.BASE_URL}product/${canonicalSlug}?q=${encodeURIComponent(product.brand + ' ' + product.name)}`;
     navigator.clipboard.writeText(fullUrl).then(() => {
       setCopiedUrl(true);
       setTimeout(() => setCopiedUrl(false), 2500);
