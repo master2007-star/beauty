@@ -1,33 +1,55 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUpRight, Search, ShieldCheck } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { getVerifiedLowestOffer, formatINR } from '../lib/validation';
 import type { Product } from '../types';
-import { PerfumeStage } from './PerfumeStage';
-interface HeroProps {
-  spotlight: Product; onSearch: (query: string) => void; onExploreClick: () => void; onDupesClick: () => void;
-  onOpenUniversalSearch?: (query?: string) => void; onSelectProduct?: (product: Product) => void;
+import { ProductImage } from './ProductImage';
+
+function ShelfPhoto({ product }: { product?: Product }) {
+  if (!product) return <div className="shelf-photo pw-skeleton" aria-label="Loading featured product" />;
+  const best = getVerifiedLowestOffer(product.storeOffers);
+  return (
+    <Link className="shelf-photo" to={`/product/${product.slug || product.id}`} state={{ product }}>
+      <div className="shelf-photo-image">
+        <ProductImage src={product.image} alt={product.name} loading="eager" />
+      </div>
+      <div className="shelf-caption">
+        <div><span className="pw-eyebrow">{product.brand}</span><strong>{product.subcategory}</strong></div>
+        {best ? <span className="pw-best">Best Price {formatINR(best.price)}</span> : <ArrowUpRight aria-hidden="true" />}
+      </div>
+    </Link>
+  );
 }
-export function Hero({ onSearch, onExploreClick, onOpenUniversalSearch }: HeroProps) {
+
+export function Hero({ products, onSearch }: { products: Product[]; onSearch: (query: string) => void }) {
   const [query, setQuery] = useState('');
-  const search = (value: string) => {
-    if (!value.trim()) return;
-    if (onOpenUniversalSearch) onOpenUniversalSearch(value.trim());
-    else { onSearch(value.trim()); onExploreClick(); }
-  };
-  return <section className="pw-hero" id="hero">
-    <div className="pw-hero-copy">
-      <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="pw-eyebrow">THE ART OF SHOPPING BEAUTIFULLY</motion.p>
-      <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .8 }}>Compare Luxury<br />Beauty. <em>Pay Less.</em></motion.h1>
-      <p className="pw-hero-description">Your beauty ritual, at its best price. Discover the brands you love and compare exact-variant offers across India’s favourite beauty destinations.</p>
-      <form className="pw-search" role="search" onSubmit={e => { e.preventDefault(); search(query); }}>
-        <Search size={20} aria-hidden="true" /><label className="sr-only" htmlFor="hero-search">Search beauty products</label>
-        <input id="hero-search" name="q" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find your next beauty favourite…" />
-        <button className="pw-button" type="submit">Search <ArrowUpRight size={16} aria-hidden="true" /></button>
-      </form>
-      <div className="pw-chips" aria-label="Explore beauty">{['Fragrance', 'Skincare', 'Makeup', 'Best Deals'].map((label, i) => <button className={i === 0 ? 'selected' : ''} key={label} onClick={() => label === 'Best Deals' ? onExploreClick() : search(label)}>{label}</button>)}</div>
-      <p className="pw-trust"><ShieldCheck size={16} aria-hidden="true" /> Exact variants. Transparent prices. Beautiful choices.</p>
-    </div>
-    <div className="pw-hero-art"><span className="pw-art-edition">THE BEAUTY EDIT / Nº 01</span><PerfumeStage /><span className="pw-art-caption">A little luxury.<br /><i>A wiser price.</i></span></div>
-    <button className="pw-scroll-cue" onClick={onExploreClick}><ArrowDown size={16} aria-hidden="true" /> DISCOVER YOUR NEXT FAVOURITE</button>
-  </section>;
+  const panel = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: panel, offset: ['start start', 'end start'] });
+  const y = useTransform(scrollYProgress, [0, 1], [0, 16]);
+  return (
+    <section className="pw-hero" ref={panel}>
+      <div className="hero-inner">
+        <div className="hero-copy">
+          <p className="pw-eyebrow hero-kicker"><span aria-hidden="true" /> beauty price comparison · india</p>
+          <h1>your shelf,<br />clear <em>prices.</em></h1>
+          <p className="hero-intro">Find your beauty favourites. Compare the same size and shade across Indian stores.</p>
+          <form className="pw-search" role="search" onSubmit={event => { event.preventDefault(); onSearch(query.trim()); }}>
+            <Search size={21} aria-hidden="true" />
+            <label className="sr-only" htmlFor="hero-search">Search products, brands or ingredients</label>
+            <input id="hero-search" name="q" value={query} onChange={event => setQuery(event.target.value)} placeholder="search products, brands, ingredients…" />
+            <button className="search-submit" aria-label="Search products"><ArrowRight /></button>
+          </form>
+          <div className="pw-chips" aria-label="Quick searches">
+            {['sunscreen', 'serum', 'moisturiser'].map(term => <button key={term} onClick={() => onSearch(term)}>{term}<ArrowUpRight size={13} /></button>)}
+          </div>
+        </div>
+        <motion.div className="shelf-display" style={{ y: reduced ? 0 : y }}>
+          <ShelfPhoto product={products.find(p => p.id === 'prod-03')} />
+          <ShelfPhoto product={products.find(p => p.id === 'prod-12')} />
+        </motion.div>
+      </div>
+    </section>
+  );
 }

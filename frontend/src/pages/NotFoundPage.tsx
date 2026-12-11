@@ -16,10 +16,10 @@ export const NotFoundPage: React.FC = () => {
           404 • Page Not Found
         </span>
         <h1 className="font-editorial text-4xl sm:text-5xl font-bold text-espresso-950">
-          The Beauty Match You're Looking For Isn't Here
+          off the shelf.
         </h1>
         <p className="text-sm text-espresso-600 leading-relaxed max-w-md mx-auto pt-1">
-          The product route or page you requested doesn't exist or may have been updated in our curated Indian beauty catalog.
+          This page may have moved. Search the catalogue or revisit your saved products.
         </p>
       </div>
 
@@ -29,27 +29,27 @@ export const NotFoundPage: React.FC = () => {
           className="px-6 py-3 rounded-2xl bg-espresso-800 hover:bg-espresso-950 text-ivory text-xs font-bold tracking-wide transition-all shadow-xs flex items-center space-x-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Return to Product Discovery</span>
+          <span>back to discovery</span>
         </button>
 
         <Link
           to="/watchlist"
           className="px-6 py-3 rounded-2xl bg-white hover:bg-rose-50/60 text-espresso-800 border border-rose-200 text-xs font-bold tracking-wide transition-all"
         >
-          View Your Watchlist
+          your watchlist
         </Link>
       </div>
 
       {/* Suggested Categories */}
       <div className="pt-6 border-t border-rose-100 w-full max-w-md">
         <span className="text-xs text-espresso-400 block mb-3 font-semibold uppercase tracking-wider">
-          Popular Departments
+          browse beauty
         </span>
         <div className="flex flex-wrap justify-center gap-2">
           {['Sunscreens', 'Serums', 'Moisturisers', 'Lipsticks', 'Eyeliners', 'Haircare'].map((cat) => (
             <Link
               key={cat}
-              to={`/?category=${cat.toLowerCase()}`}
+              to={`/search?q=${cat.toLowerCase()}`}
               className="px-3 py-1 rounded-full bg-white border border-rose-100 text-xs text-espresso-700 hover:border-rose-300 hover:text-rose-600 transition-colors shadow-2xs"
             >
               {cat}

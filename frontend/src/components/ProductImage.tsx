@@ -1,5 +1,4 @@
 import { useState, type ImgHTMLAttributes } from 'react';
-import { Sparkles } from 'lucide-react';
 
 interface ProductImageProps extends ImgHTMLAttributes<HTMLImageElement> {
   src: string;
@@ -55,7 +54,7 @@ export function ProductImage({
 
   return (
     <span
-      className={`relative block overflow-hidden bg-cream ${className}`}
+      className={`product-media relative block overflow-hidden ${className}`}
       title={props.title}
       data-product-image={src}
     >
@@ -63,22 +62,14 @@ export function ProductImage({
         <span
           role="img"
           aria-label={alt}
-          className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-watermelon-50 via-cream to-lime-50 p-3 text-forest-800"
+          className="image-placeholder"
         >
           <span
             aria-hidden="true"
-            className={`grid place-items-center rounded-2xl border border-watermelon-200/80 bg-white/90 font-editorial font-bold text-watermelon-600 shadow-xs ${
-              compact ? 'h-9 w-9 text-xs' : 'h-12 w-12 text-base'
-            }`}
+            className={compact ? "compact" : undefined}
           >
             {getInitials(alt)}
           </span>
-          {!compact && (
-            <span aria-hidden="true" className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-forest-600">
-              <Sparkles className="h-3 w-3 text-watermelon-500" />
-              PriceWise Beauty
-            </span>
-          )}
         </span>
       ) : (
         <img
@@ -88,7 +79,7 @@ export function ProductImage({
           src={activeSrc}
           alt={alt}
           decoding="async"
-          className="block h-full w-full object-cover object-center"
+          className="block h-full w-full object-contain object-center"
           onError={(event) => {
             if (isExternal && proxyAttemptedFor !== src) {
               setProxyAttemptedFor(src);

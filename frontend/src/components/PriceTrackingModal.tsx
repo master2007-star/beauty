@@ -35,7 +35,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValidNumber) {
-      setErrorMsg('Please enter a valid target price greater than ₹0.');
+      setErrorMsg('Please enter a valid target price greater than zero.');
       return;
     }
     setErrorMsg('');

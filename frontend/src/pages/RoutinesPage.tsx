@@ -149,29 +149,23 @@ export const RoutinesPage: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white/80 border border-rose-200/80 rounded-3xl p-10 sm:p-14 shadow-soft-lift glass-panel max-w-xl mx-auto"
+          className="account-panel"
         >
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-rose-200 to-rose-400 mx-auto flex items-center justify-center text-ivory mb-5 shadow-xs">
-            <Sparkles className="w-8 h-8" />
-          </div>
-          <h2 className="font-editorial text-3xl font-bold text-espresso-900 mb-2">
-            Personalized Daily Routines
-          </h2>
-          <p className="text-sm text-espresso-600 mb-8 leading-relaxed">
-            Curate morning (AM) and evening (PM) skincare regimens, check active ingredient compatibility, and reorder steps safely with dermatological guidance notices.
-          </p>
+          <p className="pw-eyebrow">your shelf</p>
+          <h1>your daily routine.</h1>
+          <p>Arrange your morning and evening steps and check ingredient compatibility.</p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               onClick={() => openAuthModal('login')}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-ivory text-sm font-semibold shadow-md transition-all"
             >
-              Sign In to View Routines
+              sign in to your routines
             </button>
             <button
               onClick={() => openAuthModal('register')}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white border border-rose-200 hover:border-rose-400 text-espresso-700 text-sm font-semibold transition-all"
             >
-              Create Free Account
+              create an account
             </button>
           </div>
         </motion.div>
@@ -184,7 +178,7 @@ export const RoutinesPage: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 py-20 text-center">
         <div className="animate-pulse space-y-4">
           <div className="h-8 bg-rose-100 rounded-full w-64 mx-auto" />
-          <div className="h-4 bg-rose-50 rounded-full w-96 mx-auto" />
+          <div className="h-4 bg-rose-50 rounded-full w-96 max-w-full mx-auto" />
         </div>
       </div>
     );
@@ -197,10 +191,10 @@ export const RoutinesPage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2 text-rose-500 text-xs font-semibold uppercase tracking-wider mb-1">
             <Sparkles className="w-4 h-4" />
-            <span>Regimen Builder</span>
+            <span>routine planner</span>
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-espresso-900">
-            Personalized Skincare Routines
+            your routines.
           </h1>
           <p className="text-sm text-espresso-600 mt-1">
             Build, sequence, and verify your morning and evening skincare steps.

@@ -1,3 +1,4 @@
+import { canWishlistProduct } from '../context/wishlistContextValue';
 import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
 import { searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
@@ -107,7 +108,7 @@ export const ProductDetailPage: React.FC = () => {
   }, [baseProduct, resolvedOffers]);
 
   // Polished 404 Not Found State
-  if (!product && resolving) return <main className="pw-results" role="status"><h1>Finding your beauty…</h1><div className="pw-skeleton" /></main>;
+  if (!product && resolving) return <div className="pw-results" role="status"><h1>Finding your beauty…</h1><div className="pw-skeleton" /></div>;
   if (!product) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center max-w-xl mx-auto space-y-4">
@@ -161,9 +162,8 @@ export const ProductDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="pw-product-page bg-cream text-forest-950 pb-20">
-      {/* Sticky Breadcrumbs & Navigation Bar — high z-50 & opaque cream/95 so badges never overlap on mobile */}
-      <div className="sticky top-0 z-50 border-b border-watermelon-100 bg-cream/95 backdrop-blur-md shadow-xs">
+    <div className="pw-product-page pb-20">
+      <div className="product-breadcrumb">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2">
           {/* Breadcrumbs */}
           <nav className="flex min-w-0 items-center space-x-1.5 sm:space-x-2 text-xs text-forest-600 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -206,7 +206,7 @@ export const ProductDetailPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Image & Size */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="aspect-square w-full rounded-3xl overflow-hidden bg-white border border-rose-200/90 shadow-luxury-card relative">
+            <div className="product-portrait aspect-square w-full relative overflow-hidden">
               <ProductImage
                 src={product.image}
                 alt={product.name}
@@ -254,7 +254,7 @@ export const ProductDetailPage: React.FC = () => {
                 <span>{product.subcategory}</span>
               </div>
 
-              <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-espresso-950 leading-tight">
+              <h1 className="product-name">
                 {product.name}
               </h1>
 
@@ -315,7 +315,7 @@ export const ProductDetailPage: React.FC = () => {
               {/* Action Buttons: Wishlist, Price Alert, Assistant, Share */}
               <div className="pt-2 flex flex-wrap gap-2.5">
                 <OfficialProductLink product={product} className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 hover:bg-rose-50" />
-                <button
+                {canWishlistProduct(product.id) && <button
                   type="button"
                   onClick={() => toggleWishlist(product.id)}
                   className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition-all border ${wishlisted
@@ -325,7 +325,7 @@ export const ProductDetailPage: React.FC = () => {
                 >
                   <Heart className={`w-4 h-4 ${wishlisted ? 'fill-terracotta-500 text-terracotta-500' : ''}`} />
                   <span>{wishlisted ? 'Saved in Wishlist' : 'Add to Wishlist'}</span>
-                </button>
+                </button>}
 
                 <button
                   type="button"

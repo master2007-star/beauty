@@ -254,7 +254,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                     No active price alerts
                   </h4>
                   <p className="text-xs text-espresso-500 max-w-xs">
-                    Set a target price (e.g. "Alert when below ₹399") on any product card or detail page to check against locally stored prices across all 5 stores.
+                    Set a target price on a product detail page to check it against locally stored prices.
                   </p>
                   <button
                     onClick={() => {

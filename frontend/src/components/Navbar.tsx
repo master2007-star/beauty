@@ -1,26 +1,60 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Diamond, Heart, Search, User, ShoppingBag, Home, Scale, Bell } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Heart, Menu, Search, User, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import type { ProductCategory } from '../types';
+
 interface NavbarProps {
-  wishlistCount: number; unreadAlertCount?: number; onOpenWishlist: () => void;
-  onOpenPriceAlerts?: () => void; onSelectCategory?: (category: ProductCategory | 'all') => void;
-  onScrollToSection?: (sectionId: string) => void; onOpenSearch?: () => void;
-  onOpenScanner?: () => void; onOpenAssistant?: () => void; activeCategory?: ProductCategory | 'all';
+  wishlistCount: number;
+  unreadAlertCount: number;
+  onOpenWishlist: () => void;
+  onOpenPriceAlerts: () => void;
+  onOpenSearch: () => void;
+  onOpenScanner: () => void;
+  onOpenAssistant: () => void;
 }
-export function Navbar({wishlistCount,onOpenWishlist,onOpenSearch,onScrollToSection,onOpenPriceAlerts,unreadAlertCount=0}:NavbarProps) {
-  const {user,openAuthModal}=useAuth();
-  const [scrolled,setScrolled]=useState(false);
-  useEffect(()=>{ const scroll=()=>setScrolled(window.scrollY>16); scroll();window.addEventListener('scroll',scroll,{passive:true});return()=>window.removeEventListener('scroll',scroll);},[]);
+
+export function Navbar({ wishlistCount, unreadAlertCount, onOpenWishlist, onOpenPriceAlerts, onOpenSearch, onOpenScanner, onOpenAssistant }: NavbarProps) {
+  const { user, openAuthModal } = useAuth();
+  const location = useLocation();
+  const header = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const scroll = () => setScrolled(window.scrollY > 24);
+    scroll();
+    window.addEventListener('scroll', scroll, { passive: true });
+    return () => window.removeEventListener('scroll', scroll);
+  }, []);
+  useEffect(() => { setOpen(false); }, [location]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => { if (!header.current?.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); toggle.current?.focus(); } };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
   return <>
     <a href="#main-content" className="pw-skip">Skip to content</a>
-    <header className={`pw-navbar ${scrolled?'is-scrolled':''}`}>
-      <Link to="/" className="pw-logo"><Diamond size={25} strokeWidth={1} aria-hidden="true" />PriceWise<span>BEAUTY, WISELY.</span></Link>
-      <nav className="pw-desktop-nav" aria-label="Main navigation"><Link to="/">Home</Link><button onClick={()=>onScrollToSection?.('brands')}>Brands</button><button onClick={()=>onScrollToSection?.('categories')}>Categories</button><button onClick={onOpenWishlist}>Favorites</button><button onClick={()=>onScrollToSection?.('about')}>About</button></nav>
-      <div className="pw-nav-actions"><button aria-label="Search products" onClick={onOpenSearch}><Search size={20}/></button><button aria-label={`Favorites, ${wishlistCount} saved`} onClick={onOpenWishlist}><Heart size={20}/>{wishlistCount>0&&<small>{wishlistCount}</small>}</button><Link to="/profile" aria-label="Your profile"><User size={20}/></Link><Link to="/compare" aria-label="Compare products"><ShoppingBag size={20}/></Link><button className="pw-button pw-sign-in" onClick={()=>openAuthModal('login')}>{user?'Account':'Sign In'}</button></div>
+    <header ref={header} className={`pw-navbar ${scrolled ? 'is-scrolled' : ''}`}>
+      <Link to="/" className="pw-logo" aria-label="PriceWise home">pricewise</Link>
+      <nav className="pw-desktop-nav" aria-label="Main navigation">
+        <Link to="/#catalog">the edit</Link><Link to="/#categories">categories</Link><Link to="/#brands">brands</Link><Link to="/#about">our approach</Link>
+      </nav>
+      <div className="pw-nav-actions">
+        <button className="nav-search" onClick={onOpenSearch} aria-label="Search products"><Search size={18} /><span>search</span></button>
+        <button onClick={onOpenWishlist} aria-label={`Wishlist, ${wishlistCount} saved`}><Heart size={19} />{wishlistCount > 0 && <small>{wishlistCount}</small>}</button>
+        <Link to="/profile" aria-label="Your profile"><User size={19} /></Link>
+        <button ref={toggle} aria-label={open ? 'Close menu' : 'Open menu'} aria-controls="site-menu" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={19} /> : <Menu size={20} />}</button>
+      </div>
+      {open && <nav className="site-menu" id="site-menu" aria-label="More navigation" onClick={() => setOpen(false)}>
+        <Link to="/#categories">categories</Link><Link to="/#brands">brands</Link><Link to="/#about">our approach</Link>
+        <Link to="/compare">compare products</Link><Link to="/routines">my routines</Link><Link to="/watchlist">watchlist</Link>
+        <button onClick={onOpenPriceAlerts}>price alerts {unreadAlertCount > 0 && <span>({unreadAlertCount})</span>}</button>
+        <button onClick={onOpenScanner}>scan a barcode</button><button onClick={onOpenAssistant}>beauty assistant</button>
+        {user ? <Link to="/profile">my account</Link> : <button onClick={() => openAuthModal('login')}>sign in</button>}
+      </nav>}
     </header>
-    <nav className="pw-bottom-nav" aria-label="Mobile navigation"><Link to="/"><Home size={20}/>Home</Link><button onClick={onOpenSearch}><Search size={20}/>Search</button><Link to="/compare"><Scale size={20}/>Compare</Link><button onClick={onOpenWishlist}><Heart size={20}/>Saved</button><Link to="/profile"><User size={20}/>Profile</Link></nav>
-    {unreadAlertCount>0&&<button className="pw-alert-float" onClick={onOpenPriceAlerts} aria-label={`${unreadAlertCount} price alerts`}><Bell size={18}/>{unreadAlertCount}</button>}
   </>;
 }

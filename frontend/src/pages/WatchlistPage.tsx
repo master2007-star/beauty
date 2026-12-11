@@ -67,16 +67,16 @@ export const WatchlistPage: React.FC = () => {
     <div className="min-h-screen bg-ivory text-espresso-900 pb-20 pt-8">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Page Headline */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-rose-100 pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 page-intro">
           <div>
             <div className="text-xs font-bold uppercase tracking-widest text-rose-500 mb-1">
-              Personal Shopping Intelligence
+              your shelf
             </div>
             <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-espresso-950">
-              Watchlist & Price Tracking
+              your watchlist.
             </h1>
             <p className="text-sm text-espresso-600 mt-1 max-w-xl">
-              Monitor saved beauty favorites, configure INR target purchase thresholds, and view in-app alerts when prices drop.
+              Revisit saved products, set a target price and check your alerts.
             </p>
           </div>
 

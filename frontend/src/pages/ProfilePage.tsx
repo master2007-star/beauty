@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Sparkles,
-  User,
   ShieldCheck,
   AlertTriangle,
   RotateCcw,
@@ -219,29 +218,23 @@ export const ProfilePage: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white/80 border border-rose-200/80 rounded-3xl p-10 sm:p-14 shadow-soft-lift glass-panel max-w-xl mx-auto"
+          className="account-panel"
         >
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-rose-200 to-rose-400 mx-auto flex items-center justify-center text-ivory mb-5 shadow-xs">
-            <User className="w-8 h-8" />
-          </div>
-          <h2 className="font-editorial text-3xl font-bold text-espresso-900 mb-2">
-            Personalized Beauty Profile
-          </h2>
-          <p className="text-sm text-espresso-600 mb-8 leading-relaxed">
-            Create your bespoke skin profile to unlock catalog recommendations matched to your skin type, concerns, active ingredient safety, and INR budget preferences.
-          </p>
+          <p className="pw-eyebrow">your shelf</p>
+          <h1>your beauty profile.</h1>
+          <p>Keep your skin type, ingredient preferences and budget together.</p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               onClick={() => openAuthModal('login')}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-ivory text-sm font-semibold shadow-md transition-all"
             >
-              Sign In to Your Profile
+              sign in to your profile
             </button>
             <button
               onClick={() => openAuthModal('register')}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white border border-rose-200 hover:border-rose-400 text-espresso-700 text-sm font-semibold transition-all"
             >
-              Create Free Account
+              create an account
             </button>
           </div>
         </motion.div>
@@ -254,7 +247,7 @@ export const ProfilePage: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 py-20 text-center">
         <div className="animate-pulse space-y-4">
           <div className="h-8 bg-rose-100 rounded-full w-64 mx-auto" />
-          <div className="h-4 bg-rose-50 rounded-full w-96 mx-auto" />
+          <div className="h-4 bg-rose-50 rounded-full w-96 max-w-full mx-auto" />
         </div>
       </div>
     );
@@ -267,10 +260,10 @@ export const ProfilePage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2 text-rose-500 text-xs font-semibold uppercase tracking-wider mb-1">
             <Sparkles className="w-4 h-4" />
-            <span>Curated Intelligence</span>
+            <span>your shelf</span>
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-espresso-900">
-            Beauty Profile & Preferences
+            your profile.
           </h1>
           <p className="text-sm text-espresso-600 mt-1">
             Logged in as <span className="font-semibold text-espresso-800">{user.name}</span> ({user.email})

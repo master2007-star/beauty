@@ -4,7 +4,7 @@ import { AnimatePresence, MotionConfig } from 'framer-motion';
 
 import { PriceProvider } from './context/PriceContext';
 import { useCatalogue } from './hooks/useCatalogue';
-import type { Product, ProductCategory, Subcategory } from './types';
+import type { Product } from './types';
 
 // Context & Hooks
 import { AuthProvider } from './context/AuthContext';
@@ -16,7 +16,6 @@ import { usePriceTracker, PriceTrackerProvider } from './hooks/usePriceTracker';
 import { Navbar } from './components/Navbar';
 import { ScrollToTop } from './components/ScrollToTop';
 import { Footer } from './components/Footer';
-import { LuxuryInteractions } from './components/LuxuryInteractions';
 import { DiscoveryHomePage } from './pages/DiscoveryHomePage';
 
 // Lazy-Loaded Routes & Interactive Modals/Drawers
@@ -73,10 +72,6 @@ export const AppContent: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Navigation & Filter State
-  const [activeCategory, setActiveCategory] = useState<ProductCategory | 'all'>('all');
-  const [activeSubcategory, setActiveSubcategory] = useState<Subcategory | 'all'>('all');
-
   // Modal & Drawer State
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
@@ -120,7 +115,7 @@ export const AppContent: React.FC = () => {
   const scrollToSection = (sectionId: string) => {
     const el = document.getElementById(sectionId);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      el.scrollIntoView();
     } else navigate(`/#${sectionId}`);
   };
 
@@ -144,39 +139,22 @@ export const AppContent: React.FC = () => {
         }}
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenAssistant={() => setIsAssistantOpen(true)}
-        onSelectCategory={(cat) => {
-          setActiveCategory(cat);
-          setActiveSubcategory('all');
-        }}
-        onScrollToSection={scrollToSection}
-        activeCategory={activeCategory}
       />
 
       {/* Dynamic Route View */}
-      <div className="flex-1 pt-[var(--site-header-height,5rem)]">
+      <main id="main-content" tabIndex={-1} className="route-content">
         <Suspense fallback={RouteLoadingFallback}>
           <Routes>
             <Route
               path="/"
               element={
                 <DiscoveryHomePage
-                  wishlist={wishlist}
                   toggleWishlist={toggleWishlist}
                   isWishlisted={isWishlisted}
-                  onSelectProduct={(p) => {
-                    const route = p.slug || p.id;
-                    try { sessionStorage.setItem(`pricewise:search-product:${route}`, JSON.stringify(p)); } catch { /* Router state still carries the product. */ }
-                    navigate(`/product/${route}`, { state: { product: p, fromDiscovery: true } });
-                  }}
-                  activeCategory={activeCategory}
-                  setActiveCategory={setActiveCategory}
-                  activeSubcategory={activeSubcategory}
-                  setActiveSubcategory={setActiveSubcategory}
                   onOpenUniversalSearch={(q) => {
                     setSearchInitialQuery(q || '');
                     navigate('/search?q=' + encodeURIComponent(q || ''));
                   }}
-                  onOpenPriceTracker={(p) => setTrackingProductForModal(p)}
                 />
               }
             />
@@ -189,7 +167,7 @@ export const AppContent: React.FC = () => {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
-      </div>
+      </main>
 
       {/* Slide-out Wishlist & Price Alerts Drawer */}
       <AnimatePresence>
@@ -310,7 +288,6 @@ export const AppContent: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
-        <LuxuryInteractions />
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <ScrollToTop />
         <AuthProvider>

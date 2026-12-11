@@ -45,27 +45,26 @@ export function CompareProductsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-      <div className="max-w-2xl">
+      <div className="page-intro">
         <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-olive-700 uppercase">
           <Scale className="h-4 w-4 text-terracotta-500" />
-          Side-by-Side Formulation &amp; Value Audit
+          side by side
         </div>
         <h1 className="font-editorial mt-2 text-4xl font-bold text-olive-950 sm:text-5xl">
           Product vs. Product Comparison
         </h1>
         <p className="mt-2 text-sm text-olive-700">
-          Inspect pack size compatibility, unit cost per gram/ml, stored retailer observations, and
-          active ingredients without fabricated claims.
+          Compare pack size, unit price, ingredients and retailer observations.
         </p>
       </div>
 
       {/* Product Selectors */}
       <div className="grid grid-cols-1 items-center gap-4 rounded-3xl border border-olive-200 bg-white p-5 shadow-luxury-card md:grid-cols-11">
-        <div className="md:col-span-5">
+        <div className="min-w-0 md:col-span-5">
           <label className="mb-1.5 block text-xs font-bold text-olive-700 uppercase">
             Product A
           </label>
-          <select
+          <select aria-label="Product A"
             value={productA.id}
             onChange={(e) => setProductAId(e.target.value)}
             className="w-full rounded-xl border border-olive-200 bg-ivory-100 px-3.5 py-2.5 text-sm font-medium text-olive-950"
@@ -92,11 +91,11 @@ export function CompareProductsPage() {
           </button>
         </div>
 
-        <div className="md:col-span-5">
+        <div className="min-w-0 md:col-span-5">
           <label className="mb-1.5 block text-xs font-bold text-olive-700 uppercase">
             Product B
           </label>
-          <select
+          <select aria-label="Product B"
             value={productB.id}
             onChange={(e) => setProductBId(e.target.value)}
             className="w-full rounded-xl border border-olive-200 bg-ivory-100 px-3.5 py-2.5 text-sm font-medium text-olive-950"
@@ -127,7 +126,7 @@ export function CompareProductsPage() {
       )}
 
       {/* Comparison Matrix */}
-      <div className="overflow-hidden rounded-3xl border border-olive-200 bg-white shadow-luxury-card">
+      <div className="compare-matrix overflow-hidden rounded-3xl border border-olive-200 bg-white shadow-luxury-card">
         <div className="grid grid-cols-1 divide-y divide-olive-100 md:grid-cols-3 md:divide-x md:divide-y-0">
           <div className="bg-ivory-100/70 p-5 text-xs font-bold tracking-wider text-olive-700 uppercase">
             Comparison Dimension
