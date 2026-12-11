@@ -16,9 +16,11 @@ import { usePriceTracker, PriceTrackerProvider } from './hooks/usePriceTracker';
 import { Navbar } from './components/Navbar';
 import { ScrollToTop } from './components/ScrollToTop';
 import { Footer } from './components/Footer';
+import { LuxuryInteractions } from './components/LuxuryInteractions';
 import { DiscoveryHomePage } from './pages/DiscoveryHomePage';
 
 // Lazy-Loaded Routes & Interactive Modals/Drawers
+const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage').then(m => ({ default: m.SearchResultsPage })));
 const ProductDetailPage = lazy(() =>
   import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
 );
@@ -90,7 +92,7 @@ export const AppContent: React.FC = () => {
     if (searchParam && searchParam.trim()) {
       void Promise.resolve().then(() => {
         setSearchInitialQuery(searchParam.trim());
-        setIsSearchOpen(true);
+        navigate('/search?q=' + encodeURIComponent(searchParam.trim()));
       });
     }
   }, [location.pathname, location.search]);
@@ -138,7 +140,7 @@ export const AppContent: React.FC = () => {
         }}
         onOpenSearch={() => {
           setSearchInitialQuery('');
-          setIsSearchOpen(true);
+          navigate('/search');
         }}
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenAssistant={() => setIsAssistantOpen(true)}
@@ -172,14 +174,14 @@ export const AppContent: React.FC = () => {
                   setActiveSubcategory={setActiveSubcategory}
                   onOpenUniversalSearch={(q) => {
                     setSearchInitialQuery(q || '');
-                    setIsSearchOpen(true);
+                    navigate('/search?q=' + encodeURIComponent(q || ''));
                   }}
                   onOpenPriceTracker={(p) => setTrackingProductForModal(p)}
                 />
               }
             />
 
-            <Route path="/product/:slugOrId" element={<ProductDetailPage />} />
+            <Route path="/search" element={<SearchResultsPage />} /><Route path="/product/:slugOrId" element={<ProductDetailPage />} />
             <Route path="/compare" element={<CompareProductsPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
             <Route path="/profile" element={<ProfilePage />} />
@@ -308,6 +310,7 @@ export const AppContent: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
+        <LuxuryInteractions />
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <ScrollToTop />
         <AuthProvider>
@@ -323,3 +326,4 @@ export const App: React.FC = () => {
 };
 
 export default App;
+

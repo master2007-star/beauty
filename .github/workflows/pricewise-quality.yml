@@ -70,3 +70,49 @@ jobs:
         env:
           GITHUB_PAGES: 'true'
           VITE_COMPARE_API_URL: https://pricewise-compare.a4megaboi.workers.dev
+
+  visual-review:
+    name: Desktop, mobile and Lighthouse evidence
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build comparable baseline and proposed site
+        run: |
+          cd baseline/frontend
+          npm ci
+          GITHUB_PAGES=true npm run build
+          GITHUB_PAGES=true npm run preview -- --host 0.0.0.0 --port 4174 > /tmp/baseline.log 2>&1 &
+          cd ../../current/frontend
+          npm ci
+          GITHUB_PAGES=true npm run build
+          GITHUB_PAGES=true npm run preview -- --host 0.0.0.0 --port 4173 > /tmp/current.log 2>&1 &
+      - name: Install review tooling
+        working-directory: current/frontend
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1 lighthouse@12.8.2
+          npx playwright install --with-deps chromium
+      - name: Capture actual desktop and mobile pages
+        working-directory: current/frontend
+        run: node scripts/capture-luxury.mjs
+      - name: Measure baseline and proposed mobile performance
+        if: always()
+        working-directory: current/frontend
+        run: |
+          mkdir -p artifacts/ivory-review
+          npx lighthouse http://localhost:4174/beauty/ --chrome-flags="--headless --no-sandbox" --only-categories=performance --output=json --output-path=artifacts/ivory-review/lighthouse-before.json
+          npx lighthouse http://localhost:4173/beauty/ --chrome-flags="--headless --no-sandbox" --only-categories=performance --output=json --output-path=artifacts/ivory-review/lighthouse-after.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ivory-rose-gold-review
+          path: current/frontend/artifacts/ivory-review
+

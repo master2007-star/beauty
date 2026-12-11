@@ -134,29 +134,24 @@ export function stripTrackingParams(rawUrl: string): string {
   }
 }
 
-export function isDirectBeautyProductUrl(rawUrl: string): boolean {
+export function isDirectBeautyProductUrl(url: string): boolean {
+  if (!url) return false;
   try {
-    const parsed = new URL(rawUrl);
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
     const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
     const path = parsed.pathname.toLowerCase();
-    if (
-      path.includes('/search') ||
-      (path === '/s' && parsed.searchParams.has('k')) ||
-      (path.startsWith('/products') && parsed.searchParams.has('q'))
-    ) {
-      return false;
-    }
-    if (host.endsWith('nykaa.com') && path.includes('/p/')) return true;
-    if (host.endsWith('tirabeauty.com') && path.includes('/product/')) return true;
-    if (host.endsWith('amazon.in') && (path.includes('/dp/') || path.includes('/gp/product/'))) return true;
-    if (host.endsWith('purplle.com') && path.includes('/product/')) return true;
-    if (host.endsWith('myntra.com') && path.includes('/buy')) return true;
-    if (host.endsWith('flipkart.com') && path.includes('/p/')) return true;
-    if (host.endsWith('dotandkey.com') && path.includes('/products/')) return true;
-    return parsed.pathname !== '/' && parsed.pathname.length > 1;
-  } catch {
-    return false;
-  }
+    if (['q','k','search','query'].some(key => parsed.searchParams.has(key)) || /\/(search|collections|category|categories)(\/|$)/.test(path)) return false;
+    const paths: Record<string, RegExp> = {
+      'nykaa.com': /\/p\/\d+/, 'tirabeauty.com': /\/product\/[^/]+/,
+      'amazon.in': /\/(dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)/,
+      'purplle.com': /\/product\/[^/]+/, 'myntra.com': /\/\d+\/buy(?:\/|$)/,
+      'flipkart.com': /\/p\/itm[a-z0-9]+/,
+    };
+    const retailer = Object.keys(paths).find(domain => host === domain || host.endsWith('.' + domain));
+    if (retailer) return paths[retailer].test(path);
+    return /^\/products?\/[^/]+\/?$/.test(path);
+  } catch { return false; }
 }
 
 /**
@@ -250,7 +245,7 @@ export function extractPublicProductMetadata(
   let price: number | null = null;
   let mrp: number | null = null;
   let imageUrl: string | null = null;
-  let inStock = true;
+  let inStock = false;
   let brand: string | null = null;
   let size: string | null = null;
   const extractSize = (value: unknown): string | null => {
@@ -289,6 +284,7 @@ export function extractPublicProductMetadata(
             if (high && (!mrp || high > mrp)) mrp = high;
           }
           const avail = String(offers.availability || '').toLowerCase();
+          if (avail.includes('instock') || avail.includes('limitedavailability')) inStock = true;
           if (avail.includes('outofstock') || avail.includes('soldout')) {
             inStock = false;
           }
@@ -361,3 +357,4 @@ export function extractPublicProductMetadata(
 
   return { title, price, mrp, imageUrl, inStock, brand, size, blocked: false };
 }
+

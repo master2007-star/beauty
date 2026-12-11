@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from 'react';
 import { PRODUCTS_DATA } from '../data/products';
+import { DISCOVERY_PRODUCTS } from '../data/discoveryProducts';
 import {
   addUserPriceObservation,
   db,
@@ -77,7 +78,7 @@ function normalizeCatalogProducts(baseProducts: Product[]): Product[] {
 
 export function PriceProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>(() =>
-    normalizeCatalogProducts(PRODUCTS_DATA)
+    normalizeCatalogProducts([...PRODUCTS_DATA, ...DISCOVERY_PRODUCTS])
   );
   const [liveUpdatedLabel, setLiveUpdatedLabel] = useState<string | undefined>(undefined);
   const [isLiveLoaded, setIsLiveLoaded] = useState<boolean>(false);
@@ -132,7 +133,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               sanitizeExternalUrl(existingOffer.purchaseUrl);
 
             // Strict Phase 4 match validation: reject cross-brand or mismatched product URLs (e.g., Hyphen on Dot & Key)
-            const snapshotQuantity = String(match.quantity || match.variant || product.quantity);
+            const snapshotQuantity = String(match.quantity || match.variant || '');
             const matchResult = evaluateProductMatch(product, {
               productId: liveEntry.productId ? String(liveEntry.productId) : undefined,
               brand: liveEntry.brand ? String(liveEntry.brand) : undefined,
@@ -166,11 +167,11 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               };
             }
 
-            const mrp = sanitizePrice(match.originalPrice) ?? existingOffer.originalPrice;
+            const mrp = sanitizePrice(match.originalPrice) ?? undefined;
             const inStock =
-              typeof match.inStock === 'boolean' ? match.inStock : existingOffer.inStock;
-            const shipping = existingOffer.shippingFee ?? 0;
-            const couponDiscount = existingOffer.couponDiscount ?? 0;
+              match.inStock === true;
+            const shipping = 0;
+            const couponDiscount = 0;
             const totalCost = Math.max(0, matchPrice + shipping - couponDiscount);
 
             importedObs.push({
@@ -191,11 +192,14 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             return {
               ...existingOffer,
               price: matchPrice,
+              shippingFee: null,
+              isShippingDisclosed: false,
+              couponDiscount: undefined,
               originalPrice: mrp,
               inStock,
               stockStatus: inStock ? 'In Stock' : 'Out of Stock',
               purchaseUrl: rawUrl ?? existingOffer.purchaseUrl,
-              lastUpdated: snapshotIso ?? undefined,
+              lastUpdated: toIsoOrNull(match.lastUpdated || match.lastChecked) ?? undefined,
               // A static JSON row can only support a verified claim when it explicitly
               // carries live provenance and a direct product URL.
               sourceType: 'verified_live' as const,
@@ -251,45 +255,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      await ensureLocalDatabaseSeeded();
-      try {
-        const savedUserObs = await db.priceObservations
-          .where('sourceType')
-          .equals('user_entered')
-          .toArray();
-        if (!active || savedUserObs.length === 0) return;
-
-        setProducts((prev) =>
-          prev.map((product) => {
-            const productObs = savedUserObs.filter(
-              (obs) => obs.productId === product.id && obs.observedPrice !== null && obs.observedPrice > 0
-            );
-            if (productObs.length === 0) return product;
-
-            const validPrices = productObs
-              .map((obs) => obs.observedPrice!)
-              .concat(product.price > 0 ? [product.price] : []);
-            const nextMin = validPrices.length ? Math.min(...validPrices) : product.price;
-            const unitCalc = computePricePerUnit(nextMin, product.quantity);
-
-            return {
-              ...product,
-              price: nextMin,
-              costPerUnit: unitCalc?.formatted ?? product.costPerUnit,
-            };
-          })
-        );
-      } catch {
-        // IndexedDB read failure leaves validated catalogue intact
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+  useEffect(() => { void ensureLocalDatabaseSeeded().catch(() => {}); }, []);
 
   const recordObservation = useCallback(
     async (input: {
@@ -305,31 +271,6 @@ export function PriceProvider({ children }: { children: ReactNode }) {
         sourceType: 'user_entered',
       });
       if (result.success && result.observation) {
-        const obs = result.observation;
-        setProducts((prev) =>
-          prev.map((p) => {
-            if (p.id !== input.productId || obs.observedPrice === null) return p;
-            const nextMin = p.price > 0 ? Math.min(p.price, obs.observedPrice) : obs.observedPrice;
-            const unitCalc = computePricePerUnit(nextMin, p.quantity);
-            const newHistory = obs.observedAt
-              ? [
-                  ...(p.priceHistory ?? []),
-                  {
-                    date: obs.observedAt,
-                    price: obs.observedPrice,
-                    store: obs.retailer,
-                    variant: p.quantity,
-                  },
-                ]
-              : p.priceHistory;
-            return {
-              ...p,
-              price: nextMin,
-              costPerUnit: unitCalc?.formatted ?? p.costPerUnit,
-              priceHistory: newHistory,
-            };
-          })
-        );
         setObservationVersion((v) => v + 1);
       }
       return { success: result.success, error: result.error };
@@ -339,7 +280,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
 
   const recordVerifiedOffers = useCallback(async (productId: string, offers: RetailerOffer[]) => {
     const verifiedOffers = offers.filter(isVerifiedLiveOffer);
-    if (!verifiedOffers.length) return;
+    if (!offers.length) return;
     const observations: LocalPriceObservation[] = verifiedOffers.map((offer) => ({
       id: `live-${productId}-${offer.storeId}-${toIsoOrNull(offer.lastUpdated) || 'current'}`,
       productId,
@@ -361,14 +302,14 @@ export function PriceProvider({ children }: { children: ReactNode }) {
     setProducts((prev) => prev.map((product) => {
       if (product.id !== productId) return product;
       const byStore = new Map(product.storeOffers.map((offer) => [offer.storeId, offer]));
-      for (const offer of verifiedOffers) byStore.set(offer.storeId, offer);
+      for (const offer of offers) byStore.set(offer.storeId, offer);
       const mergedOffers = [...byStore.values()];
       const lowest = getVerifiedLowestOffer(mergedOffers);
       return {
         ...product,
-        price: lowest ? sanitizePrice(lowest.price) ?? 0 : product.price,
-        originalPrice: lowest?.originalPrice ?? product.originalPrice,
-        priceStatus: lowest ? 'live' : product.priceStatus,
+        price: lowest ? sanitizePrice(lowest.price) ?? 0 : 0,
+        originalPrice: lowest?.originalPrice,
+        priceStatus: lowest ? 'live' : 'unavailable',
         liveCheckedAt: lowest?.lastUpdated,
         dealTag: product.dealTag?.replace(/\s*•\s*Lowest in 30 Days/i, '').trim() || undefined,
         storeOffers: mergedOffers.map((offer) => ({
@@ -397,3 +338,6 @@ export function PriceProvider({ children }: { children: ReactNode }) {
     </PriceContext.Provider>
   );
 }
+
+
+

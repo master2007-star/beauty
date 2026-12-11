@@ -14,14 +14,14 @@ interface PriceHistoryPanelProps {
 export function PriceHistoryPanel({ productId, productName }: PriceHistoryPanelProps) {
   const { observationVersion } = useCatalogue();
   const [observations, setObservations] = useState<LocalPriceObservation[]>([]);
-  const [windowDays, setWindowDays] = useState<HistoryWindowDays>(90);
+  const [windowDays, setWindowDays] = useState<HistoryWindowDays>(30);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [mountDate] = useState<Date>(() => new Date());
 
   useEffect(() => {
     let active = true;
     void getProductObservations(productId).then((rows) => {
-      if (active) setObservations(rows);
+      if (active) setObservations(rows.filter(row => row.sourceType === 'verified_retailer' && row.verificationStatus === 'verified'));
     });
     return () => {
       active = false;
@@ -210,3 +210,4 @@ export function PriceHistoryPanel({ productId, productName }: PriceHistoryPanelP
     </section>
   );
 }
+
