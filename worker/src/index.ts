@@ -880,8 +880,9 @@ async function verifyOffersWithProductPages(
   query: string,
   target: { brand?: string; variant?: string }
 ): Promise<RetailerCompareResult[]> {
+  const apiUrls = new Set(offers.filter(offer => offer.source === 'live' && offer.evidence === 'retailer_api').map(offer => offer.url));
   const candidates = offers
-    .filter((offer) => isDirectBeautyProductUrl(offer.url) && classifyCompareOffer(query, offer, target) === 'possible_match')
+    .filter((offer) => !apiUrls.has(offer.url) && isDirectBeautyProductUrl(offer.url) && classifyCompareOffer(query, offer, target) === 'possible_match')
     .slice(0, 8);
   if (!candidates.length) return offers;
   const verified = await Promise.all(candidates.map(async (offer) => {
@@ -898,7 +899,7 @@ async function verifyOffersWithProductPages(
         title,
         productTitle: title,
         price: meta.price,
-        mrp: meta.mrp && meta.mrp >= meta.price ? meta.mrp : offer.mrp,
+        mrp: meta.mrp && meta.mrp >= meta.price ? meta.mrp : null,
         imageUrl: meta.imageUrl || offer.imageUrl,
         inStock: meta.inStock,
         brand: meta.brand || offer.brand,
@@ -906,6 +907,7 @@ async function verifyOffersWithProductPages(
         evidence: 'product_page',
         verified: true,
         verificationStatus: 'verified_live',
+        updatedAt: new Date().toISOString(),
       };
       return classifyCompareOffer(query, updated, target) === 'verified_match' ? updated : offer;
     } catch {

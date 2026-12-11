@@ -398,7 +398,8 @@ export async function fetchLiveRetailerOffers(params: {
         const cleanMrp = sanitizePrice(row.mrp);
         const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
         const direct = isDirectProductUrl(url);
-        const isVerifiedLive = row.source === 'live' && row.verificationStatus === 'verified_live' && matchClassification === 'verified_match' && direct;
+        const trustedEvidence = row.evidence === 'retailer_api' || (row.evidence === 'product_page' && !/^(www\.)?tirabeauty\.com$/.test(domain || ''));
+        const isVerifiedLive = trustedEvidence && row.source === 'live' && row.verificationStatus === 'verified_live' && matchClassification === 'verified_match' && direct;
 
         const cleanTitle = decodeHtmlEntities(String(row.title || params.product?.name || trimmed));
         accepted.push({

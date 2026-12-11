@@ -237,3 +237,12 @@ test('exact variants reject small quantity differences and missing stock is not 
   const meta=extractPublicProductMetadata('<script type="application/ld+json">{"@type":"Product","name":"Example Sunscreen 50 g","offers":{"price":"499","priceCurrency":"INR"}}</script>',parsePrice);
   assert.equal(meta.inStock,false);
 });
+
+test('best price requires fresh product-page or retailer API evidence', () => {
+  const offer = {retailer:'Nykaa',title:'Sunscreen 50 g',imageUrl:null,price:399,mrp:499,discountPercent:20,inStock:true,url:'https://www.nykaa.com/sunscreen/p/123',source:'live',evidence:'retailer_api',updatedAt:new Date().toISOString()};
+  assert.equal(normalizeCompareResults([offer]).bestPrice,399);
+  for (const change of [{updatedAt:''},{updatedAt:'2020-01-01T00:00:00Z'},{source:'snapshot'},{evidence:'search_snippet'},{inStock:false}]) {
+    assert.equal(normalizeCompareResults([{...offer,...change}]).bestPrice,null);
+  }
+  assert.equal(rankSearchProducts([{id:'category',title:'Sunscreen',brand:'Buy',category:'skincare',productUrl:'https://www.flipkart.com/sunscreen/pr?sid=xrh',availableStores:[],offers:[]}],'sunscreen').length,0);
+});
