@@ -40,6 +40,7 @@ interface LiveRetailerPriceComparisonProps {
   brand: string;
   targetVariant: string;
   fallbackOffers: RetailerOffer[];
+  onOffersResolved?: (offers: RetailerOffer[]) => void;
 }
 
 const storeKey = (name: string) =>
@@ -62,7 +63,10 @@ export function LiveRetailerPriceComparison({
   brand,
   targetVariant,
   fallbackOffers,
+  onOffersResolved,
 }: LiveRetailerPriceComparisonProps) {
+  const resolvedRef = useRef(onOffersResolved);
+  resolvedRef.current = onOffersResolved;
   const {
     liveUpdatedLabel,
     recordObservation,
@@ -116,6 +120,7 @@ export function LiveRetailerPriceComparison({
         if (signal?.aborted || reqId !== requestSeqRef.current) return;
 
         setWorkerOffers(res.offers);
+        resolvedRef.current?.(res.offers);
         if (productId) void recordVerifiedOffers(productId, res.offers);
         setRetailerStatuses(res.retailerStatuses);
         const cacheNote = res.fromCache ? ' (cached)' : '';
@@ -512,7 +517,7 @@ export function LiveRetailerPriceComparison({
                           : 'bg-cream text-forest-700'
                     }`}
                   >
-                    {availability.label}
+                    {isVerifiedLiveOffer(offer) ? availability.label : 'Stock not verified'}
                   </span>
                 </div>
 
@@ -522,7 +527,7 @@ export function LiveRetailerPriceComparison({
                     {formattedDate}
                   </span>
                   <span>
-                    {offer.shippingFee === 0
+                    {!isVerifiedLiveOffer(offer) ? 'Delivery confirmed at checkout' : offer.shippingFee === 0
                       ? 'Free delivery'
                       : offer.shippingFee !== null
                         ? `Shipping ${formatINR(offer.shippingFee)}`
@@ -589,5 +594,6 @@ export function LiveRetailerPriceComparison({
     </section>
   );
 }
+
 
 

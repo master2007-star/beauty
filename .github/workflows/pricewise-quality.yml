@@ -73,7 +73,7 @@ jobs:
 
   visual-review:
     name: Desktop, mobile and Lighthouse evidence
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -90,11 +90,11 @@ jobs:
           cd baseline/frontend
           npm ci
           GITHUB_PAGES=true npm run build
-          npm run preview -- --host 0.0.0.0 --port 4174 > /tmp/baseline.log 2>&1 &
+          GITHUB_PAGES=true npm run preview -- --host 0.0.0.0 --port 4174 > /tmp/baseline.log 2>&1 &
           cd ../../current/frontend
           npm ci
           GITHUB_PAGES=true npm run build
-          npm run preview -- --host 0.0.0.0 --port 4173 > /tmp/current.log 2>&1 &
+          GITHUB_PAGES=true npm run preview -- --host 0.0.0.0 --port 4173 > /tmp/current.log 2>&1 &
       - name: Install review tooling
         working-directory: current/frontend
         run: |
@@ -115,3 +115,4 @@ jobs:
         with:
           name: ivory-rose-gold-review
           path: current/frontend/artifacts/ivory-review
+

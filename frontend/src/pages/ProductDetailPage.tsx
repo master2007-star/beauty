@@ -25,7 +25,7 @@ import { PriceHistoryPanel } from '../components/PriceHistoryPanel';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
 import { computePricePerUnit, computeVerifiedDiscount, formatINR, getVerifiedLowestOffer } from '../lib/validation';
-import type { Product } from '../types';
+import type { Product, RetailerOffer } from '../types';
 
 const BeautyAssistantDrawer = lazy(() =>
   import('../components/BeautyAssistantDrawer').then((m) => ({
@@ -59,9 +59,10 @@ export const ProductDetailPage: React.FC = () => {
   const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [resolvedOffers, setResolvedOffers] = useState<{id: string; offers: RetailerOffer[]} | null>(null);
 
   // Lookup product
-  const product = useMemo(() => {
+  const baseProduct = useMemo(() => {
     const catalogueProduct = findProductBySlugOrId(PRODUCTS_DATA, slugOrId || '');
     if (catalogueProduct) return catalogueProduct;
     if (routeProduct && (routeProduct.slug === slugOrId || routeProduct.id === slugOrId)) return routeProduct;
@@ -71,6 +72,13 @@ export const ProductDetailPage: React.FC = () => {
     } catch { /* The not-found state remains usable when storage is unavailable. */ }
     return undefined;
   }, [slugOrId, PRODUCTS_DATA, routeProduct]);
+
+  const product = useMemo(() => {
+    if (!baseProduct || resolvedOffers?.id !== baseProduct.id) return baseProduct;
+    const byStore = new Map(baseProduct.storeOffers.map(offer => [offer.storeId, offer]));
+    for (const offer of resolvedOffers.offers) byStore.set(offer.storeId, offer);
+    return {...baseProduct, storeOffers: [...byStore.values()]};
+  }, [baseProduct, resolvedOffers]);
 
   // Polished 404 Not Found State
   if (!product) {
@@ -350,6 +358,7 @@ export const ProductDetailPage: React.FC = () => {
 
         {/* Multi-Retailer Local Price Comparison */}
         <LiveRetailerPriceComparison
+          onOffersResolved={offers => setResolvedOffers({id: product.id, offers})}
           product={product}
           productId={product.id}
           slug={product.slug || slugOrId || ''}

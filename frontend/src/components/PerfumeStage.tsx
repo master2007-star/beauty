@@ -15,7 +15,7 @@ export function PerfumeStage({ progress = 0 }: { progress?: number }) {
     update(); query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  return <div className={`pw-perfume-stage ${paused ? 'is-paused' : ''}`} role="img" aria-label="Frosted rose perfume bottle with a sculpted rose-gold cap">
+  return <div className={`pw-perfume-stage ${paused ? 'is-paused' : ''}`} role="group" aria-label="Frosted rose perfume bottle with a sculpted rose-gold cap">
     <div className="pw-orbit pw-orbit-one" /><div className="pw-orbit pw-orbit-two" /><PerfumeFallback />
     {desktop && !reduced && !failed && <Suspense fallback={null}><PerfumeCanvas progress={progress} paused={paused} onUnavailable={() => setFailed(true)} /></Suspense>}
     <span className="pw-petal pw-petal-one" /><span className="pw-petal pw-petal-two" /><span className="pw-petal pw-petal-three" />
