@@ -257,3 +257,51 @@ test('best price requires fresh product-page or retailer API evidence', () => {
   }
   assert.equal(rankSearchProducts([{id:'category',title:'Sunscreen',brand:'Buy',category:'skincare',productUrl:'https://www.flipkart.com/sunscreen/pr?sid=xrh',availableStores:[],offers:[]}],'sunscreen').length,0);
 });
+
+test('extracts pack sizes next to SPF and PA ratings', () => {
+  assert.equal(extractSizeText('Sunscreen SPF 50 PA++++ 50 g'), '50 g');
+  assert.equal(extractSizeText('Dot & Key Watermelon Sunscreen SPF 50 50 g'), '50 g');
+  assert.equal(extractSizeText('SPF 50 g gel 100 ml'), '100 ml');
+  assert.equal(extractSizeText('Sunscreen PA++++'), undefined);
+});
+
+test('a sunscreen query without a size accepts a 15 g offer and demotes a 4 g offer', () => {
+  const query = 'Biore UV Aqua Rich Sunscreen';
+  const offer = {
+    retailer: 'Flipkart', title: `${query} SPF 50 PA++++ 4 g`, brand: 'Biore',
+    imageUrl: null, price: 1626, mrp: null, discountPercent: 0, inStock: true,
+    url: 'https://www.flipkart.com/biore-uv-aqua-rich-sunscreen/p/itm123abc',
+    source: 'live', evidence: 'product_page', variantDetected: '4 g', updatedAt: new Date().toISOString(),
+  };
+  const small = normalizeCompareResults([offer], query);
+  assert.equal(small.results[0].matchClassification, 'possible_match');
+  assert.equal(small.bestPrice, null);
+
+  const full = normalizeCompareResults([{ ...offer, title: `${query} SPF 50 PA++++ 15 g`, variantDetected: '15 g' }], query);
+  assert.equal(full.results[0].matchClassification, 'verified_match');
+  assert.equal(full.bestPrice, 1626);
+});
+
+test('excludes a Dot & Key snapshot from Lakme sunscreen results', () => {
+  const result = normalizeCompareResults([{
+    retailer: 'Nykaa', title: 'Dot & Key Watermelon Sunscreen 50 g', brand: 'Dot & Key',
+    imageUrl: null, price: 399, mrp: null, discountPercent: 0, inStock: true,
+    url: 'https://www.nykaa.com/dot-key-watermelon-sunscreen/p/123',
+    source: 'snapshot', evidence: 'snapshot', updatedAt: new Date().toISOString(),
+  }], 'Lakme Sun Expert Water Light Sunscreen');
+  assert.deepEqual(result.results, []);
+  assert.equal(result.bestPrice, null);
+});
+
+test('keeps an exact Lakme snapshot as a possible match', () => {
+  const query = 'Lakme Sun Expert Water Light Sunscreen 100 g';
+  const result = normalizeCompareResults([{
+    retailer: 'Nykaa', title: query, brand: 'Lakme',
+    imageUrl: null, price: 399, mrp: null, discountPercent: 0, inStock: true,
+    url: 'https://www.nykaa.com/lakme-sun-expert-water-light-sunscreen/p/456',
+    source: 'snapshot', evidence: 'snapshot', updatedAt: new Date().toISOString(),
+  }], query);
+  assert.equal(result.results[0].matchClassification, 'possible_match');
+  assert.equal(result.results[0].verificationStatus, 'snapshot');
+  assert.equal(result.bestPrice, null);
+});

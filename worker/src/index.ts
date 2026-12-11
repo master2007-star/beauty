@@ -313,7 +313,7 @@ async function getSearchProducts(query: string, geminiApiKey?: string): Promise<
       if (!cleanTitle || !titleMatchesRequiredType(query, cleanTitle, offer.category || '')) continue;
       const brand = brandFromTitle(cleanTitle, offer.brand || '');
       const quantity = offer.variantDetected || extractSizeText(`${cleanTitle} ${offer.url}`);
-      const classification = classifyCompareOffer(query, { ...offer, brand, variantDetected: quantity }, { brand, variant: quantity });
+      const classification = classifyCompareOffer(query, { ...offer, brand, variantDetected: quantity }, {});
       if (classification === 'incompatible_mismatch') continue;
       const verified = classification === 'verified_match' && Boolean(quantity) && hasVerifiedEvidence(offer);
       const searchOffer = {
@@ -420,6 +420,7 @@ const KNOWN_BEAUTY_BRANDS = [
   'COSRX', 'Laneige', 'Simple', 'Sebamed', 'Forest Essentials', 'Kama Ayurveda', 'Clinique',
   'MAC', 'Charlotte Tilbury', 'Rare Beauty', 'Huda Beauty', 'Hyphen', 'Be Bodywise', 'Bare Anatomy',
   'Beauty of Joseon', "Dr. Sheth's", 'Eclipse Solaire', 'La Roche-Posay', 'Reequil', 'UV Doux',
+  'Biore',
 ];
 
 function safeDecodeURIComponent(value: string): string {
@@ -431,10 +432,16 @@ function safeDecodeURIComponent(value: string): string {
 }
 
 export function extractSizeText(value: string): string | undefined {
-  const match = safeDecodeURIComponent(value || '').match(/\b(\d+(?:\.\d+)?)\s*(ml|g|gm|grams?)\b/i);
-  if (!match) return undefined;
-  const unit = match[2].toLowerCase().startsWith('g') ? 'g' : 'ml';
-  return `${match[1]} ${unit}`;
+  const text = safeDecodeURIComponent(value || '');
+  const regex = /\b(\d+(?:\.\d+)?)\s*(ml|g|gm|grams?)\b/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const before = text.slice(0, match.index);
+    if (/\b(PA|SPF)\s*$/i.test(before)) continue;
+    const unit = match[2].toLowerCase().startsWith('g') ? 'g' : 'ml';
+    return `${match[1]} ${unit}`;
+  }
+  return undefined;
 }
 
 function sizeParts(value?: string): { amount: number; unit: string } | null {
@@ -501,7 +508,12 @@ export function classifyCompareOffer(
   const wantsCombo = /\b(combo|duo|trio|pack of \d|set of \d|twin pack)\b/.test(normalizeProductText(query));
   if (isCombo && !wantsCombo) return 'incompatible_mismatch';
 
-  const targetBrand = target.brand || offer.brand || '';
+  const offerSize = sizeParts(offer.variantDetected || extractSizeText(`${offer.title} ${offer.url}`));
+  const targetSize = sizeParts(target.variant || extractSizeText(query));
+  if (targetSize && offerSize && (targetSize.amount !== offerSize.amount || targetSize.unit !== offerSize.unit)) return 'incompatible_mismatch';
+
+  const queryBrand = KNOWN_BEAUTY_BRANDS.find(b => normalizeProductText(query).includes(normalizeProductText(b)));
+  const targetBrand = target.brand || queryBrand || '';
   if (targetBrand) {
     const tokens = brandTokens(targetBrand);
     const hasBrand = tokens.length > 0 && tokens.every((token) => titleText.includes(token));
@@ -512,12 +524,12 @@ export function classifyCompareOffer(
     if (!hasBrand) return 'possible_match';
   }
 
-  const offerSize = sizeParts(offer.variantDetected || extractSizeText(`${offer.title} ${offer.url}`));
-  const targetSize = sizeParts(target.variant || extractSizeText(query));
-  if (targetSize && offerSize && (targetSize.amount !== offerSize.amount || targetSize.unit !== offerSize.unit)) return 'incompatible_mismatch';
+  const productType = requiredProductType(query);
+  if (productType === 'sunscreen' && offerSize && offerSize.amount < 10) return 'possible_match';
+  if ((targetSize || productType) && !offerSize) return 'possible_match';
   if (!isDirectBeautyProductUrl(offer.url || offer.productUrl || '')) return 'possible_match';
-  if (targetSize && !offerSize) return 'possible_match';
   if (detectProductCategory(`${query} ${offer.title}`) === 'makeup') return 'possible_match';
+  if (offer.evidence === 'snapshot' || offer.source === 'snapshot') return 'possible_match';
   if (offer.evidence === 'search_snippet' || offer.evidence === 'gemini_grounding') return 'possible_match';
   return 'verified_match';
 }
@@ -789,8 +801,12 @@ async function fetchCatalogMatches(query: string, productId = ''): Promise<Retai
       : null;
     let bestScore = 0;
 
+    const queryBrand = KNOWN_BEAUTY_BRANDS.find((brand) => normalizeProductText(query).includes(normalizeProductText(brand)));
+    const queryBrandNorm = queryBrand ? normalizeProductText(queryBrand) : '';
+
     for (const prod of bestProduct ? [] : products) {
       const hay = `${prod.brand || ''} ${prod.productName || ''}`.toLowerCase();
+      if (queryBrandNorm && !normalizeProductText(hay).includes(queryBrandNorm)) continue;
       let matched = 0;
       for (const tok of tokens) {
         if (hay.includes(tok)) matched++;
