@@ -267,7 +267,7 @@ export function LiveRetailerPriceComparison({
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-editorial text-2xl font-bold text-forest-950 sm:text-3xl">
-              Compare Prices Across Platforms
+              compare store offers.
             </h2>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-forest-300/60 bg-lime-100/80 px-3 py-1 text-xs font-semibold text-forest-800">
               <span className={`h-2 w-2 rounded-full ${isSyncingWorker ? 'animate-pulse bg-watermelon-500' : 'bg-forest-600'}`} />
@@ -480,22 +480,25 @@ export function LiveRetailerPriceComparison({
           );
           const verifiedObservation = isVerifiedRetailerObservation(offer);
           const checked = parseValidDate(offer.lastUpdated);
+          let verificationLabel = offer.verificationStatus?.replaceAll('_', ' ');
+          if (offer.verificationStatus === 'imported_historical') verificationLabel = 'imported snapshot';
+          if (offer.verificationStatus === 'verified_live' && cleanPrice === null) verificationLabel = 'price not verified';
 
           return (
             <div
               key={`${offer.storeId}-${offer.storeName}`}
-              className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 transition backdrop-blur-sm sm:flex-row sm:items-center ${
+              className={`offer-row ${
                 isBestDeal
-                  ? 'border-emerald-500/70 bg-emerald-50/60 shadow-soft-lift'
+                  ? 'offer-best'
                   : 'border-watermelon-100 bg-white/80 hover:border-watermelon-300'
               }`}
             >
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-base font-bold text-forest-950">{offer.storeName}</span>
+                  <span className="retailer-name">{offer.storeName}</span>
                   {isBestDeal && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#1E8E5A] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                      <Crown className="h-3 w-3 text-lime-300" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-best px-2.5 py-0.5 text-[10px] font-bold text-white">
+                      <Crown className="h-3 w-3 text-surface" />
                       Best Price
                     </span>
                   )}
@@ -518,6 +521,7 @@ export function LiveRetailerPriceComparison({
                   </span>
                 </div>
 
+                <p className="offer-variant">{offer.variant || `Requested variant · ${targetVariant}`}{offer.verificationStatus && <> · {verificationLabel}</>}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-forest-700">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 text-watermelon-500" />

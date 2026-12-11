@@ -78,10 +78,10 @@ export function BeautyAssistantDrawer({
         'Explain key ingredients and skin suitability',
         'Explain price differences across merchants',
         'Identify missing product information',
-        'Recommend similar products under ₹600',
+        'Recommend similar products under 600 rupees',
       ]
     : [
-        'Guide me on choosing a daily sunscreen under ₹600',
+        'Guide me on choosing a daily sunscreen under 600 rupees',
         'Compare Dot & Key vs Minimalist Niacinamide',
         'Best moisturisers for sensitive skin',
       ];

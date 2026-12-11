@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { PRODUCTS_DATA } from '../data/products';
 import {
   clearLocalWishlistRecords,
   getLocalWishlistRecords,
@@ -8,7 +7,7 @@ import {
 } from '../lib/db';
 import { addToWatchlist, getUserWatchlist, removeFromWatchlist } from '../utils/api';
 import { useAuth } from '../hooks/useAuth';
-import { WishlistContext, type WishlistState } from './wishlistContextValue';
+import { canWishlistProduct, WishlistContext, type WishlistState } from './wishlistContextValue';
 
 const GUEST_KEY = 'pricewise_beauty_wishlist';
 
@@ -18,7 +17,7 @@ function readWishlist(key: string, fallback: string[] = []) {
     return Array.isArray(value)
       ? value.filter(
           (id): id is string =>
-            typeof id === 'string' && PRODUCTS_DATA.some((product) => product.id === id)
+            typeof id === 'string' && canWishlistProduct(id)
         )
       : fallback;
   } catch {
@@ -49,7 +48,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       const localIds = readWishlist(key);
       const idbIds = idbRecords
         .map((r) => r.productId)
-        .filter((id) => PRODUCTS_DATA.some((p) => p.id === id));
+        .filter((id) => canWishlistProduct(id));
 
       const mergedGuestIds = Array.from(new Set([...localIds, ...idbIds]));
       if (mergedGuestIds.length > 0 && !user) {
@@ -75,7 +74,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         .map((item) => item.catalogue_id)
         .filter(
           (id): id is string =>
-            Boolean(id) && PRODUCTS_DATA.some((product) => product.id === id)
+            typeof id === 'string' && canWishlistProduct(id)
         );
       setWishlist(ids);
       localStorage.setItem(key, JSON.stringify(ids));
@@ -93,7 +92,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   }
 
   function toggleWishlist(id: string) {
-    if (!PRODUCTS_DATA.some((product) => product.id === id)) return;
+    if (!canWishlistProduct(id)) return;
     const removing = wishlist.includes(id);
     revision.current++;
     save(removing ? wishlist.filter((item) => item !== id) : [...wishlist, id]);

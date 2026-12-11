@@ -164,13 +164,13 @@ export function PriceHistoryPanel({ productId, productName }: PriceHistoryPanelP
                   y1={chartGeometry.height - 20}
                   x2={chartGeometry.width - 24}
                   y2={chartGeometry.height - 20}
-                  stroke="#CBD6C7"
+                  stroke="var(--line)"
                   strokeDasharray="4 4"
                 />
                 {chartGeometry.coords.length >= 2 && (
                   <polyline
                     fill="none"
-                    stroke="#2E3B2B"
+                    stroke="var(--ink)"
                     strokeWidth="2.5"
                     strokeLinejoin="round"
                     strokeLinecap="round"
@@ -183,8 +183,8 @@ export function PriceHistoryPanel({ productId, productName }: PriceHistoryPanelP
                       cx={pt.x}
                       cy={pt.y}
                       r={hoveredIdx === idx ? 7 : 5}
-                      fill={hoveredIdx === idx ? '#B86B52' : '#2E3B2B'}
-                      stroke="#FAF7F2"
+                      fill={hoveredIdx === idx ? 'var(--clay)' : 'var(--ink)'}
+                      stroke="var(--surface)"
                       strokeWidth="2"
                       className="cursor-pointer transition-all"
                       onMouseEnter={() => setHoveredIdx(idx)}

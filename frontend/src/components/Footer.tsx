@@ -1,5 +1,24 @@
 import { Link } from 'react-router-dom';
-import { Diamond, ArrowUpRight, ShieldCheck, Clock, ExternalLink } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
+import { Marquee } from './Marquee';
+
 export function Footer() {
-  return <footer className="pw-footer"><div className="pw-footer-top"><div><Link className="pw-logo" to="/"><Diamond size={26} strokeWidth={1}/>PriceWise</Link><h2>A beautiful ritual.<br /><em>A wiser way to shop.</em></h2><p>Discover beauty. Compare exact variants.<br />Choose with confidence.</p></div><div><p className="pw-eyebrow">THE BEAUTY DIRECTORY</p>{['Skincare','Makeup','Fragrance','Sunscreen'].map(x=><Link key={x} to={`/search?q=${encodeURIComponent(x)}`}>{x}<ArrowUpRight size={14}/></Link>)}</div><div><p className="pw-eyebrow">BRANDS TO EXPLORE</p>{['Minimalist','Dot & Key','COSRX','Maybelline'].map(x=><Link key={x} to={`/search?q=${encodeURIComponent(x)}`}>{x}<ArrowUpRight size={14}/></Link>)}</div><div><p className="pw-eyebrow">YOUR PERSONAL BEAUTY EDIT</p><p>Save your favourites and set a target price. Alerts stay on this device.</p><Link to="/watchlist" className="pw-button">Create your watchlist <ArrowUpRight size={16}/></Link></div></div><div className="pw-footer-trust"><span><ShieldCheck size={17}/>Exact-variant checks</span><span><Clock size={17}/>Last-checked timestamps</span><span><ExternalLink size={17}/>Direct retailer links</span></div><div className="pw-footer-bottom"><span>© {new Date().getFullYear()} PriceWise · Made for beauty lovers in India.</span><span>Prices in INR. Availability and delivery confirmed at checkout.</span></div></footer>;
+  return <footer className="pw-footer">
+    <Marquee dark />
+    <div className="footer-inner">
+      <div className="footer-top">
+        <div><p className="pw-eyebrow">pricewise · india</p><h2>beauty, in <em>perspective.</em></h2></div>
+        <nav aria-label="Discover"><p className="pw-eyebrow">discover</p>
+          <Link to="/search">search beauty</Link><Link to="/#categories">categories</Link><Link to="/#brands">brand index</Link>
+        </nav>
+        <nav aria-label="Your shelf"><p className="pw-eyebrow">your shelf</p>
+          <Link to="/compare">compare products</Link><Link to="/watchlist">watchlist</Link><Link to="/routines">routines</Link>
+        </nav>
+      </div>
+      <Link to="/" className="footer-mark" aria-label="PriceWise home">pricewise</Link>
+      <div className="footer-bottom"><span>© {new Date().getFullYear()} PriceWise</span><span>Prices in INR. Final total at retailer checkout.</span>
+        <a href="#main-content">back to top <ArrowUpRight size={14} /></a>
+      </div>
+    </div>
+  </footer>;
 }

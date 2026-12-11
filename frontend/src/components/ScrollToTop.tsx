@@ -7,7 +7,7 @@ export function ScrollToTop() {
 
   useEffect(() => {
     if (hash) {
-      const frame = requestAnimationFrame(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ behavior: 'smooth' }));
+      const frame = requestAnimationFrame(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView());
       return () => cancelAnimationFrame(frame);
     }
     if (navigationType === 'POP') return;

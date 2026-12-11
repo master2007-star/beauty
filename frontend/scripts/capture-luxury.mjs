@@ -1,18 +1,21 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
-const output='artifacts/ivory-review';await mkdir(output,{recursive:true});
-const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+const preview = process.env.PRICEWISE_PREVIEW_URL || 'http://localhost:4173/';
+const output='artifacts/shelf-review';await mkdir(output,{recursive:true});
+const browser=await chromium.launch();
 const report={screens:[],checks:[],consoleErrors:[],liveOffers:[],limitations:[]};
 try {
   for(const [name,width,height] of [['desktop',1440,1000],['mobile',390,844]]) {
     const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:name==='mobile',hasTouch:name==='mobile'});
     page.on('pageerror',e=>report.consoleErrors.push({viewport:name,message:e.message}));
-    await page.goto('http://localhost:4173/beauty/',{waitUntil:'networkidle'});
+    await page.goto(preview,{waitUntil:'networkidle'});
     await page.screenshot({path:`${output}/${name}-hero.png`});report.screens.push(`${name}-hero.png`);
-    if(name==='desktop')report.checks.push({name:'WebGL visible',passed:await page.locator('.pw-webgl.is-rendered').count()>0});
+    const heroPhotos=await page.locator('.shelf-display img').evaluateAll(nodes=>nodes.filter(n=>n.complete&&n.naturalWidth>0).length);
+    report.checks.push({name:`${name} two catalogue hero photos loaded`,passed:heroPhotos===2});
+    report.checks.push({name:`${name} home fits viewport`,passed:await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)});
     await page.locator('#about').scrollIntoViewIfNeeded();await page.waitForTimeout(1000);
     await page.screenshot({path:`${output}/${name}-story.png`});report.screens.push(`${name}-story.png`);
-    await page.goto('http://localhost:4173/beauty/search?q=sunscreen',{waitUntil:'networkidle'});
+    await page.goto(new URL('search?q=sunscreen',preview).href,{waitUntil:'networkidle'});
     const count=await page.locator('.pw-edit-card').count();report.checks.push({name:`${name} sunscreen results >= 8`,passed:count>=8,count});
     await page.screenshot({path:`${output}/${name}-search.png`,fullPage:true});report.screens.push(`${name}-search.png`);
     await page.locator('.pw-edit-card a').first().click();
