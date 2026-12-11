@@ -8,6 +8,7 @@ import { PriceHistoryPanel } from '../../components/PriceHistoryPanel';
 import { ProductDetailModal } from '../../components/ProductDetailModal';
 import { AuthProvider } from '../../context/AuthContext';
 import { PriceProvider } from '../../context/PriceContext';
+import { DISCOVERY_PRODUCTS } from '../../data/discoveryProducts';
 import { PRODUCTS_DATA } from '../../data/products';
 import { PriceTrackerProvider, usePriceTracker } from '../../hooks/usePriceTracker';
 import { db, upsertLocalWishlistRecord } from '../db';
@@ -85,6 +86,29 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       expect(screen.getByText(/No historical observations in the 30-day window/i)).toBeInTheDocument();
       expect(screen.queryByText('Lowest Recorded')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps a fresh search Buy link when compare only returns weaker Tira metadata', async () => {
+    const product = DISCOVERY_PRODUCTS[0];
+    const url = 'https://www.tirabeauty.com/product/minimalist-multi-vitamin-spf-50-pa--sunscreen---50g-hc5surz7nn5g';
+    const checked = new Date(Date.now() - 1000).toISOString();
+    const quote = {retailer:'Tira Beauty',title:`Minimalist ${product.name} 50 g`,brand:'Minimalist',price:339,mrp:399,inStock:true,url,source:'live',evidence:'product_page',verificationStatus:'verified_live',matchClassification:'verified_match',variantDetected:'50 g',updatedAt:new Date().toISOString()};
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => String(input).includes('/api/compare')
+      ? Response.json({results:[quote]}) : Response.json({}));
+    render(<AppTestProviders><LiveRetailerPriceComparison product={product} productId={product.id}
+      slug={product.id} productName={product.name} brand={product.brand} targetVariant={product.quantity}
+      fallbackOffers={[{storeId:'tira',storeName:'Tira Beauty',price:359,originalPrice:399,inStock:true,shippingFee:null,deliveryDays:'Check retailer',purchaseUrl:url,evidence:'retailer_api',sourceType:'verified_live',verificationStatus:'verified_live',matchClassification:'verified_match',lastUpdated:checked}]}
+    /></AppTestProviders>);
+    await screen.findByText('Retrieved 1 Indian retailer offers.');
+    expect(screen.getByRole('link', { name:'Buy' })).toHaveAttribute('href', url);
+    expect(screen.getAllByText('₹359')).toHaveLength(2);
+    expect(screen.queryByText('₹339')).not.toBeInTheDocument();
+
+    fetchMock.mockImplementation(async (input) => String(input).includes('/api/compare')
+      ? Response.json({results:[{...quote, evidence:'retailer_api', inStock:false}]}) : Response.json({}));
+    fireEvent.click(screen.getByRole('button', { name:'Refresh Live Prices' }));
+    await screen.findByText('Out of Stock');
+    expect(screen.queryByRole('link', { name:'Buy' })).not.toBeInTheDocument();
   });
 
   it('imports local snapshot manually and filters mismatched Hyphen URL on Dot & Key', async () => {

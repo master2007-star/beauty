@@ -21,9 +21,11 @@ import {
   computePricePerUnit,
   computeVerifiedDiscount,
   formatINR,
-  formatObservationDate,
+  parseValidDate,
   isDirectProductUrl,
   isVerifiedLiveOffer,
+  isVerifiedRetailerObservation,
+  preferRetailerObservation,
   getVerifiedLowestOffer,
   normalizeAvailability,
   sanitizeExternalUrl,
@@ -190,7 +192,8 @@ export function LiveRetailerPriceComparison({
     const chosen = new Map<string, RetailerOffer>();
     for (const offer of fallbackOffers) {
       if (offer.matchClassification === 'incompatible_mismatch') continue;
-      chosen.set(storeKey(offer.storeName), offer);
+      const key = storeKey(offer.storeName);
+      chosen.set(key, preferRetailerObservation(chosen.get(key), offer));
     }
 
     // Overlay user-entered observations recorded in IndexedDB
@@ -200,6 +203,7 @@ export function LiveRetailerPriceComparison({
 
     for (const obs of userObs) {
       const existing = chosen.get(storeKey(obs.retailer));
+      if (existing && isVerifiedRetailerObservation(existing)) continue;
       chosen.set(storeKey(obs.retailer), {
         storeId: storeKey(obs.retailer),
         storeName: displayStore(obs.retailer),
@@ -219,16 +223,8 @@ export function LiveRetailerPriceComparison({
     for (const offer of workerOffers || []) {
       const key = storeKey(offer.storeName);
       const existing = chosen.get(key);
-      // Live grounded offers ALWAYS replace static snapshot/demo/historical entries;
-      // keep user-entered manual observations ahead of non-live rows.
-      if (offer.sourceType === 'verified_live' || offer.sourceType === 'live') {
-        chosen.set(key, offer);
-        continue;
-      }
-      if (existing?.sourceType === 'manually_curated') {
-        continue;
-      }
-      chosen.set(key, offer);
+      if (existing?.sourceType === 'manually_curated' && !isVerifiedRetailerObservation(offer)) continue;
+      chosen.set(key, preferRetailerObservation(existing, offer));
     }
 
     const list = [...chosen.values()];
@@ -277,7 +273,7 @@ export function LiveRetailerPriceComparison({
               <span className={`h-2 w-2 rounded-full ${isSyncingWorker ? 'animate-pulse bg-watermelon-500' : 'bg-forest-600'}`} />
               {isSyncingWorker
                 ? 'Checking Live Indian Retailers...'
-                : workerOffers?.some((o) => o.sourceType === 'verified_live')
+                : offers.some(isVerifiedRetailerObservation)
                   ? 'Live + Local Observations'
                   : 'Local Observations'}
             </span>
@@ -482,7 +478,8 @@ export function LiveRetailerPriceComparison({
             offer.inStock,
             offer.stockStatus || (offer.inStock === true ? 'In Stock' : offer.inStock === false ? 'Out of Stock' : undefined)
           );
-          const formattedDate = formatObservationDate(offer.lastUpdated);
+          const verifiedObservation = isVerifiedRetailerObservation(offer);
+          const checked = parseValidDate(offer.lastUpdated);
 
           return (
             <div
@@ -517,14 +514,16 @@ export function LiveRetailerPriceComparison({
                           : 'bg-cream text-forest-700'
                     }`}
                   >
-                    {isVerifiedLiveOffer(offer) ? availability.label : 'Stock not verified'}
+                    {verifiedObservation ? availability.label : 'Stock not verified'}
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-forest-700">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 text-watermelon-500" />
-                    {formattedDate}
+                    {checked ? <time dateTime={checked.toISOString()}>Last checked {checked.toLocaleString('en-IN', {
+                      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+                    })} IST</time> : 'Check time unavailable'}
                   </span>
                   <span>
                     {!isVerifiedLiveOffer(offer) ? 'Delivery confirmed at checkout' : offer.shippingFee === 0
@@ -553,7 +552,7 @@ export function LiveRetailerPriceComparison({
                   </div>
                   <div className="flex items-center justify-end gap-2 text-[11px] text-forest-600 price-numeric">
                     {discount && offer.originalPrice && (
-                      <span className="line-through">{formatINR(offer.originalPrice)}</span>
+                      <span className="line-through">MRP {formatINR(offer.originalPrice)}</span>
                     )}
                     {unitCost && <span>{unitCost.formatted}</span>}
                   </div>

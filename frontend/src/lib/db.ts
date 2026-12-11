@@ -188,12 +188,12 @@ export async function addUserPriceObservation(input: {
 
   try {
     await ensureLocalDatabaseSeeded();
-    await db.priceObservations.put(parsed.data);
+    await db.priceObservations.put(parsed.data as LocalPriceObservation);
   } catch {
     // Allow UI state update even when IndexedDB write is blocked
   }
 
-  return { success: true, observation: parsed.data };
+  return { success: true, observation: parsed.data as LocalPriceObservation };
 }
 
 export async function getLocalWishlistRecords(): Promise<LocalWishlistRecord[]> {
@@ -210,7 +210,7 @@ export async function upsertLocalWishlistRecord(record: LocalWishlistRecord): Pr
   if (!parsed.success) return;
   try {
     await ensureLocalDatabaseSeeded();
-    await db.wishlist.put(parsed.data);
+    await db.wishlist.put(parsed.data as LocalWishlistRecord);
   } catch {
     // Non-blocking fallback
   }

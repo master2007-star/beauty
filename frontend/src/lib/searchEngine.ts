@@ -9,6 +9,7 @@ import {
   decodeHtmlEntities,
   getVerifiedLowestOffer,
   isDirectProductUrl,
+  parseQuantityUnit,
   sanitizeExternalUrl,
   sanitizePrice,
   toIsoOrNull,
@@ -45,7 +46,14 @@ export interface WorkerSearchProduct {
     verificationStatus: 'verified_live' | 'cached_live' | 'snapshot';
     variantDetected?: string;
     updatedAt?: string;
+    evidence?: string;
   }>;
+}
+
+function verifiedEvidence(evidence: unknown, url: string): RetailerOffer['evidence'] {
+  if (evidence === 'retailer_api') return evidence;
+  const domain = extractCanonicalDomain(url) ?? '';
+  if (evidence === 'product_page' && !/(^|\.)tirabeauty\.com$/.test(domain)) return evidence;
 }
 
 export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
@@ -54,8 +62,16 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
   const query = `${brand} ${title}`.trim();
   const intent = detectQueryIntent(`${query} ${item.category}`);
   const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+  const quantity = item.quantity || intent.specs.size || 'Standard';
+  const size = parseQuantityUnit(quantity);
   const offers: RetailerOffer[] = (item.offers || []).map((offer) => {
     const reg = registerDiscoveredRetailer(offer.url || '', offer.retailer, intent.category);
+    const evidence = verifiedEvidence(offer.evidence, offer.url);
+    const variant = parseQuantityUnit(offer.variantDetected);
+    const verified = evidence && offer.source === 'live' && offer.verificationStatus === 'verified_live'
+      && offer.matchClassification === 'verified_match' && intent.category !== 'makeup'
+      && size && variant && size.amount === variant.amount && size.unit === variant.unit
+      && typeof offer.inStock === 'boolean';
     return {
       storeId: reg?.id || offer.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       storeName: offer.retailer,
@@ -66,11 +82,12 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       shippingFee: null,
       isShippingDisclosed: false,
       deliveryDays: 'Check retailer',
-      inStock: offer.inStock,
-      stockStatus: offer.inStock ? 'In Stock' : 'Out of Stock',
+      inStock: offer.inStock === true,
+      stockStatus: offer.inStock === true ? 'In Stock' : 'Out of Stock',
       purchaseUrl: offer.url,
-      sourceType: offer.source === 'live' && offer.verificationStatus === 'verified_live' && intent.category !== 'makeup' ? 'verified_live' : 'cached',
-      verificationStatus: offer.source === 'live' && offer.verificationStatus === 'verified_live' && intent.category !== 'makeup' ? 'verified_live' : 'cached_live',
+      evidence,
+      sourceType: verified ? 'verified_live' : 'cached',
+      verificationStatus: verified ? 'verified_live' : 'cached_live',
       matchClassification: offer.matchClassification,
       lastUpdated: toIsoOrNull(offer.updatedAt) ?? undefined,
     };
@@ -97,7 +114,8 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       lastUpdated: undefined,
     });
   }
-  const displayPrice = getVerifiedLowestOffer(offers)?.price ?? 0;
+  const best = getVerifiedLowestOffer(offers);
+  const displayPrice = best?.price ?? 0;
   return {
     id: slugId,
     slug: slugId,
@@ -106,9 +124,9 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
     brandTier: 'Premium',
     category: intent.category,
     subcategory: intent.subcategory,
-    quantity: item.quantity || intent.specs.size || 'Standard',
+    quantity,
     price: displayPrice,
-    originalPrice: displayPrice && item.mrp && item.mrp > displayPrice ? item.mrp : undefined,
+    originalPrice: best?.originalPrice,
     image: item.imageUrl || '',
     officialUrl: item.productUrl || undefined,
     officialUrlKind: item.productUrl ? 'retailer' : undefined,
@@ -328,7 +346,7 @@ export async function fetchLiveRetailerOffers(params: {
   forceRefresh?: boolean;
 }): Promise<LiveCompareFetchResult> {
   const trimmed = decodeHtmlEntities(params.query.trim());
-  const cacheKey = `${(params.productId || '').toLowerCase()}::${trimmed.toLowerCase()}`;
+  const cacheKey = `${(params.productId || '').toLowerCase()}::${trimmed.toLowerCase()}::${(params.targetVariant || params.product?.quantity || '').toLowerCase()}`;
   const now = Date.now();
 
   if (!params.forceRefresh) {
@@ -398,8 +416,9 @@ export async function fetchLiveRetailerOffers(params: {
         const cleanMrp = sanitizePrice(row.mrp);
         const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
         const direct = isDirectProductUrl(url);
-        const trustedEvidence = row.evidence === 'retailer_api' || (row.evidence === 'product_page' && !/^(www\.)?tirabeauty\.com$/.test(domain || ''));
-        const isVerifiedLive = trustedEvidence && row.source === 'live' && row.verificationStatus === 'verified_live' && matchClassification === 'verified_match' && direct;
+        const evidence = verifiedEvidence(row.evidence, rawUrl);
+        const isVerifiedLive = evidence && row.source === 'live' && row.verificationStatus === 'verified_live'
+          && matchClassification === 'verified_match' && direct && typeof row.inStock === 'boolean';
 
         const cleanTitle = decodeHtmlEntities(String(row.title || params.product?.name || trimmed));
         accepted.push({
@@ -415,6 +434,7 @@ export async function fetchLiveRetailerOffers(params: {
           inStock: row.inStock === true,
           stockStatus: row.inStock ? 'In Stock' : 'Out of Stock',
           purchaseUrl: url ?? '',
+          evidence,
           sourceType: isVerifiedLive ? 'verified_live' : 'cached',
           verificationStatus: isVerifiedLive ? 'verified_live' : 'cached_live',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,

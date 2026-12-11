@@ -61,7 +61,7 @@ describe('validation.ts — Price, Discount, Date & Integrity Guards', () => {
     const base: RetailerOffer = {
       storeId: 'myntra', storeName: 'Myntra', price: 387, shippingFee: null, deliveryDays: 'Check retailer',
       inStock: true, purchaseUrl: 'https://www.myntra.com/face-sunscreen/dot--key/21404558/buy',
-      sourceType: 'verified_live', verificationStatus: 'verified_live', matchClassification: 'verified_match', lastUpdated: new Date().toISOString(),
+      sourceType: 'verified_live', evidence: 'product_page', verificationStatus: 'verified_live', matchClassification: 'verified_match', lastUpdated: new Date().toISOString(),
     };
     const offers: RetailerOffer[] = [
       base,

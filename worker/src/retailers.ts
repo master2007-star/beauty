@@ -214,6 +214,7 @@ export interface ExtractedPageProduct {
   mrp: number | null;
   imageUrl: string | null;
   inStock: boolean;
+  stockKnown: boolean;
   brand: string | null;
   size: string | null;
   blocked: boolean;
@@ -246,6 +247,7 @@ export function extractPublicProductMetadata(
   let mrp: number | null = null;
   let imageUrl: string | null = null;
   let inStock = false;
+  let stockKnown = false;
   let brand: string | null = null;
   let size: string | null = null;
   const extractSize = (value: unknown): string | null => {
@@ -283,10 +285,10 @@ export function extractPublicProductMetadata(
             const high = parsePriceFn(offers.highPrice);
             if (high && (!mrp || high > mrp)) mrp = high;
           }
-          const avail = String(offers.availability || '').toLowerCase();
-          if (avail.includes('instock') || avail.includes('limitedavailability')) inStock = true;
-          if (avail.includes('outofstock') || avail.includes('soldout')) {
-            inStock = false;
+          const avail = String(offers.availability || '').toLowerCase().trim();
+          if ((currency === 'INR' || currency === 'RS') && /(?:^|\/)(instock|limitedavailability|outofstock|soldout)$/.test(avail)) {
+            stockKnown = true;
+            inStock = avail.endsWith('instock') || avail.endsWith('limitedavailability');
           }
         }
       }
@@ -355,6 +357,6 @@ export function extractPublicProductMetadata(
       || extractSize(html.match(/(?:net\s*(?:quantity|weight|content)|pack\s*size|size|weight)[^<]{0,80}?(\d+(?:\.\d+)?\s*(?:ml|g|gm|grams?))/i)?.[1]);
   }
 
-  return { title, price, mrp, imageUrl, inStock, brand, size, blocked: false };
+  return { title, price, mrp, imageUrl, inStock, stockKnown, brand, size, blocked: false };
 }
 

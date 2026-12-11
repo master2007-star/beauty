@@ -58,7 +58,7 @@ test('extracts selling price separately from MRP and tolerates percent titles', 
 test('ranks and deduplicates product search results', () => {
   const products = rankSearchProducts([
     { id: 'one', title: 'Watermelon Cooling Sunscreen SPF 50', brand: 'Dot & Key', category: 'beauty', imageUrl: null, lowestPrice: 399, mrp: 595, discountPercent: 33, availableStores: ['Nykaa'], productUrl: null, source: 'snapshot' },
-    { id: 'two', title: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 PA++++', brand: 'Dot & Key', category: 'beauty', imageUrl: 'https://img.example/item.jpg', lowestPrice: 334, mrp: 595, discountPercent: 44, availableStores: ['Tira Beauty'], productUrl: 'https://www.tirabeauty.com/product/item', source: 'live' },
+    { id: 'two', title: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 PA++++', brand: 'Dot & Key', category: 'beauty', imageUrl: 'https://img.example/item.jpg', lowestPrice: 334, mrp: 595, discountPercent: 44, availableStores: ['Tira Beauty'], productUrl: 'https://www.tirabeauty.com/product/item', source: 'live', quantity: '50 g', offers: [{retailer:'Tira Beauty', title:'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', price:334, mrp:595, inStock:true, url:'https://www.tirabeauty.com/product/item', source:'live', evidence:'retailer_api', matchClassification:'verified_match', verificationStatus:'verified_live', variantDetected:'50 g', updatedAt:new Date().toISOString()}] },
     { id: 'three', title: 'Laneige Lip Sleeping Mask', brand: 'Laneige', category: 'beauty', imageUrl: null, lowestPrice: 1200, mrp: 1400, discountPercent: 14, availableStores: ['Nykaa'], productUrl: null, source: 'snapshot' },
   ], 'Dot & Key sunscreen');
   assert.equal(products.length, 1);
@@ -236,6 +236,17 @@ test('exact variants reject small quantity differences and missing stock is not 
   assert.equal(sizesAreCompatible('50 g','50 gm'),true);
   const meta=extractPublicProductMetadata('<script type="application/ld+json">{"@type":"Product","name":"Example Sunscreen 50 g","offers":{"price":"499","priceCurrency":"INR"}}</script>',parsePrice);
   assert.equal(meta.inStock,false);
+});
+
+test('retailer API stock and selling price take precedence over page metadata for the same listing', () => {
+  const api = {retailer:'Nykaa',title:'Dot & Key Watermelon Sunscreen 50 g',brand:'Dot & Key',imageUrl:null,price:399,mrp:499,discountPercent:20,inStock:true,url:'https://www.nykaa.com/sunscreen/p/123',source:'live',evidence:'retailer_api',updatedAt:new Date().toISOString()};
+  const page = {...api, price:299, url:api.url + '?utm_source=search', evidence:'product_page'};
+  const target = {brand:'Dot & Key', variant:'50 g'};
+  assert.equal(normalizeCompareResults([page, api], api.title, target).bestPrice, 399);
+  const soldOut = normalizeCompareResults([page, {...api,inStock:false}], api.title, target);
+  assert.equal(soldOut.bestPrice, null);
+  assert.equal(soldOut.results[0].inStock, false);
+  assert.equal(normalizeCompareResults([{...page, retailer:'Tira Beauty', url:'https://www.tirabeauty.com/product/dot-key-watermelon-50g'}], api.title, target).bestPrice, null);
 });
 
 test('best price requires fresh product-page or retailer API evidence', () => {
