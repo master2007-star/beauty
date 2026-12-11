@@ -289,7 +289,9 @@ export async function searchUniversalProducts(
         10000
       );
       const rawProducts = Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
-      const products: WorkerSearchProduct[] = rawProducts.map((p) => ({
+      const products: WorkerSearchProduct[] = rawProducts.filter(p =>
+        isDirectProductUrl(p.productUrl || null) || (p.offers || []).some(offer => isDirectProductUrl(offer.url))
+      ).map((p) => ({
         ...p,
         title: decodeHtmlEntities(String(p.title || '')),
         brand: decodeHtmlEntities(String(p.brand || '')),

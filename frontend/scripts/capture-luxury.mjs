@@ -15,10 +15,13 @@ try {
     await page.goto('http://localhost:4173/beauty/search?q=sunscreen',{waitUntil:'networkidle'});
     const count=await page.locator('.pw-edit-card').count();report.checks.push({name:`${name} sunscreen results >= 8`,passed:count>=8,count});
     await page.screenshot({path:`${output}/${name}-search.png`,fullPage:true});report.screens.push(`${name}-search.png`);
-    await page.locator('.pw-edit-card a').first().click();await page.waitForLoadState('networkidle');
-    const url=page.url(),title=await page.locator('h1').textContent();await page.reload({waitUntil:'networkidle'});
-    report.checks.push({name:`${name} product refresh`,passed:page.url()===url&&await page.locator('h1').textContent()===title,url});
+    await page.locator('.pw-edit-card a').first().click();
+    await page.locator('.pw-product-page h1').waitFor();
+    const url=page.url(),title=await page.locator('.pw-product-page h1').textContent();await page.reload({waitUntil:'networkidle'});
+    await page.locator('.pw-product-page h1').waitFor();
+    report.checks.push({name:`${name} product refresh`,passed:page.url()===url&&await page.locator('.pw-product-page h1').textContent()===title,url,titleAfter:await page.locator('.pw-product-page h1').textContent(),titleBefore:title});
     await page.locator('#retailer-price-comparison-section').scrollIntoViewIfNeeded();
+    await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:`${output}/${name}-product.png`,fullPage:true});report.screens.push(`${name}-product.png`);
     report.liveOffers.push(...await page.locator('#retailer-price-comparison-section a').filter({hasText:/^Buy/}).evaluateAll(nodes=>nodes.map(n=>({url:n.href,text:n.parentElement.textContent}))));
     report.checks.push({name:`${name} no horizontal overflow`,passed:await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)});

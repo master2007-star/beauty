@@ -507,6 +507,7 @@ export function rankSearchProducts(products: SearchProduct[], query = ''): Searc
   for (const candidate of products) {
     const title = String(candidate.title || '').trim();
     if (!title) continue;
+    if (candidate.productUrl && !isDirectBeautyProductUrl(candidate.productUrl)) continue;
     const candidateText = normalizeProductText(`${candidate.brand} ${title}`);
     if (tokens.length && tokens.filter((token) => candidateText.includes(token)).length / tokens.length < 0.35) continue;
     if (!titleMatchesRequiredType(query, title, candidate.category || '')) continue;
@@ -862,7 +863,13 @@ export function normalizeCompareResults(
     || Number(b.inStock) - Number(a.inStock)
     || a.price - b.price
   );
-  const verifiedInStock = normalized.filter((offer) => offer.matchClassification === 'verified_match' && offer.inStock && offer.price > 0);
+  const verifiedInStock = normalized.filter((offer) => {
+    const checked = Date.parse(offer.updatedAt || '');
+    const age = Date.now() - checked;
+    return offer.matchClassification === 'verified_match' && offer.inStock && offer.price > 0
+      && offer.source === 'live' && ['retailer_api', 'product_page'].includes(offer.evidence || '')
+      && isDirectBeautyProductUrl(offer.url) && Number.isFinite(checked) && age >= -60000 && age <= 86400000;
+  });
   const bestPrice = verifiedInStock.length ? verifiedInStock[0].price : null;
   const highestPrice = verifiedInStock.length ? Math.max(...verifiedInStock.map((offer) => offer.price)) : null;
   return { results: normalized, bestPrice, highestPrice, savings: bestPrice !== null && highestPrice !== null ? Math.max(0, highestPrice - bestPrice) : 0 };
