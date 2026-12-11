@@ -82,6 +82,7 @@ export interface RetailerOffer {
   purchaseUrl: string;
   isLowestPrice?: boolean;
   lastUpdated?: string;
+  evidence?: 'retailer_api' | 'product_page';
   sourceType?: 'live' | 'verified_live' | 'partner_feed' | 'cached' | 'manually_curated' | 'demo' | 'unavailable';
   verificationStatus?: 'verified_live' | 'cached_live' | 'imported_historical' | 'user_entered' | 'sample_demo' | 'unavailable';
   dealExpiresAt?: string; // ISO date string or human readable

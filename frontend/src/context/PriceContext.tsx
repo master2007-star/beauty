@@ -200,10 +200,8 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               stockStatus: inStock ? 'In Stock' : 'Out of Stock',
               purchaseUrl: rawUrl ?? existingOffer.purchaseUrl,
               lastUpdated: toIsoOrNull(match.lastUpdated || match.lastChecked) ?? undefined,
-              // A static JSON row can only support a verified claim when it explicitly
-              // carries live provenance and a direct product URL.
-              sourceType: 'verified_live' as const,
-              verificationStatus: 'verified_live' as const,
+              sourceType: 'cached' as const,
+              verificationStatus: 'imported_historical' as const,
               matchClassification: 'verified_match',
               totalCost,
               isLowestPrice: false,

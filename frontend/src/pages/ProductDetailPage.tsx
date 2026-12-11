@@ -25,7 +25,7 @@ import { LiveRetailerPriceComparison } from '../components/LiveRetailerPriceComp
 import { PriceHistoryPanel } from '../components/PriceHistoryPanel';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
-import { computePricePerUnit, computeVerifiedDiscount, formatINR, getVerifiedLowestOffer } from '../lib/validation';
+import { computePricePerUnit, computeVerifiedDiscount, formatINR, getVerifiedLowestOffer, preferRetailerObservation } from '../lib/validation';
 import type { Product, RetailerOffer } from '../types';
 
 const BeautyAssistantDrawer = lazy(() =>
@@ -99,8 +99,10 @@ export const ProductDetailPage: React.FC = () => {
 
   const product = useMemo(() => {
     if (!baseProduct || resolvedOffers?.id !== baseProduct.id) return baseProduct;
-    const byStore = new Map(baseProduct.storeOffers.map(offer => [offer.storeId, offer]));
-    for (const offer of resolvedOffers.offers) byStore.set(offer.storeId, offer);
+    const byStore = new Map<string, RetailerOffer>();
+    for (const offer of [...baseProduct.storeOffers, ...resolvedOffers.offers]) {
+      byStore.set(offer.storeId, preferRetailerObservation(byStore.get(offer.storeId), offer));
+    }
     return {...baseProduct, storeOffers: [...byStore.values()]};
   }, [baseProduct, resolvedOffers]);
 
@@ -297,7 +299,7 @@ export const ProductDetailPage: React.FC = () => {
 
                     {discount && displayMrp && (
                       <span className="text-base price-numeric text-olive-500 line-through">
-                        {formatINR(displayMrp)}
+                        MRP {formatINR(displayMrp)}
                       </span>
                     )}
 
@@ -383,6 +385,7 @@ export const ProductDetailPage: React.FC = () => {
 
         {/* Multi-Retailer Local Price Comparison */}
         <LiveRetailerPriceComparison
+          key={product.id}
           onOffersResolved={offers => setResolvedOffers({id: product.id, offers})}
           product={product}
           productId={product.id}
@@ -390,7 +393,7 @@ export const ProductDetailPage: React.FC = () => {
           productName={product.name}
           brand={product.brand}
           targetVariant={product.quantity}
-          fallbackOffers={product.storeOffers}
+          fallbackOffers={baseProduct?.storeOffers ?? []}
         />
 
         {/* Phase 5: 7/30/90-day Stored Price History */}

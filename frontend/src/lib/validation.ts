@@ -313,18 +313,32 @@ export function isOfferSearchFallback(offer: RetailerOffer): boolean {
   return !isDirectProductUrl(safe);
 }
 
-export function isVerifiedLiveOffer(offer: RetailerOffer): boolean {
+export function isVerifiedRetailerObservation(offer: RetailerOffer): boolean {
   const checked = parseValidDate(offer.lastUpdated)?.getTime();
   const fresh = checked !== undefined && checked <= Date.now() + 60000 && Date.now() - checked <= 24 * 60 * 60 * 1000;
   return Boolean(
     fresh &&
-    offer.inStock &&
     sanitizePrice(offer.price) !== null &&
     offer.matchClassification === 'verified_match' &&
-      offer.verificationStatus === 'verified_live' && offer.sourceType === 'verified_live' &&
+    offer.verificationStatus === 'verified_live' && offer.sourceType === 'verified_live' &&
+    (offer.evidence === 'retailer_api' || offer.evidence === 'product_page') &&
     offer.storeName.trim() &&
     isDirectProductUrl(sanitizeExternalUrl(offer.purchaseUrl))
   );
+}
+
+export function preferRetailerObservation(previous: RetailerOffer | undefined, next: RetailerOffer): RetailerOffer {
+  if (!previous || !isVerifiedRetailerObservation(previous)) return next;
+  if (!isVerifiedRetailerObservation(next)) return previous;
+  if (previous.purchaseUrl === next.purchaseUrl && previous.evidence !== next.evidence) {
+    if (previous.evidence === 'retailer_api') return previous;
+    if (next.evidence === 'retailer_api') return next;
+  }
+  return Date.parse(next.lastUpdated!) >= Date.parse(previous.lastUpdated!) ? next : previous;
+}
+
+export function isVerifiedLiveOffer(offer: RetailerOffer): boolean {
+  return offer.inStock === true && isVerifiedRetailerObservation(offer);
 }
 
 export function getVerifiedLowestOffer(offers: RetailerOffer[]): RetailerOffer | undefined {
