@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker, { normalizeCompareResults, rankSearchProducts, extractPricesFromText } from '../src/index.ts';
+import { fetchRetailer } from '../src/retailers.ts';
+
+const title = 'Minimalist Niacinamide Serum 30 ml';
+const checked = new Date().toISOString();
+const row = (retailer, price, mrp = null) => ({
+  retailer, title, price, mrp, inStock: true, source: 'live', evidence: 'retailer_api',
+  url: 'https://' + retailer + '.in/products/minimalist-niacinamide-serum',
+  updatedAt: checked, variantDetected: '30 ml', brand: 'Minimalist',
+});
+
+test('drops audit prices before publishing rows, extrema or savings', () => {
+  const compare = rows => normalizeCompareResults(rows, title);
+  const pair = compare([row('amazon', 22, 1299), row('pharmacy', 910)]);
+  assert.deepEqual(pair.results.map(o => o.price), [910]);
+  assert.deepEqual(compare([row('amazon', 60270)]).results, []);
+  const serum = compare([row('amazon', 159), row('high', 2900), row('a', 450), row('b', 569), row('c', 599)]);
+  assert.deepEqual(serum.results.map(o => o.price), [450, 569, 599]);
+  assert.deepEqual([serum.bestPrice, serum.highestPrice, serum.savings], [450, 599, 149]);
+  assert.equal(extractPricesFromText('List price ₹1299').price, null);
+});
+
+test('search quotes retain a dated snapshot and exclude search URLs and implausible prices', () => {
+  const snapshot = { ...row('nykaa', 910), source: 'snapshot', evidence: 'snapshot', verificationStatus: 'snapshot', matchClassification: 'possible_match' };
+  const [result] = rankSearchProducts([{ id: 'serum', title, brand: 'Minimalist', quantity: '30 ml',
+    availableStores: [], offers: [snapshot, { ...snapshot, price: 22, mrp: 1299 }, { ...snapshot, url: 'https://www.tirabeauty.com/search?q=serum' }] }], title);
+  assert.equal(result.offers.length, 1);
+  assert.deepEqual([result.lowestPrice, result.priceStatus, result.priceCheckedAt], [910, 'snapshot', checked]);
+});
+
+test('ships useful identity-only search results with every retailer restricted', async t => {
+  const snapshot = JSON.parse(readFileSync(new URL('../../frontend/public/data/live-prices.json', import.meta.url)));
+  t.mock.method(globalThis, 'fetch', async url => String(url).includes('raw.githubusercontent.com')
+    ? Response.json(snapshot) : new Response('', { status: 403 }));
+  const search = async q => (await worker.fetch(new Request('https://local/api/search?q=' + encodeURIComponent(q)))).json();
+  const sun = await search('sunscreen');
+  assert.ok(sun.total >= 8 && new Set(sun.products.map(p => p.brand)).size >= 6);
+  assert.ok(sun.products.every(p => !/…|\.{3}/.test(p.title) && !/sunscreen/i.test(p.brand)));
+  for (const [query, brand] of [['Lakme','Lakmé'], ['Biore','Bioré'], ['Minimalist SPF50','Minimalist'], ['Dot and Key','Dot & Key']]) {
+    const result = await search(query);
+    assert.ok(result.total >= 3 && result.products.every(p => p.brand === brand), query);
+  }
+  const missing = await search('zzzzzz');
+  assert.deepEqual(missing.products, []);
+  assert.ok(missing.suggestions.length);
+});
+
+test('restricted APIs and discarded Watermelon snapshot do not report a retrieved Vitamin C+E offer', async t => {
+  const snapshot = { updatedAt: checked, products: { wet: { productName: 'Watermelon Cooling Sunscreen SPF 50', brand: 'Dot & Key',
+    offers: [{ storeId: 'nykaa', price: 399, purchaseUrl: 'https://www.nykaa.com/dot-key/p/123' }] } } };
+  t.mock.method(globalThis, 'fetch', async url => String(url).includes('raw.githubusercontent.com')
+    ? Response.json(snapshot) : new Response('', { status: 403 }));
+  const body = await (await worker.fetch(new Request('https://local/api/compare?title=Dot+and+Key+Vitamin+C%2BE+Sunscreen'))).json();
+  assert.deepEqual(body.results, []);
+  assert.equal(body.bestPrice, null);
+  assert.ok(body.retailerStatuses.some(s => s.retailer === 'Nykaa' && s.status === 'restricted'));
+  assert.ok(body.retailerStatuses.every(s => s.status !== 'retrieved'));
+});
+
+test('retailer reads retry transient failures once and respect access restrictions', async t => {
+  for (const [first, attempts] of [[502,2], [503,2], [0,2], [403,1], [429,1], ['captcha',1]]) {
+    let calls = 0;
+    const mock = t.mock.method(globalThis, 'fetch', async (_url, options) => {
+      assert.ok(options.signal instanceof AbortSignal);
+      if (++calls > 1) return Response.json({});
+      if (!first) throw new TypeError('Disconnected');
+      return new Response(first === 'captcha' ? 'Verify you are human' : '', { status: first === 'captcha' ? 503 : first });
+    });
+    await fetchRetailer('https://www.nykaa.com/p/1');
+    assert.equal(calls, attempts);
+    mock.mock.restore();
+  }
+});

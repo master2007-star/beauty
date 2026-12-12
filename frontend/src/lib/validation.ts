@@ -1,3 +1,4 @@
+import { plausibleQuote, plausibleQuotes } from '../../../worker/src/feedQuality';
 import { z } from 'zod';
 import type {
   AvailabilityStatus,
@@ -77,7 +78,7 @@ export function sanitizePrice(value: unknown): number | null {
 
 export function formatINR(value: unknown): string {
   const valid = sanitizePrice(value);
-  if (valid === null) return 'Price unavailable';
+  if (valid === null) return 'Price check pending';
   const rounded = Number.isInteger(valid) ? valid : Math.round(valid);
   return `₹${rounded.toLocaleString('en-IN')}`;
 }
@@ -290,6 +291,7 @@ export function isDirectProductUrl(url: string | null): boolean {
       'nykaa.com': /\/p\/\d+/, 'tirabeauty.com': /\/product\/[^/]+/,
       'amazon.in': /\/(dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)/,
       'purplle.com': /\/product\/[^/]+/, 'myntra.com': /\/\d+\/buy(?:\/|$)/,
+      '1mg.com': /^\/otc\/[^/]+-otc\d+\/?$/,
       'flipkart.com': /\/p\/itm[a-z0-9]+/,
     };
     const retailer = Object.keys(paths).find(domain => host === domain || host.endsWith('.' + domain));
@@ -318,7 +320,7 @@ export function isVerifiedRetailerObservation(offer: RetailerOffer): boolean {
   const fresh = checked !== undefined && checked <= Date.now() + 60000 && Date.now() - checked <= 24 * 60 * 60 * 1000;
   return Boolean(
     fresh &&
-    sanitizePrice(offer.price) !== null &&
+    plausibleQuote(offer) &&
     offer.matchClassification === 'verified_match' &&
     offer.verificationStatus === 'verified_live' && offer.sourceType === 'verified_live' &&
     (offer.evidence === 'retailer_api' || offer.evidence === 'product_page') &&
@@ -341,8 +343,21 @@ export function isVerifiedLiveOffer(offer: RetailerOffer): boolean {
   return offer.inStock === true && isVerifiedRetailerObservation(offer);
 }
 
+export function acceptedPriceRows(offers: RetailerOffer[]): RetailerOffer[] {
+  return plausibleQuotes(offers.filter(o => o.sourceType !== 'demo' && o.matchClassification !== 'incompatible_mismatch' && isDirectProductUrl(o.purchaseUrl)), o => o.storeId);
+}
+
+export function historicalOffer(offers: RetailerOffer[]): RetailerOffer | undefined {
+  return acceptedPriceRows(offers).filter(o => o.sourceType === 'cached' && parseValidDate(o.lastUpdated)
+    && (o.verificationStatus === 'imported_historical' || o.evidence)).sort((a,b) => a.price - b.price)[0];
+}
+
+export function historicalLabel(offer: RetailerOffer): string {
+  return [offer.verificationStatus === 'imported_historical' ? 'Snapshot' : 'Cached', formatObservationDate(offer.lastUpdated)].join(' · ');
+}
+
 export function getVerifiedLowestOffer(offers: RetailerOffer[]): RetailerOffer | undefined {
-  return offers
+  return acceptedPriceRows(offers)
     .filter(isVerifiedLiveOffer)
     .sort((a, b) => a.price - b.price)[0];
 }

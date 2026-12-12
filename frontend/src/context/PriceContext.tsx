@@ -1,3 +1,4 @@
+import { coversProductName } from '../../../worker/src/feedQuality';
 import {
   useCallback,
   useEffect,
@@ -13,12 +14,14 @@ import {
 } from '../lib/db';
 import { evaluateProductMatch } from '../lib/matching';
 import {
+  acceptedPriceRows,
   computePricePerUnit,
   extractGtinFromProduct,
   getVerifiedLowestOffer,
   isDirectProductUrl,
   isVerifiedLiveOffer,
   parseValidDate,
+  preferRetailerObservation,
   sanitizeExternalUrl,
   sanitizePrice,
   toIsoOrNull,
@@ -106,8 +109,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
 
       const importedObs: LocalPriceObservation[] = [];
 
-      setProducts((currentProducts) =>
-        currentProducts.map((product) => {
+      const nextProducts = normalizeCatalogProducts([...PRODUCTS_DATA, ...DISCOVERY_PRODUCTS]).map((product) => {
           const liveEntry = data.products[product.id];
           if (!liveEntry) return product;
 
@@ -129,8 +131,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             const matchPrice = sanitizePrice(match.price);
             const rawUrl =
               sanitizeExternalUrl(match.resolvedUrl) ??
-              sanitizeExternalUrl(match.purchaseUrl) ??
-              sanitizeExternalUrl(existingOffer.purchaseUrl);
+              sanitizeExternalUrl(match.purchaseUrl);
 
             // Strict Phase 4 match validation: reject cross-brand or mismatched product URLs (e.g., Hyphen on Dot & Key)
             const snapshotQuantity = String(match.quantity || match.variant || '');
@@ -142,7 +143,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               url: rawUrl,
             });
 
-            if (!matchResult.compatible || matchPrice === null) {
+            if (!matchResult.compatible || matchPrice === null || !coversProductName(product.name, [liveEntry.brand, match.productTitle || liveEntry.productName].join(' '))) {
               return {
                 ...existingOffer,
                 sourceType: 'demo' as const,
@@ -153,12 +154,10 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               };
             }
 
-            const isSnapshotVerified =
-              match.sourceType === 'live' &&
-              isDirectProductUrl(rawUrl) &&
-              matchResult.verdict === 'verified_match';
+            const isRecorded = (match.sourceType === 'live' || match.sourceType === 'cached')
+              && (!match.status || match.status === 'success') && isDirectProductUrl(rawUrl);
 
-            if (!isSnapshotVerified) {
+            if (!isRecorded) {
               return {
                 ...existingOffer,
                 sourceType: 'demo' as const,
@@ -170,25 +169,6 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             const mrp = sanitizePrice(match.originalPrice) ?? undefined;
             const inStock =
               match.inStock === true;
-            const shipping = 0;
-            const couponDiscount = 0;
-            const totalCost = Math.max(0, matchPrice + shipping - couponDiscount);
-
-            importedObs.push({
-              id: `snap-${product.id}-${existingOffer.storeId}`,
-              productId: product.id,
-              retailer: existingOffer.storeName,
-              observedPrice: matchPrice,
-              originalMrp: mrp ?? null,
-              currency: 'INR',
-              observedAt: snapshotIso,
-              sourceType: 'imported_historical',
-              verificationStatus: 'imported',
-              availability: inStock ? 'in_stock' : 'out_of_stock',
-              variant: product.quantity,
-              url: rawUrl,
-            });
-
             return {
               ...existingOffer,
               price: matchPrice,
@@ -199,22 +179,29 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               inStock,
               stockStatus: inStock ? 'In Stock' : 'Out of Stock',
               purchaseUrl: rawUrl ?? existingOffer.purchaseUrl,
-              lastUpdated: toIsoOrNull(match.lastUpdated || match.lastChecked) ?? undefined,
+              lastUpdated: toIsoOrNull(match.lastUpdated || match.lastChecked || snapshotIso) ?? undefined,
               sourceType: 'cached' as const,
               verificationStatus: 'imported_historical' as const,
-              matchClassification: 'verified_match',
-              totalCost,
+              matchClassification: 'possible_match',
+              totalCost: null,
               isLowestPrice: false,
             };
           });
 
-          const inStockOffers = updatedOffers.filter(isVerifiedLiveOffer);
+          const accepted = acceptedPriceRows(updatedOffers);
+          for (const o of accepted.filter(o => o.verificationStatus === 'imported_historical' && o.lastUpdated)) {
+            importedObs.push({ id: ['snap', product.id, o.storeId].join('-'), productId: product.id,
+              retailer: o.storeName, observedPrice: o.price, originalMrp: o.originalPrice ?? null,
+              currency: 'INR', observedAt: o.lastUpdated!, sourceType: 'imported_historical', verificationStatus: 'imported',
+              availability: 'unknown', variant: product.quantity, url: o.purchaseUrl });
+          }
+          const inStockOffers = accepted.filter(isVerifiedLiveOffer);
           const lowestOffer =
             inStockOffers.length > 0
               ? inStockOffers.reduce((min, o) => ((o.totalCost ?? o.price) < (min.totalCost ?? min.price) ? o : min), inStockOffers[0])
               : null;
 
-          const finalOffers = updatedOffers.map((o) => ({
+          const finalOffers = updatedOffers.filter(o => o.sourceType === 'demo' || accepted.includes(o)).map((o) => ({
             ...o,
             isLowestPrice: lowestOffer ? o.storeId === lowestOffer.storeId : false,
           }));
@@ -228,8 +215,16 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             costPerUnit: unitCalc?.formatted ?? product.costPerUnit,
             storeOffers: finalOffers,
           };
-        })
-      );
+        });
+      setProducts(current => nextProducts.map((product, i) => {
+        const latest = current[i];
+        if (!latest || !latest.storeOffers.some(o => o.sourceType === 'verified_live')) return product;
+        const stores = new Map(product.storeOffers.map(o => [o.storeId, o]));
+        for (const offer of latest.storeOffers.filter(o => o.sourceType === 'verified_live')) {
+          stores.set(offer.storeId, preferRetailerObservation(stores.get(offer.storeId), offer));
+        }
+        return { ...latest, storeOffers: [...stores.values()] };
+      }));
 
       if (importedObs.length > 0) {
         try {
@@ -253,7 +248,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => { void ensureLocalDatabaseSeeded().catch(() => {}); }, []);
+  useEffect(() => { void syncLocalSnapshot(); }, [syncLocalSnapshot]);
 
   const recordObservation = useCallback(
     async (input: {

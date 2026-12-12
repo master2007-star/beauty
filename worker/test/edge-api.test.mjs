@@ -68,10 +68,10 @@ test('ranks and deduplicates product search results', () => {
 
 test('normalizes retailer prices, keeps in-stock best deal, and computes savings', () => {
   const result = normalizeCompareResults([
-    { retailer: 'Nykaa', title: 'Item', imageUrl: null, price: 599, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/p/1', source: 'snapshot', updatedAt: new Date().toISOString() },
-    { retailer: 'Tira Beauty', title: 'Item', imageUrl: null, price: 399, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.tirabeauty.com/product/1', source: 'live', evidence: 'retailer_api', updatedAt: new Date().toISOString() },
-    { retailer: 'Purplle', title: 'Item', imageUrl: null, price: 0, mrp: null, discountPercent: 0, inStock: true, url: '', source: 'live', updatedAt: new Date().toISOString() },
-  ]);
+    { retailer: 'Nykaa', title: 'Minimalist Niacinamide Serum 30 ml', imageUrl: null, price: 599, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/p/1', source: 'snapshot', updatedAt: new Date().toISOString() },
+    { retailer: 'Tira Beauty', title: 'Minimalist Niacinamide Serum 30 ml', imageUrl: null, price: 399, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.tirabeauty.com/product/1', source: 'live', evidence: 'retailer_api', updatedAt: new Date().toISOString() },
+    { retailer: 'Purplle', title: 'Minimalist Niacinamide Serum 30 ml', imageUrl: null, price: 0, mrp: null, discountPercent: 0, inStock: true, url: '', source: 'live', updatedAt: new Date().toISOString() },
+  ], 'Minimalist Niacinamide Serum 30 ml');
   assert.equal(result.bestPrice, 399);
   assert.equal(result.highestPrice, 399);
   assert.equal(result.savings, 0);
@@ -100,7 +100,8 @@ test('best price excludes combo, cross-brand, and search-link offers', () => {
   assert.equal(result.bestPrice, 387);
   assert.equal(result.results.some((offer) => offer.retailer === 'Nykaa'), false);
   assert.equal(result.results.some((offer) => offer.retailer === 'Tira Beauty'), false);
-  assert.equal(result.results.find((offer) => offer.retailer === 'Amazon India')?.matchClassification, 'possible_match');
+  assert.equal(result.results.some((offer) => offer.retailer === 'Amazon India'), false);
+  assert.equal(result.searchLinks[0].url, 'https://www.amazon.in/s?k=Dot+Key+Sunscreen');
 });
 
 test('GET /api/search returns multiple catalog and live products with images', async () => {
@@ -121,7 +122,7 @@ test('GET /api/search returns multiple catalog and live products with images', a
 test('GET /api/compare?title and id returns exact selected catalog matches and normalized savings', async () => {
   const restore = installFetchMock();
   try {
-    const response = await worker.fetch(new Request('https://worker.example/api/compare?title=Dot%20Key%20Watermelon%20Cooling%20Sunscreen&id=catalog-dotkey'));
+    const response = await worker.fetch(new Request('https://worker.example/api/compare?title=Dot%20Key%20Watermelon%20Cooling%20Sunscreen&id=catalog-dotkey&variant=50g'));
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.ok(body.results.length >= 2);
@@ -167,7 +168,7 @@ test('detects beauty categories and extracts public JSON-LD INR metadata without
   const meta = extractPublicProductMetadata(html, parsePrice);
   assert.equal(meta.title, 'Dot & Key Watermelon Sunscreen');
   assert.equal(meta.price, 445);
-  assert.equal(meta.mrp, 595);
+  assert.equal(meta.mrp, null);
   assert.equal(meta.size, '50 g');
   assert.equal(meta.inStock, true);
 });
@@ -203,6 +204,9 @@ test('matches Gemini grounding chunks by title/uri and unwraps vertexaisearch re
     }
     if (url.includes('vertexaisearch.cloud.google.com/grounding-api-redirect/pp-1')) {
       return new Response(null, { status: 302, headers: { location: 'https://www.purplle.com/product/dot-and-key-watermelon-sunscreen' } });
+    }
+    if (url.includes('amazon.in/dp/') || url.includes('purplle.com/product/')) {
+      return new Response('<script type="application/ld+json">' + JSON.stringify({ '@type': 'Product', name: 'Dot & Key Watermelon Sunscreen SPF 50', offers: { price: 425, priceCurrency: 'INR', availability: 'https://schema.org/InStock' } }) + '</script>');
     }
     if (url.includes('raw.githubusercontent.com')) return Response.json({ products: {} });
     return new Response('<html></html>', { status: 200 });
@@ -250,10 +254,10 @@ test('retailer API stock and selling price take precedence over page metadata fo
 });
 
 test('best price requires fresh product-page or retailer API evidence', () => {
-  const offer = {retailer:'Nykaa',title:'Sunscreen 50 g',imageUrl:null,price:399,mrp:499,discountPercent:20,inStock:true,url:'https://www.nykaa.com/sunscreen/p/123',source:'live',evidence:'retailer_api',updatedAt:new Date().toISOString()};
-  assert.equal(normalizeCompareResults([offer]).bestPrice,399);
+  const offer = {retailer:'Nykaa',title:'Minimalist Sunscreen 50 g',imageUrl:null,price:399,mrp:499,discountPercent:20,inStock:true,url:'https://www.nykaa.com/sunscreen/p/123',source:'live',evidence:'retailer_api',updatedAt:new Date().toISOString()};
+  assert.equal(normalizeCompareResults([offer], offer.title).bestPrice,399);
   for (const change of [{updatedAt:''},{updatedAt:'2020-01-01T00:00:00Z'},{source:'snapshot'},{evidence:'search_snippet'},{inStock:false}]) {
-    assert.equal(normalizeCompareResults([{...offer,...change}]).bestPrice,null);
+    assert.equal(normalizeCompareResults([{...offer,...change}], offer.title).bestPrice,null);
   }
   assert.equal(rankSearchProducts([{id:'category',title:'Sunscreen',brand:'Buy',category:'skincare',productUrl:'https://www.flipkart.com/sunscreen/pr?sid=xrh',availableStores:[],offers:[]}],'sunscreen').length,0);
 });
@@ -265,7 +269,7 @@ test('extracts pack sizes next to SPF and PA ratings', () => {
   assert.equal(extractSizeText('Sunscreen PA++++'), undefined);
 });
 
-test('a sunscreen query without a size accepts a 15 g offer and demotes a 4 g offer', () => {
+test('a sunscreen query without a size keeps both 4 g and 15 g as possible matches', () => {
   const query = 'Biore UV Aqua Rich Sunscreen';
   const offer = {
     retailer: 'Flipkart', title: `${query} SPF 50 PA++++ 4 g`, brand: 'Biore',
@@ -278,8 +282,9 @@ test('a sunscreen query without a size accepts a 15 g offer and demotes a 4 g of
   assert.equal(small.bestPrice, null);
 
   const full = normalizeCompareResults([{ ...offer, title: `${query} SPF 50 PA++++ 15 g`, variantDetected: '15 g' }], query);
-  assert.equal(full.results[0].matchClassification, 'verified_match');
-  assert.equal(full.bestPrice, 1626);
+  assert.equal(full.results[0].matchClassification, 'possible_match');
+  assert.equal(full.bestPrice, null);
+  assert.equal(normalizeCompareResults(full.results, query, { variant: '15 g' }).bestPrice, 1626);
 });
 
 test('excludes a Dot & Key snapshot from Lakme sunscreen results', () => {

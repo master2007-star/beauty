@@ -1,3 +1,4 @@
+import { SearchFallback } from './SearchFallback';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -13,20 +14,20 @@ import {
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import type { Product, RetailerOffer } from '../types';
+import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
 import { useCatalogue } from '../hooks/useCatalogue';
-import { searchProductsLocal } from '../lib/matching';
-import { computeVerifiedDiscount, decodeHtmlEntities, formatINR } from '../lib/validation';
+import { normalizeText, searchProductsLocal } from '../lib/matching';
+import { computeVerifiedDiscount, getVerifiedLowestOffer, historicalLabel, historicalOffer, formatINR } from '../lib/validation';
 import {
   detectQueryIntent,
   getRetailersForCategory,
   isNonBeautyQuery,
-  registerDiscoveredRetailer,
   UNSUPPORTED_BEAUTY_MESSAGE,
 } from '../lib/retailers';
 import {
   clearSearchHistory,
+  convertWorkerSearchProduct,
   DEFAULT_WORKER_URL,
   getSearchHistory,
   getWorkerBaseUrl,
@@ -69,93 +70,13 @@ const BEAUTY_RETAILER_NAMES = [
   'Blinkit',
 ];
 
-const normalize = (value: string) =>
-  value.toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-
-function asProduct(item: WorkerSearchProduct): Product {
-  const title = decodeHtmlEntities(item.title.trim()) || 'Beauty Product';
-  const brand = decodeHtmlEntities(item.brand.trim()) || 'Beauty';
-  const query = `${brand} ${title}`.trim();
-  const intent = detectQueryIntent(`${query} ${item.category}`);
-  const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
-
-  const offers: RetailerOffer[] = (item.offers || []).map((offer) => {
-    const reg = registerDiscoveredRetailer(offer.url || '', offer.retailer, intent.category);
-    return {
-      storeId: reg?.id || offer.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      storeName: offer.retailer,
-      retailerDomain: reg?.domain,
-      title: offer.title,
-      price: offer.price,
-      originalPrice: offer.mrp && offer.mrp > offer.price ? offer.mrp : undefined,
-      shippingFee: null,
-      isShippingDisclosed: false,
-      deliveryDays: 'Check retailer',
-      inStock: offer.inStock,
-      stockStatus: offer.inStock ? 'In Stock' : 'Out of Stock',
-      purchaseUrl: offer.url,
-      sourceType: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached',
-      verificationStatus: offer.verificationStatus === 'verified_live' ? 'verified_live' : 'cached_live',
-      matchClassification: offer.matchClassification,
-      lastUpdated: new Date().toISOString(),
-    };
-  });
-  if (!offers.length && item.productUrl && item.lowestPrice && item.lowestPrice > 0) {
-    const storeName = item.availableStores[0] || 'Retailer';
-    const reg = registerDiscoveredRetailer(item.productUrl, storeName, intent.category);
-    offers.push({
-      storeId: reg?.id || storeName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      storeName,
-      retailerDomain: reg?.domain,
-      title,
-      price: item.lowestPrice,
-      originalPrice: item.mrp && item.mrp > item.lowestPrice ? item.mrp : undefined,
-      shippingFee: null,
-      isShippingDisclosed: false,
-      deliveryDays: 'Check retailer',
-      inStock: true,
-      stockStatus: 'In Stock',
-      purchaseUrl: item.productUrl,
-      sourceType: 'cached',
-      verificationStatus: 'cached_live',
-      matchClassification: 'possible_match',
-      lastUpdated: new Date().toISOString(),
-    });
-  }
-  const verifiedOffers = offers.filter((offer) => offer.matchClassification === 'verified_match' && offer.inStock && offer.price > 0);
-  const displayPrice = verifiedOffers.length ? Math.min(...verifiedOffers.map((offer) => offer.price)) : 0;
-
-  return {
-    id: slugId,
-    slug: slugId,
-    name: title,
-    brand,
-    brandTier: 'Premium',
-    category: intent.category,
-    subcategory: intent.subcategory,
-    quantity: item.quantity || intent.specs.size || 'Standard',
-    price: displayPrice,
-    originalPrice: displayPrice && item.mrp && item.mrp > displayPrice ? item.mrp : undefined,
-    image: item.imageUrl || '',
-    officialUrl: item.productUrl || undefined,
-    officialUrlKind: item.productUrl ? 'retailer' : undefined,
-    priceStatus: displayPrice ? (verifiedOffers.some((offer) => offer.sourceType === 'verified_live') ? 'live' : 'cached') : 'unavailable',
-    description: `Compare Indian retailer listings for ${query} in INR. Confirm exact variant, seller, and delivery with the retailer.`,
-    keyIngredients: [],
-    howToUse: {
-      routine: 'AM & PM',
-      stepNumber: 1,
-      stepName: 'Product Details',
-      instructions: 'Review specifications and seller details on the retailer page.',
-    },
-    storeOffers: offers,
-  };
-}
+const normalize = normalizeText;
 
 function sameProduct(a: Product, b: Product) {
   const left = normalize(`${a.brand} ${a.name}`);
   const right = normalize(`${b.brand} ${b.name}`);
   if (!left || !right) return false;
+  if (normalize(a.quantity) !== normalize(b.quantity)) return false;
   if (left === right) return true;
   const aBrand = normalize(a.brand);
   const bBrand = normalize(b.brand);
@@ -165,43 +86,6 @@ function sameProduct(a: Product, b: Product) {
   if (leftTokens.size === 0 || rightTokens.size === 0) return false;
   const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
   return overlap / Math.max(leftTokens.size, rightTokens.size) >= 0.85;
-}
-
-async function fetchLocalSnapshot(query: string): Promise<WorkerSearchProduct[]> {
-  const base = import.meta.env.BASE_URL || '/';
-  const path = `${base.endsWith('/') ? base : `${base}/`}data/live-prices.json`;
-  const response = await fetch(path);
-  if (!response.ok) throw new Error('Snapshot unavailable');
-  const data = await response.json();
-  const tokens = normalize(query).split(' ').filter((token) => token.length > 1);
-  return (Object.values(data.products || {}) as Array<Record<string, unknown>>).flatMap((entry) => {
-    const title = String(entry.productName || '');
-    const brand = String(entry.brand || '');
-    const text = normalize(`${brand} ${title}`);
-    if (tokens.length && tokens.filter((token) => text.includes(token)).length / tokens.length < 0.35) return [];
-    const offers = Array.isArray(entry.offers) ? (entry.offers as Array<Record<string, unknown>>) : [];
-    const valid = offers.filter((offer) => offer.inStock !== false && Number(offer.price) > 0);
-    const prices = valid.map((offer) => Number(offer.price));
-    const mrps = offers.map((offer) => Number(offer.originalPrice)).filter((price) => price > 0);
-    const lowestPrice = prices.length ? Math.min(...prices) : null;
-    const mrp = mrps.length ? Math.max(...mrps) : null;
-    const lowest = valid.find((offer) => Number(offer.price) === lowestPrice);
-    return [
-      {
-        id: String(entry.productId || title).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        title,
-        brand,
-        category: 'beauty',
-        imageUrl: String(entry.imageUrl || entry.image || '') || null,
-        lowestPrice,
-        mrp,
-        discountPercent: mrp && lowestPrice && mrp > lowestPrice ? Math.round(((mrp - lowestPrice) / mrp) * 100) : 0,
-        availableStores: [...new Set(valid.map((offer) => String(offer.storeName || offer.storeId || '')).filter(Boolean))],
-        productUrl: lowest?.resolvedUrl ? String(lowest.resolvedUrl) : lowest?.purchaseUrl ? String(lowest.purchaseUrl) : null,
-        source: 'snapshot' as const,
-      },
-    ];
-  });
 }
 
 const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isOpen'>> = ({
@@ -246,6 +130,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
       return;
     }
 
+    setRemoteProducts([]);
     const controller = new AbortController();
     const currentSeq = ++seqRef.current;
 
@@ -263,17 +148,8 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
         }
       } catch {
         if (controller.signal.aborted || currentSeq !== seqRef.current) return;
-        try {
-          const snap = await fetchLocalSnapshot(trimmed);
-          if (!controller.signal.aborted && currentSeq === seqRef.current) {
-            setRemoteProducts(snap);
-          }
-        } catch {
-          if (!controller.signal.aborted && currentSeq === seqRef.current) {
-            setRemoteProducts([]);
-            setSearchError(true);
-          }
-        }
+        setRemoteProducts([]);
+        setSearchError(true);
       } finally {
         if (!controller.signal.aborted && currentSeq === seqRef.current) {
           setIsLoading(false);
@@ -305,21 +181,16 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
 
     const activeRemote = !isUnsupportedQuery && query.trim().length >= 2 ? remoteProducts : [];
     for (const remote of activeRemote) {
-      const product = asProduct(remote);
+      const product = convertWorkerSearchProduct(remote);
       const existing = rows.find((row) => sameProduct(row.product, product));
       const stores = [...new Set([...(remote.availableStores || []), ...(existing?.stores || [])])];
       if (existing) {
-        const apiPrice = product.price > 0 ? product.price : null;
-        const localPrice = existing.product.price > 0 ? existing.product.price : null;
-        const lowest = apiPrice && localPrice ? Math.min(apiPrice, localPrice) : apiPrice || localPrice || 0;
         existing.product = {
           ...existing.product,
-          price: lowest,
-          originalPrice: remote.mrp && remote.mrp > lowest ? remote.mrp : existing.product.originalPrice,
           image: existing.product.image || remote.imageUrl || '',
           officialUrl: remote.productUrl || existing.product.officialUrl,
           priceStatus: product.priceStatus === 'live' ? 'live' : existing.product.priceStatus,
-          storeOffers: product.storeOffers.length ? product.storeOffers : existing.product.storeOffers,
+          storeOffers: [...existing.product.storeOffers, ...product.storeOffers],
         };
         existing.stores = stores;
         existing.source = remote.source === 'live' ? 'Live store search' : existing.source;
@@ -644,7 +515,9 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
             {discoveryResults.length > 0 ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {discoveryResults.map(({ id, product, stores, source }) => {
-                  const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+                  const best = getVerifiedLowestOffer(product.storeOffers);
+                  const cached = historicalOffer(product.storeOffers);
+                  const discount = computeVerifiedDiscount(best?.price, best?.originalPrice);
                   const percent = discount?.percent ?? 0;
                   return (
                     <button
@@ -676,11 +549,11 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
                         </span>
                         <span className="mt-2 flex items-baseline gap-2">
                           <span className="text-sm font-extrabold tabular-nums text-forest-950">
-                            {product.price > 0 ? formatINR(product.price) : 'Check retailer'}
+                            {best ? formatINR(best.price) : cached ? [formatINR(cached.price), historicalLabel(cached)].join(' · ') : 'Price check pending'}
                           </span>
-                          {discount && product.originalPrice && (
+                          {discount && best?.originalPrice && (
                             <s className="text-[10px] tabular-nums text-forest-400">
-                              {formatINR(product.originalPrice)}
+                              {formatINR(best.originalPrice)}
                             </s>
                           )}
                         </span>
@@ -703,7 +576,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
                   );
                 })}
               </div>
-            ) : !isLoading ? (
+            ) : !isLoading && !isUnsupportedQuery ? <SearchFallback query={query} products={products} onOpen={onClose} /> : !isLoading ? (
               <div className="rounded-3xl border border-watermelon-200 bg-white/80 p-10 text-center">
                 <p className="font-editorial text-lg font-bold text-forest-950">
                   {isUnsupportedQuery ? UNSUPPORTED_BEAUTY_MESSAGE : 'No matching beauty products found yet'}

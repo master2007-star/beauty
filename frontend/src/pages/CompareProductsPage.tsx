@@ -5,6 +5,7 @@ import { ProductImage } from '../components/ProductImage';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { checkCompareCompatibility } from '../lib/matching';
 import {
+  acceptedPriceRows,
   computePricePerUnit,
   computeVerifiedDiscount,
   extractGtinFromProduct,
@@ -210,16 +211,16 @@ export function CompareProductsPage() {
           },
           {
             label: 'Stored Retailer Offers',
-            valA: productA.storeOffers
+            valA: acceptedPriceRows(productA.storeOffers)
               .map(
                 (o) =>
-                  `${o.storeName}: ${sanitizePrice(o.price) !== null ? formatINR(o.price) : 'Price unavailable'} (${normalizeAvailability(o.inStock, o.stockStatus).label})`
+                  `${o.storeName}: ${sanitizePrice(o.price) !== null ? formatINR(o.price) : 'Price check pending'} (${normalizeAvailability(o.inStock, o.stockStatus).label})`
               )
               .join(' · '),
-            valB: productB.storeOffers
+            valB: acceptedPriceRows(productB.storeOffers)
               .map(
                 (o) =>
-                  `${o.storeName}: ${sanitizePrice(o.price) !== null ? formatINR(o.price) : 'Price unavailable'} (${normalizeAvailability(o.inStock, o.stockStatus).label})`
+                  `${o.storeName}: ${sanitizePrice(o.price) !== null ? formatINR(o.price) : 'Price check pending'} (${normalizeAvailability(o.inStock, o.stockStatus).label})`
               )
               .join(' · '),
             mono: false,

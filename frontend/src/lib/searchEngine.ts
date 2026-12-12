@@ -1,3 +1,4 @@
+import { coversProductName } from '../../../worker/src/feedQuality';
 import { evaluateProductMatch } from './matching';
 import {
   detectQueryIntent,
@@ -8,13 +9,13 @@ import {
 import {
   decodeHtmlEntities,
   getVerifiedLowestOffer,
+  acceptedPriceRows,
   isDirectProductUrl,
   parseQuantityUnit,
   sanitizeExternalUrl,
   sanitizePrice,
   toIsoOrNull,
 } from './validation';
-import { getRetailerProductUrl } from '../utils/productLinks';
 import type { Product, RetailerOffer } from '../types';
 
 export const DEFAULT_WORKER_URL = 'https://pricewise-compare.a4megaboi.workers.dev';
@@ -50,6 +51,11 @@ export interface WorkerSearchProduct {
   }>;
 }
 
+export function cachedObservations(offers: RetailerOffer[]): RetailerOffer[] {
+  return acceptedPriceRows(offers).filter(o => o.lastUpdated && (o.sourceType === 'cached' || o.sourceType === 'verified_live')).map(o => ({ ...o, sourceType: 'cached',
+    verificationStatus: o.verificationStatus === 'imported_historical' ? 'imported_historical' : 'cached_live' }));
+}
+
 function verifiedEvidence(evidence: unknown, url: string): RetailerOffer['evidence'] {
   if (evidence === 'retailer_api') return evidence;
   const domain = extractCanonicalDomain(url) ?? '';
@@ -64,11 +70,13 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
   const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
   const quantity = item.quantity || intent.specs.size || 'Standard';
   const size = parseQuantityUnit(quantity);
-  const offers: RetailerOffer[] = (item.offers || []).map((offer) => {
+  const compatible = (item.offers || []).filter(o => coversProductName(title, [brand, o.title, o.variantDetected].join(' '))
+    && (!size || !o.variantDetected || (size.amount === parseQuantityUnit(o.variantDetected)?.amount && size.unit === parseQuantityUnit(o.variantDetected)?.unit)));
+  const offers = acceptedPriceRows(compatible.map((offer): RetailerOffer => {
     const reg = registerDiscoveredRetailer(offer.url || '', offer.retailer, intent.category);
     const evidence = verifiedEvidence(offer.evidence, offer.url);
     const variant = parseQuantityUnit(offer.variantDetected);
-    const verified = evidence && offer.source === 'live' && offer.verificationStatus === 'verified_live'
+    const verified = coversProductName(item.title, [offer.title, offer.variantDetected].join(' ')) && evidence && offer.source === 'live' && offer.verificationStatus === 'verified_live'
       && offer.matchClassification === 'verified_match' && intent.category !== 'makeup'
       && size && variant && size.amount === variant.amount && size.unit === variant.unit
       && typeof offer.inStock === 'boolean';
@@ -87,33 +95,11 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       purchaseUrl: offer.url,
       evidence,
       sourceType: verified ? 'verified_live' : 'cached',
-      verificationStatus: verified ? 'verified_live' : 'cached_live',
-      matchClassification: offer.matchClassification,
+      verificationStatus: verified ? 'verified_live' : offer.source === 'snapshot' ? 'imported_historical' : 'cached_live',
+      matchClassification: verified ? 'verified_match' : 'possible_match',
       lastUpdated: toIsoOrNull(offer.updatedAt) ?? undefined,
     };
-  });
-  if (!offers.length && item.productUrl && item.lowestPrice && item.lowestPrice > 0) {
-    const storeName = item.availableStores[0] || 'Retailer';
-    const reg = registerDiscoveredRetailer(item.productUrl, storeName, intent.category);
-    offers.push({
-      storeId: reg?.id || storeName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      storeName,
-      retailerDomain: reg?.domain,
-      title,
-      price: item.lowestPrice,
-      originalPrice: item.mrp && item.mrp > item.lowestPrice ? item.mrp : undefined,
-      shippingFee: null,
-      isShippingDisclosed: false,
-      deliveryDays: 'Check retailer',
-      inStock: true,
-      stockStatus: 'In Stock',
-      purchaseUrl: item.productUrl,
-      sourceType: 'cached',
-      verificationStatus: 'cached_live',
-      matchClassification: 'possible_match',
-      lastUpdated: undefined,
-    });
-  }
+  }));
   const best = getVerifiedLowestOffer(offers);
   const displayPrice = best?.price ?? 0;
   return {
@@ -248,6 +234,8 @@ export function clearSearchHistory(): void {
 async function fetchJsonWithRetry(url: string, signal?: AbortSignal, timeoutMs = 10000): Promise<any> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
+    signal?.throwIfAborted();
+    let retryable = true;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     const onAbort = () => controller.abort();
@@ -257,17 +245,16 @@ async function fetchJsonWithRetry(url: string, signal?: AbortSignal, timeoutMs =
       const response = await fetch(url, {
         signal: controller.signal,
         headers: { Accept: 'application/json' },
+        cache: 'no-store',
       });
       if (!response.ok) {
-        if (response.status >= 500 && attempt === 0 && !signal?.aborted) {
-          continue;
-        }
+        retryable = response.status >= 500 && !response.headers?.has('retry-after');
         throw new Error(`HTTP ${response.status}`);
       }
       return await response.json();
     } catch (err) {
       lastError = err;
-      if (signal?.aborted || attempt === 1) throw err;
+      if (!retryable || signal?.aborted || attempt === 1) throw err;
     } finally {
       window.clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
@@ -286,7 +273,8 @@ export async function searchUniversalProducts(
   const trimmed = query.trim();
   if (trimmed.length < 2 || isNonBeautyQuery(trimmed)) return [];
 
-  const cacheKey = trimmed.toLowerCase();
+  const base = (options.workerUrl || getWorkerBaseUrl()).replace(/\/+$/, '');
+  const cacheKey = base + '::' + trimmed.toLowerCase();
   const now = Date.now();
   if (!options.forceRefresh) {
     const cached = searchCache.get(cacheKey);
@@ -296,9 +284,8 @@ export async function searchUniversalProducts(
   }
 
   const existing = inflightSearch.get(cacheKey);
-  if (existing) return existing;
+  if (!options.signal && existing) return existing;
 
-  const base = (options.workerUrl || getWorkerBaseUrl()).replace(/\/+$/, '');
   const promise = (async () => {
     try {
       const payload = await fetchJsonWithRetry(
@@ -307,9 +294,7 @@ export async function searchUniversalProducts(
         10000
       );
       const rawProducts = Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
-      const products: WorkerSearchProduct[] = rawProducts.filter(p =>
-        isDirectProductUrl(p.productUrl || null) || (p.offers || []).some(offer => isDirectProductUrl(offer.url))
-      ).map((p) => ({
+      const products: WorkerSearchProduct[] = rawProducts.filter(p => p.id && p.title && (!p.productUrl || isDirectProductUrl(p.productUrl) || p.offers?.some(o => isDirectProductUrl(o.url)))).map((p) => ({
         ...p,
         title: decodeHtmlEntities(String(p.title || '')),
         brand: decodeHtmlEntities(String(p.brand || '')),
@@ -325,11 +310,11 @@ export async function searchUniversalProducts(
       searchCache.set(cacheKey, { value: products, expiresAt: Date.now() + CACHE_TTL_MS });
       return products;
     } finally {
-      inflightSearch.delete(cacheKey);
+      if (!options.signal) inflightSearch.delete(cacheKey);
     }
   })();
 
-  inflightSearch.set(cacheKey, promise);
+  if (!options.signal) inflightSearch.set(cacheKey, promise);
   return promise;
 }
 
@@ -352,12 +337,12 @@ export async function fetchLiveRetailerOffers(params: {
   if (!params.forceRefresh) {
     const cached = compareCache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
-      return { ...cached.value, fromCache: true };
+      return { ...cached.value, offers: cachedObservations(cached.value.offers), fromCache: true };
     }
   }
 
   const existing = inflightCompare.get(cacheKey);
-  if (existing) return existing;
+  if (!params.signal && existing) return existing;
 
   const base = getWorkerBaseUrl();
   const intent = detectQueryIntent(trimmed);
@@ -365,6 +350,7 @@ export async function fetchLiveRetailerOffers(params: {
   const promise = (async (): Promise<LiveCompareFetchResult> => {
     try {
       const qs = new URLSearchParams({ title: trimmed, q: trimmed });
+      if (params.forceRefresh) qs.set('refresh', '1');
       if (params.productId) qs.set('id', params.productId);
       if (params.product?.brand) qs.set('brand', params.product.brand);
       if (params.targetVariant || params.product?.quantity) qs.set('variant', params.targetVariant || params.product?.quantity || '');
@@ -378,7 +364,8 @@ export async function fetchLiveRetailerOffers(params: {
         const cleanPrice = sanitizePrice(row.price);
         if (cleanPrice === null) continue;
 
-        const rawUrl = row.productUrl || row.url || '';
+        const rawUrl = row.url || row.productUrl || '';
+        if (!isDirectProductUrl(rawUrl) || row.matchClassification === 'incompatible_mismatch') { rejectedCount++; continue; }
         const domain = row.domain || extractCanonicalDomain(rawUrl) || undefined;
         const registered = rawUrl
           ? registerDiscoveredRetailer(rawUrl, row.retailer, params.product?.category || intent.category)
@@ -386,13 +373,7 @@ export async function fetchLiveRetailerOffers(params: {
         const displayName = registered?.name || row.retailer;
         const id = registered?.id || row.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-        const url = sanitizeExternalUrl(
-          getRetailerProductUrl(
-            { name: params.product?.name || trimmed, brand: params.product?.brand || intent.brand || '' },
-            displayName,
-            rawUrl
-          )
-        );
+        const url = sanitizeExternalUrl(rawUrl);
 
         let matchClassification: RetailerOffer['matchClassification'] = row.matchClassification === 'verified_match' ? 'verified_match' : 'possible_match';
         if (params.product) {
@@ -404,11 +385,11 @@ export async function fetchLiveRetailerOffers(params: {
             url,
             isLiveGrounded: row.source === 'live',
           });
-          if (!match.compatible || row.matchClassification === 'incompatible_mismatch') {
+          if (!match.compatible) {
             rejectedCount++;
             continue;
           }
-          matchClassification = match.verdict === 'exact_barcode' || match.verdict === 'verified_match'
+          matchClassification = row.matchClassification === 'verified_match' && (match.verdict === 'exact_barcode' || match.verdict === 'verified_match')
             ? 'verified_match'
             : 'possible_match';
         }
@@ -417,7 +398,12 @@ export async function fetchLiveRetailerOffers(params: {
         const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
         const direct = isDirectProductUrl(url);
         const evidence = verifiedEvidence(row.evidence, rawUrl);
-        const isVerifiedLive = evidence && row.source === 'live' && row.verificationStatus === 'verified_live'
+        const expectedSize = parseQuantityUnit(params.targetVariant || params.product?.quantity || trimmed);
+        const observedSize = parseQuantityUnit(row.variantDetected || row.title);
+        const sameSize = expectedSize && observedSize && expectedSize.amount === observedSize.amount && expectedSize.unit === observedSize.unit;
+        const nameMatches = coversProductName(trimmed, [row.brand, row.title, row.variantDetected].join(' '));
+        if (row.source === 'snapshot' && !nameMatches) { rejectedCount++; continue; }
+        const isVerifiedLive = nameMatches && sameSize && evidence && row.source === 'live' && row.verificationStatus === 'verified_live'
           && matchClassification === 'verified_match' && direct && typeof row.inStock === 'boolean';
 
         const cleanTitle = decodeHtmlEntities(String(row.title || params.product?.name || trimmed));
@@ -436,31 +422,40 @@ export async function fetchLiveRetailerOffers(params: {
           purchaseUrl: url ?? '',
           evidence,
           sourceType: isVerifiedLive ? 'verified_live' : 'cached',
-          verificationStatus: isVerifiedLive ? 'verified_live' : 'cached_live',
+          verificationStatus: isVerifiedLive ? 'verified_live' : row.source === 'snapshot' ? 'imported_historical' : 'cached_live',
           lastUpdated: toIsoOrNull(row.updatedAt) ?? undefined,
           matchClassification,
         });
       }
 
+      const safeRows = acceptedPriceRows(accepted);
       const result: LiveCompareFetchResult = {
-        offers: accepted,
-        rejectedCount,
-        discoveredRetailers: Array.isArray(payload?.discoveredRetailers)
-          ? payload.discoveredRetailers
-          : [...new Set(accepted.map((o) => o.storeName))],
-        retailerStatuses: Array.isArray(payload?.retailerStatuses) ? payload.retailerStatuses : [],
+        offers: safeRows,
+        rejectedCount: rejectedCount + accepted.length - safeRows.length,
+        discoveredRetailers: [...new Set(safeRows.map(o => o.storeName))],
+        retailerStatuses: (Array.isArray(payload?.retailerStatuses) ? payload.retailerStatuses as WorkerRetailerStatus[] : []).map(s =>
+          s.status === 'retrieved' && !safeRows.some(o => o.retailerDomain === s.domain || o.storeName === s.retailer)
+            ? { ...s, status: 'unavailable', reason: 'No compatible price observation' } : s),
         fromCache: false,
         updatedAt: toIsoOrNull(payload?.updatedAt),
       };
 
+      if (!result.offers.length) {
+        const previous = compareCache.get(cacheKey);
+        if (previous) return { ...result, offers: cachedObservations(previous.value.offers), fromCache: true };
+      }
       compareCache.set(cacheKey, { value: result, expiresAt: Date.now() + CACHE_TTL_MS });
       return result;
+    } catch (error) {
+      const previous = compareCache.get(cacheKey);
+      if (!previous || params.signal?.aborted) throw error;
+      return { ...previous.value, offers: cachedObservations(previous.value.offers), retailerStatuses: [], fromCache: true };
     } finally {
-      inflightCompare.delete(cacheKey);
+      if (!params.signal) inflightCompare.delete(cacheKey);
     }
   })();
 
-  inflightCompare.set(cacheKey, promise);
+  if (!params.signal) inflightCompare.set(cacheKey, promise);
   return promise;
 }
 

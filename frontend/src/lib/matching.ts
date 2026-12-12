@@ -1,3 +1,4 @@
+import { foldProductText } from '../../../worker/src/feedQuality';
 import Fuse from 'fuse.js';
 import type { Product } from '../types';
 import { extractGtinFromProduct, isDirectProductUrl, parseQuantityUnit } from './validation';
@@ -31,8 +32,7 @@ export interface ProductMatchResult {
 }
 
 export function normalizeText(value: string): string {
-  return value
-    .toLowerCase()
+  return foldProductText(value)
     .replace(/[^a-z0-9\s%+.]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -412,7 +412,7 @@ function productMatchesLocalType(product: Product, type: string): boolean {
 }
 
 export function searchProductsLocal(products: Product[], query: string): Product[] {
-  const trimmed = query.trim();
+  const trimmed = normalizeText(query);
   if (!trimmed) return products;
 
   // Priority 1: Exact barcode lookup if numeric 8-14 digits
@@ -422,17 +422,19 @@ export function searchProductsLocal(products: Product[], query: string): Product
   }
 
   const requiredType = requiredLocalType(trimmed);
+  const wantedBrand = products.map(p => normalizeText(p.brand)).find(b => b && (' ' + trimmed + ' ').includes(' ' + b + ' '));
+  const brandMatches = wantedBrand ? products.filter(p => normalizeText(p.brand) === wantedBrand) : products;
   const scopedProducts = requiredType
-    ? products.filter((product) => productMatchesLocalType(product, requiredType))
-    : products;
+    ? brandMatches.filter((product) => productMatchesLocalType(product, requiredType))
+    : brandMatches;
   if (requiredType && scopedProducts.length === 0) return [];
 
   // Priority 2: Fuse.js ranked fuzzy search across combined identity, brand, name, subcategory, actives
   const searchable = scopedProducts.map((p) => ({
     product: p,
     barcode: extractGtinFromProduct(p) ?? '',
-    fullText: `${p.brand} ${p.name} ${p.subcategory} ${p.quantity}`,
-    brand: p.brand,
+    fullText: normalizeText([p.brand, p.name, p.subcategory, p.quantity].join(' ')),
+    brand: normalizeText(p.brand),
     id: p.id,
     name: p.name,
     subcategory: p.subcategory,

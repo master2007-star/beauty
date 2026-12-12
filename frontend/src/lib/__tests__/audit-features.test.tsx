@@ -161,7 +161,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       </AppTestProviders>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Import Local Snapshot/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Import Local Snapshot/i }));
 
     await waitFor(() => {
       expect(
@@ -314,7 +314,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       screen.getByText(/No customer reviews are stored offline for this product/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/Delivered in 2 days/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText('Price unavailable').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Price check pending').length).toBeGreaterThanOrEqual(1);
 
     const badDiscountDeal: Product = {
       ...PRODUCTS_DATA[0],

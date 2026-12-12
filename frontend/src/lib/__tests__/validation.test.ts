@@ -23,8 +23,8 @@ describe('validation.ts — Price, Discount, Date & Integrity Guards', () => {
     expect(sanitizePrice(undefined)).toBeNull();
 
     expect(formatINR(465)).toBe('₹465');
-    expect(formatINR(-10)).toBe('Price unavailable');
-    expect(formatINR(Number.NaN)).toBe('Price unavailable');
+    expect(formatINR(-10)).toBe('Price check pending');
+    expect(formatINR(Number.NaN)).toBe('Price check pending');
   });
 
   it('only computes verified discounts when both price and MRP are valid and MRP > price', () => {

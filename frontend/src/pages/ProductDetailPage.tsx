@@ -1,6 +1,7 @@
+import { SearchFallback } from '../components/SearchFallback';
 import { canWishlistProduct } from '../context/wishlistContextValue';
 import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
-import { searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
+import { cachedObservations, searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Heart,
@@ -10,7 +11,6 @@ import {
   CheckCircle2,
   Sparkles,
   Star,
-  AlertTriangle,
   Bot,
 } from 'lucide-react';
 
@@ -64,7 +64,7 @@ export const ProductDetailPage: React.FC = () => {
   const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
-  const [resolvedOffers, setResolvedOffers] = useState<{id: string; offers: RetailerOffer[]} | null>(null);
+  const [resolvedOffers, setResolvedOffers] = useState<{id: string; offers: RetailerOffer[]; historicalOnly: boolean} | null>(null);
 
   // Lookup product
   const baseProduct = useMemo(() => {
@@ -74,7 +74,12 @@ export const ProductDetailPage: React.FC = () => {
     if (discoveredProduct && (discoveredProduct.slug === slugOrId || discoveredProduct.id === slugOrId)) return discoveredProduct;
     try {
       const saved = localStorage.getItem(`pricewise:search-product:${slugOrId}`) || sessionStorage.getItem(`pricewise:search-product:${slugOrId}`);
-      if (saved) return JSON.parse(saved) as Product;
+      if (saved) {
+        const parsed = JSON.parse(saved) as Product;
+        if ((parsed.id === slugOrId || parsed.slug === slugOrId) && Array.isArray(parsed.storeOffers)) {
+          return { ...parsed, storeOffers: cachedObservations(parsed.storeOffers) };
+        }
+      }
     } catch { /* The not-found state remains usable when storage is unavailable. */ }
     return undefined;
   }, [slugOrId, PRODUCTS_DATA, routeProduct, discoveredProduct]);
@@ -101,40 +106,19 @@ export const ProductDetailPage: React.FC = () => {
   const product = useMemo(() => {
     if (!baseProduct || resolvedOffers?.id !== baseProduct.id) return baseProduct;
     const byStore = new Map<string, RetailerOffer>();
-    for (const offer of [...baseProduct.storeOffers, ...resolvedOffers.offers]) {
+    const baseOffers = resolvedOffers.historicalOnly ? cachedObservations(baseProduct.storeOffers) : baseProduct.storeOffers;
+    for (const offer of [...baseOffers, ...resolvedOffers.offers]) {
       byStore.set(offer.storeId, preferRetailerObservation(byStore.get(offer.storeId), offer));
     }
     return {...baseProduct, storeOffers: [...byStore.values()]};
   }, [baseProduct, resolvedOffers]);
 
-  // Polished 404 Not Found State
-  if (!product && resolving) return <div className="pw-results" role="status"><h1>Finding your beauty…</h1><div className="pw-skeleton" /></div>;
   if (!product) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center max-w-xl mx-auto space-y-4">
-        <div className="w-16 h-16 rounded-full bg-rose-100 flex items-center justify-center text-rose-500 mb-2">
-          <AlertTriangle className="w-8 h-8" />
-        </div>
-        <span className="text-xs font-bold uppercase tracking-widest text-rose-600">
-          404 • Product Not Found
-        </span>
-        <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-espresso-900">
-          We Couldn't Find That Product
-        </h1>
-        <p className="text-sm text-espresso-600 leading-relaxed">
-          The requested product route <code>"{slugOrId}"</code> may have been moved, renamed, or is currently unavailable in our curated Indian beauty catalog.
-        </p>
-        <div className="pt-4 flex flex-col sm:flex-row items-center gap-3">
-          <button
-            onClick={() => navigate('/')}
-            className="px-6 py-3 rounded-xl bg-espresso-800 hover:bg-espresso-950 text-ivory text-xs font-bold tracking-wide transition-all shadow-xs flex items-center space-x-2"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Return to Product Discovery</span>
-          </button>
-        </div>
-      </div>
-    );
+    const query = recoveryQuery || (slugOrId || '').replace(/^(?:search-)?(?:web-|snippet-|live-)?/, '').replace(/-/g, ' ');
+    return <section className="pw-results">
+      {resolving && <p role="status">Checking the product link…</p>}
+      <SearchFallback query={query} products={PRODUCTS_DATA} />
+    </section>;
   }
 
   // Linked alternative dupe
@@ -386,7 +370,7 @@ export const ProductDetailPage: React.FC = () => {
         {/* Multi-Retailer Local Price Comparison */}
         <LiveRetailerPriceComparison
           key={product.id}
-          onOffersResolved={offers => setResolvedOffers({id: product.id, offers})}
+          onOffersResolved={(offers, historicalOnly) => setResolvedOffers({id: product.id, offers, historicalOnly})}
           product={product}
           productId={product.id}
           slug={product.slug || slugOrId || ''}

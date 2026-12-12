@@ -469,7 +469,7 @@ export const WatchlistPage: React.FC = () => {
                             <span>{formatObservationDate(alert.timestamp)}</span>
                           </span>
                           <span>•</span>
-                          <span>Store: <strong>{alert.storeName}</strong> · <span className="price-numeric">{sanitizePrice(alert.currentPrice) !== null ? formatINR(alert.currentPrice) : 'Price unavailable'}</span></span>
+                          <span>Store: <strong>{alert.storeName}</strong> · <span className="price-numeric">{sanitizePrice(alert.currentPrice) !== null ? formatINR(alert.currentPrice) : 'Price check pending'}</span></span>
                         </div>
                       </div>
                     </div>
