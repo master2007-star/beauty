@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
-const preview = process.env.PRICEWISE_PREVIEW_URL || 'http://localhost:4173/';
+const previewBase = process.env.PRICEWISE_PREVIEW_URL || 'http://localhost:4173/beauty/';
+const preview = previewBase.endsWith('/') ? previewBase : previewBase + '/';
 const output='artifacts/shelf-review';await mkdir(output,{recursive:true});
 const browser=await chromium.launch();
 const report={screens:[],checks:[],consoleErrors:[],liveOffers:[],limitations:[]};
