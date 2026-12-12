@@ -1,3 +1,4 @@
+import { RetailerSearchLinks } from './SearchFallback';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -13,10 +14,13 @@ import {
 import { useCatalogue } from '../hooks/useCatalogue';
 import { getProductObservations } from '../lib/db';
 import {
+  cachedObservations,
   fetchLiveRetailerOffers,
   type WorkerRetailerStatus,
 } from '../lib/searchEngine';
 import {
+  acceptedPriceRows,
+  historicalOffer,
   classifySourceType,
   computePricePerUnit,
   computeVerifiedDiscount,
@@ -42,7 +46,7 @@ interface LiveRetailerPriceComparisonProps {
   brand: string;
   targetVariant: string;
   fallbackOffers: RetailerOffer[];
-  onOffersResolved?: (offers: RetailerOffer[]) => void;
+  onOffersResolved?: (offers: RetailerOffer[], historicalOnly: boolean) => void;
 }
 
 const storeKey = (name: string) =>
@@ -79,6 +83,7 @@ export function LiveRetailerPriceComparison({
   } = useCatalogue();
   const [storedObservations, setStoredObservations] = useState<LocalPriceObservation[]>([]);
   const [workerOffers, setWorkerOffers] = useState<RetailerOffer[] | null>(null);
+  const [historicalOnly, setHistoricalOnly] = useState(false);
   const [retailerStatuses, setRetailerStatuses] = useState<WorkerRetailerStatus[]>([]);
   const [isSyncingWorker, setIsSyncingWorker] = useState(false);
   const [workerStatusMsg, setWorkerStatusMsg] = useState<string | null>(null);
@@ -121,9 +126,12 @@ export function LiveRetailerPriceComparison({
         });
         if (signal?.aborted || reqId !== requestSeqRef.current) return;
 
-        setWorkerOffers(res.offers);
-        resolvedRef.current?.(res.offers);
-        if (productId) void recordVerifiedOffers(productId, res.offers);
+        const historical = res.fromCache || res.offers.length === 0 || (res.retailerStatuses.length > 0 && res.retailerStatuses.every(s => s.status !== 'retrieved'));
+        setHistoricalOnly(historical);
+        const rows = historical ? cachedObservations(res.offers) : res.offers;
+        setWorkerOffers(rows);
+        resolvedRef.current?.(rows, historical);
+        if (productId) void recordVerifiedOffers(productId, rows);
         setRetailerStatuses(res.retailerStatuses);
         const cacheNote = res.fromCache ? ' (cached)' : '';
         setWorkerStatusMsg(
@@ -135,6 +143,9 @@ export function LiveRetailerPriceComparison({
         );
       } catch {
         if (signal?.aborted || reqId !== requestSeqRef.current) return;
+        setHistoricalOnly(true);
+        setWorkerOffers(previous => cachedObservations(previous || []));
+        resolvedRef.current?.([], true);
         setWorkerStatusMsg('Live Worker sync unavailable; displaying local catalogue observations.');
       } finally {
         if (!signal?.aborted && reqId === requestSeqRef.current) {
@@ -190,10 +201,22 @@ export function LiveRetailerPriceComparison({
 
   const offers = useMemo(() => {
     const chosen = new Map<string, RetailerOffer>();
-    for (const offer of fallbackOffers) {
+    for (const offer of historicalOnly ? cachedObservations(fallbackOffers) : fallbackOffers) {
       if (offer.matchClassification === 'incompatible_mismatch') continue;
       const key = storeKey(offer.storeName);
       chosen.set(key, preferRetailerObservation(chosen.get(key), offer));
+    }
+
+    for (const obs of [...storedObservations].sort((a, b) => String(a.observedAt).localeCompare(String(b.observedAt)))) {
+      if (!obs.observedPrice || !obs.observedAt || !obs.url || !isDirectProductUrl(obs.url)) continue;
+      if (obs.sourceType !== 'verified_retailer' && obs.sourceType !== 'imported_historical') continue;
+      const key = storeKey(obs.retailer);
+      const existing = chosen.get(key);
+      if (existing && (isVerifiedRetailerObservation(existing) || (existing.lastUpdated && existing.lastUpdated >= obs.observedAt))) continue;
+      chosen.set(key, { storeId: key, storeName: obs.retailer, title: productName, price: obs.observedPrice,
+        originalPrice: obs.originalMrp ?? undefined, shippingFee: null, deliveryDays: 'Check retailer',
+        inStock: obs.availability === 'in_stock', purchaseUrl: obs.url, lastUpdated: obs.observedAt,
+        sourceType: 'cached', verificationStatus: 'imported_historical', matchClassification: 'possible_match' });
     }
 
     // Overlay user-entered observations recorded in IndexedDB
@@ -227,7 +250,7 @@ export function LiveRetailerPriceComparison({
       chosen.set(key, preferRetailerObservation(existing, offer));
     }
 
-    const list = [...chosen.values()];
+    const list = acceptedPriceRows([...chosen.values()]);
     const eligible = isVerifiedLiveOffer;
     return list.sort((a, b) => {
       const aEligible = eligible(a);
@@ -240,7 +263,7 @@ export function LiveRetailerPriceComparison({
       const bP = sanitizePrice(b.price) ?? Infinity;
       return sortOrder === 'price-asc' ? aP - bP : bP - aP;
     });
-  }, [fallbackOffers, storedObservations, workerOffers, inStockOnly, retailerFilter, sortOrder, brand, productName]);
+  }, [fallbackOffers, historicalOnly, storedObservations, workerOffers, sortOrder, productName]);
 
   const allRetailerOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -253,9 +276,10 @@ export function LiveRetailerPriceComparison({
   const validOffers = offers.filter(isVerifiedLiveOffer);
   const best = getVerifiedLowestOffer(offers);
   const highest = validOffers.length
-    ? Math.max(...validOffers.map((offer) => sanitizePrice(offer.totalCost ?? offer.price) ?? 0))
+    ? Math.max(...validOffers.map((offer) => sanitizePrice(offer.price) ?? 0))
     : 0;
 
+  const visibleOffers = offers.filter(o => (!inStockOnly || isVerifiedLiveOffer(o)) && (retailerFilter === 'all' || storeKey(o.storeName) === retailerFilter));
   const blockedRetailers = retailerStatuses.filter((s) => s.status !== 'retrieved');
 
   return (
@@ -441,23 +465,16 @@ export function LiveRetailerPriceComparison({
         </div>
       )}
 
-      {!best && offers.length > 0 && (
-        <div className="rounded-2xl border border-watermelon-200 bg-watermelon-50 px-4 py-3 text-xs text-watermelon-800">
-          No verified exact-variant offer yet. Possible matches are shown below for retailer checking and are not used as the best price.
-        </div>
-      )}
-
-      {!offers.length && (
-        <div className="glass-surface rounded-3xl p-8 text-center text-sm text-forest-700">
-          <Store className="mx-auto mb-2 h-5 w-5 text-watermelon-500" />
-          No compatible retailer offers available for this filter.
-        </div>
-      )}
+      {!best && <div className="glass-surface rounded-3xl p-5 text-sm text-forest-800">
+        <Store className="mb-2 h-5 w-5" /><p>No verified exact-variant price yet. Check a retailer directly or retry the live price check.</p>
+        <RetailerSearchLinks query={[brand, productName, targetVariant].join(' ')} />
+      </div>}
+      {!visibleOffers.length && offers.length > 0 && <button type="button" onClick={() => { setRetailerFilter('all'); setInStockOnly(false); }}>Show all observations</button>}
 
       <div className="space-y-3">
-        {offers.filter(offer => (!inStockOnly || isVerifiedLiveOffer(offer)) && (retailerFilter === 'all' || storeKey(offer.storeName) === retailerFilter)).map((offer) => {
-          const cleanPrice = isVerifiedLiveOffer(offer) ? sanitizePrice(offer.price) : null;
-          const discount = computeVerifiedDiscount(cleanPrice, offer.originalPrice);
+        {visibleOffers.map((offer) => {
+          const cleanPrice = isVerifiedLiveOffer(offer) || historicalOffer([offer]) ? sanitizePrice(offer.price) : null;
+          const discount = computeVerifiedDiscount(isVerifiedLiveOffer(offer) ? cleanPrice : null, offer.originalPrice);
           const unitCost = computePricePerUnit(cleanPrice, targetVariant);
           const safeHref = sanitizeExternalUrl(
             offer.purchaseUrl
@@ -506,7 +523,7 @@ export function LiveRetailerPriceComparison({
                     {sourceInfo.label}
                   </span>
                   <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${offer.matchClassification === 'verified_match' && isDirect ? 'bg-lime-100 text-forest-800' : 'bg-watermelon-50 text-watermelon-700'}`}>
-                    {offer.matchClassification === 'verified_match' && isDirect ? 'Exact variant match' : 'Possible match — check variant'}
+                    {verifiedObservation && isDirect ? 'Exact variant match' : 'Possible match — check variant'}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${

@@ -1,7 +1,7 @@
 import { canWishlistProduct } from '../context/wishlistContextValue';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Heart } from 'lucide-react';
-import { formatINR, computeVerifiedDiscount, getVerifiedLowestOffer } from '../lib/validation';
+import { formatINR, historicalOffer, historicalLabel, computeVerifiedDiscount, getVerifiedLowestOffer } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 import type { Product } from '../types';
 
@@ -15,6 +15,7 @@ interface ProductCardProps {
 
 export function ProductCard({ product, saved, onSave, searchQuery, onOpen }: ProductCardProps) {
   const best = getVerifiedLowestOffer(product.storeOffers);
+  const cached = historicalOffer(product.storeOffers);
   const discount = computeVerifiedDiscount(best?.price, best?.originalPrice);
   const route = product.slug || product.id;
   const query = searchQuery === undefined ? '' : `?q=${encodeURIComponent(product.brand + ' ' + product.name)}`;
@@ -32,7 +33,7 @@ export function ProductCard({ product, saved, onSave, searchQuery, onOpen }: Pro
             <div>{best ? <>
               <span className="pw-best">Best Price</span>
               <p><strong>{formatINR(best.price)}</strong> · {best.storeName} {discount && <small className="discount">−{discount.percent}%</small>}</p>
-            </> : <><span>Price not verified</span><p>check store offers</p></>}</div>
+            </> : cached ? <><span>{historicalLabel(cached)}</span><p>{formatINR(cached.price)} · {cached.storeName}</p></> : <><span>Price check pending</span><p>check store offers</p></>}</div>
             <span className="card-arrow" aria-label="View offers"><ArrowUpRight size={19} /></span>
           </div>
         </div>

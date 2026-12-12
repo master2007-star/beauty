@@ -77,5 +77,5 @@ it('shows prices on the shelf and shared card only for a verified exact-variant 
   expect(screen.queryByText(/−17%/)).not.toBeInTheDocument();
   rerender(shelf({ ...offer, matchClassification: 'possible_match' }));
   expect(screen.queryByText(/₹499|Best Price|−17%/)).not.toBeInTheDocument();
-  expect(screen.getByText('Price not verified')).toBeInTheDocument();
+  expect(screen.getByText('Price check pending')).toBeInTheDocument();
 });

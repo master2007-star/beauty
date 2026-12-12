@@ -146,6 +146,7 @@ export function isDirectBeautyProductUrl(url: string): boolean {
       'nykaa.com': /\/p\/\d+/, 'tirabeauty.com': /\/product\/[^/]+/,
       'amazon.in': /\/(dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)/,
       'purplle.com': /\/product\/[^/]+/, 'myntra.com': /\/\d+\/buy(?:\/|$)/,
+      '1mg.com': /^\/otc\/[^/]+-otc\d+\/?$/,
       'flipkart.com': /\/p\/itm[a-z0-9]+/,
     };
     const retailer = Object.keys(paths).find(domain => host === domain || host.endsWith('.' + domain));
@@ -222,7 +223,7 @@ export interface ExtractedPageProduct {
 }
 
 export function isBlockedResponse(status: number, html: string): { blocked: boolean; reason?: string } {
-  if (status === 403 || status === 429 || status === 503) {
+  if (status === 401 || status === 403 || status === 429) {
     return { blocked: true, reason: `HTTP ${status} access restriction` };
   }
   const lower = html.slice(0, 6000).toLowerCase();
@@ -236,6 +237,22 @@ export function isBlockedResponse(status: number, html: string): { blocked: bool
     return { blocked: true, reason: 'Anti-bot / CAPTCHA gate' };
   }
   return { blocked: false };
+}
+
+export async function fetchRetailer(url: string, init: RequestInit = {}, onRestricted?: (reason: string) => void): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, signal: AbortSignal.timeout(3500) });
+    } catch (error) {
+      if (attempt === 0) continue;
+      throw error;
+    }
+    const block = isBlockedResponse(response.status, response.status >= 500 ? await response.clone().text() : '');
+    if (block.blocked) onRestricted?.(block.reason || 'Access restricted');
+    if (block.blocked || response.status < 500 || attempt === 1 || response.headers.has('retry-after')) return response;
+    await response.body?.cancel();
+  }
 }
 
 export function extractPublicProductMetadata(
@@ -257,6 +274,7 @@ export function extractPublicProductMetadata(
   };
 
   const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let foundProduct = false;
   let ldMatch: RegExpExecArray | null;
   while ((ldMatch = ldRegex.exec(html)) !== null) {
     try {
@@ -265,7 +283,8 @@ export function extractPublicProductMetadata(
       for (const node of nodes) {
         if (!node || typeof node !== 'object') continue;
         const type = String(node['@type'] || '').toLowerCase();
-        if (!type.includes('product')) continue;
+        if (type !== 'product' || foundProduct) continue;
+        foundProduct = true;
 
         if (!title && typeof node.name === 'string') title = node.name.trim();
         if (!size) size = extractSize(node.name) || extractSize(node.description) || extractSize(node.weight?.value || node.weight) || extractSize(node.size);
@@ -276,14 +295,13 @@ export function extractPublicProductMetadata(
           const img = Array.isArray(node.image) ? node.image[0] : node.image;
           imageUrl = typeof img === 'string' ? img : img?.url || null;
         }
-        const offers = Array.isArray(node.offers) ? node.offers[0] : node.offers;
+        const offers = Array.isArray(node.offers) ? (node.offers.length === 1 ? node.offers[0] : null) : node.offers;
         if (offers && typeof offers === 'object') {
           const currency = String(offers.priceCurrency || 'INR').toUpperCase();
           if (currency === 'INR' || currency === 'RS') {
-            const p = parsePriceFn(offers.price ?? offers.lowPrice);
+            const p = parsePriceFn(offers.price);
             if (p && !price) price = p;
-            const high = parsePriceFn(offers.highPrice);
-            if (high && (!mrp || high > mrp)) mrp = high;
+            // Aggregate highPrice describes other offers, not the product's MRP.
           }
           const avail = String(offers.availability || '').toLowerCase().trim();
           if ((currency === 'INR' || currency === 'RS') && /(?:^|\/)(instock|limitedavailability|outofstock|soldout)$/.test(avail)) {
@@ -319,37 +337,10 @@ export function extractPublicProductMetadata(
     const itemPropMatch = html.match(/itemprop=["']price["'][^>]+content=["']([^"']+)["']/i);
     if (itemPropMatch) price = parsePriceFn(itemPropMatch[1]);
   }
-  if (!price) {
-    const desc = metaContent('description') || metaContent('og:description') || '';
-    const inrMatch = desc.match(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)/i);
-    if (inrMatch) price = parsePriceFn(inrMatch[1]);
-  }
-  if (!price || !mrp) {
-    const visibleText = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    const mrpMatch = visibleText.match(/(?:m\.?r\.?p\.?|mrp|original price|list price)[^₹]{0,40}(?:₹|Rs\.?|INR)\s*([\d,]+)/i);
-    if (!mrp && mrpMatch) mrp = parsePriceFn(mrpMatch[1]);
-    const sellingMatch = visibleText.match(/(?:selling price|offer price|special price|now|price)[^₹]{0,40}(?:₹|Rs\.?|INR)\s*([\d,]+)/i);
-    if (!price && sellingMatch) price = parsePriceFn(sellingMatch[1]);
-    if (!price) {
-      const values = [...visibleText.matchAll(/(?:₹|Rs\.?|INR)\s*([\d,]+)/gi)]
-        .map((m) => parsePriceFn(m[1]))
-        .filter((value): value is number => Boolean(value));
-      const uniqueValues = [...new Set(values)];
-      if (mrp) {
-        price = uniqueValues.filter((value) => value !== mrp).sort((a, b) => a - b)[0] ?? null;
-      } else if (uniqueValues.length >= 2 && /\b(off|discount|save)\b/i.test(visibleText)) {
-        price = Math.min(...uniqueValues);
-        mrp = Math.max(...uniqueValues);
-      } else if (uniqueValues.length === 1) {
-        price = uniqueValues[0];
-      }
-    }
-    if (price && mrp && mrp < price) {
-      const temp = price;
-      price = mrp;
-      mrp = temp;
-    }
-  }
+  const visibleText = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/gi, ' ').replace(/\s+/g, ' ');
+  const labelled = (label: RegExp) => parsePriceFn(visibleText.match(label)?.[1]);
+  mrp = labelled(/(?:m\.?r\.?p\.?|original price|list price)\s*:?\s*(?:₹|Rs\.?|INR)\s*([\d,.]+)/i);
+  price ??= labelled(/(?:selling price|offer price|special price|now)\s*:?\s*(?:₹|Rs\.?|INR)\s*([\d,.]+)/i);
   if (!size) {
     size = extractSize(title)
       || extractSize(metaContent('description'))

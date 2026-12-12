@@ -1,3 +1,4 @@
+import { RetailerSearchLinks } from './SearchFallback';
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -14,7 +15,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { Product } from '../types';
-import { computeVerifiedDiscount, formatINR, formatObservationDate, sanitizePrice } from '../lib/validation';
+import { acceptedPriceRows, getVerifiedLowestOffer, isVerifiedRetailerObservation, computeVerifiedDiscount, formatINR, formatObservationDate, sanitizePrice } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 import { OfficialProductLink } from './OfficialProductLink';
 import { getRetailerProductUrl, isProductSearchUrl } from '../utils/productLinks';
@@ -38,7 +39,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   // Sort offers by total cost where shipping data is known, without assuming unknown shipping is 0
   const sortedOffers = useMemo(() => {
     if (!product || !product.storeOffers) return [];
-    return [...product.storeOffers].sort((a, b) => {
+    return acceptedPriceRows(product.storeOffers).sort((a, b) => {
       const aShipping = a.shippingFee;
       const bShipping = b.shippingFee;
       const aCoupon = a.couponDiscount || 0;
@@ -61,6 +62,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   if (!product) return null;
 
+  const best = getVerifiedLowestOffer(sortedOffers);
   // Check if this product has a matched dupe
   const matchedDupe = ALTERNATIVES_DATA.find(
     (d) => d.originalProductId === product.id || d.alternativeProductId === product.id
@@ -162,15 +164,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 {/* Price Summary */}
                 <div className="flex flex-wrap items-baseline gap-3">
                   {(() => {
-                    const discount = computeVerifiedDiscount(product.price, product.originalPrice);
+                    const discount = computeVerifiedDiscount(best?.price, best?.originalPrice);
                     return (
                       <>
                         <span className="text-3xl price-numeric font-extrabold text-espresso-950">
-                          {product.price > 0 ? formatINR(product.price) : product.priceStatus === 'checking' ? 'Checking price…' : 'Price unavailable'}
+                          {best ? formatINR(best.price) : product.priceStatus === 'checking' ? 'Checking price…' : 'Price check pending'}
                         </span>
-                        {discount && product.originalPrice && (
+                        {discount && best?.originalPrice && (
                           <span className="text-sm price-numeric text-espresso-400 line-through">
-                            {formatINR(product.originalPrice)}
+                            {formatINR(best?.originalPrice)}
                           </span>
                         )}
                         {discount && (
@@ -222,6 +224,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
 
               <div className="rounded-2xl border border-rose-200 overflow-hidden bg-white shadow-soft-lift divide-y divide-rose-100">
+                {!best && <RetailerSearchLinks query={[product.brand, product.name, product.quantity].join(' ')} />}
                 {sortedOffers.map((offer, idx) => {
                   const cleanOfferPrice = sanitizePrice(offer.price);
                   const hasKnownShipping = offer.shippingFee !== null && offer.shippingFee !== undefined;
@@ -250,13 +253,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             <span className="font-bold text-sm text-espresso-800">
                               {offer.storeName}
                             </span>
-                            {idx === 0 && (
+                            {offer === best && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-ivory">
                                 Lowest among verified available offers
                               </span>
                             )}
                             <span className="text-[10px] font-semibold text-espresso-500 bg-ivory-100 px-1.5 py-0.5 rounded border border-rose-100">
-                              {offer.stockStatus || (offer.inStock ? 'In Stock' : 'Out of Stock')}
+                              {isVerifiedRetailerObservation(offer) ? offer.stockStatus || (offer.inStock ? 'In Stock' : 'Out of Stock') : 'Stock not verified'}
                             </span>
                             <span className="text-[9px] font-semibold text-espresso-600 bg-champagne-100/90 px-1.5 py-0.5 rounded border border-champagne-200 uppercase">
                               {(offer.sourceType === 'demo' ? 'catalog' : (offer.sourceType || 'verified')).replace('_', ' ')}
@@ -313,7 +316,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               ) : cleanOfferPrice !== null ? (
                                 `${formatINR(cleanOfferPrice)} (Excl. Shipping)`
                               ) : (
-                                'Price unavailable'
+                                'Price check pending'
                               )}
                             </span>
                           </div>

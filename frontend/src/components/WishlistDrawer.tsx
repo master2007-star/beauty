@@ -414,7 +414,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
               <div className="flex items-center justify-between text-xs text-espresso-600">
                 <span>Vault Estimated Total:</span>
                 <span className="text-base font-bold price-numeric text-espresso-950">
-                  {totalValue > 0 ? formatINR(totalValue) : 'Price unavailable'}
+                  {totalValue > 0 ? formatINR(totalValue) : 'Price check pending'}
                 </span>
               </div>
 

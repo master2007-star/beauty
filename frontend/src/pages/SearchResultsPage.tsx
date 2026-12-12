@@ -1,3 +1,4 @@
+import { SearchFallback } from '../components/SearchFallback';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Search } from 'lucide-react';
@@ -31,14 +32,15 @@ export function SearchResultsPage() {
       .then(results => { if (active) setRemote(results.map(convertWorkerSearchProduct)); })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [query]);
 
   const pool = useMemo(() => {
     const unique = new Map<string, Product>();
     for (const product of [...searchProductsLocal(products, query), ...remote]) {
       const key = `${product.brand}|${product.name}|${product.quantity}`.toLowerCase();
-      if (!unique.has(key)) unique.set(key, product);
+      const local = unique.get(key);
+      unique.set(key, local ? { ...local, storeOffers: [...local.storeOffers, ...product.storeOffers] } : product);
     }
     return [...unique.values()];
   }, [products, remote, query]);
@@ -96,7 +98,9 @@ export function SearchResultsPage() {
     <div className="pw-results-grid">{rows.map(p =>
       <ProductCard key={p.id} product={p} saved={isWishlisted(p.id)} onSave={toggleWishlist} searchQuery={query} onOpen={remember} />
     )}{loading && !rows.length && Array.from({ length: 4 }, (_, i) => <div className="pw-skeleton" key={i} aria-hidden="true" />)}</div>
-    {!loading && !rows.length && <div className="pw-empty"><h2>nothing here yet.</h2><p>Try a brand, ingredient or product type, or clear your filters.</p>
-      <button className="pw-button" onClick={() => setParams(query ? { q: query } : {})}>clear filters</button></div>}
+    {!loading && !rows.length && <>
+      <SearchFallback query={query} products={products} />
+      {(brand || category || retailer || budget > 0) && <button className="pw-button" onClick={() => setParams({ q: query })}>clear filters</button>}
+    </>}
   </section>;
 }
