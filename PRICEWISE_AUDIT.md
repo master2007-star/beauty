@@ -72,3 +72,35 @@
 1. Deploy Worker with Browser Rendering binding and test sequential fallback A→B→C→E→F.
 2. Run real verification tests: sunscreen, biore, lakme searches + 3 product comparisons (Dot & Key, Bioré, Lakme).
 3. Push branch `kimi/live-prices` and update PR #12 body.
+
+## 11. Live-scrape improvements (Dec 13–14, 2026 run)
+
+Baseline before this work: **9/63 live** (Amazon A1 only). After: **24/63 live + 1 cached**.
+
+| Retailer | Before | After | Layers that now succeed |
+|---|---|---|---|
+| Amazon India | 9 | 10 | A1 search cards (9), B Playwright (1) |
+| Nykaa | 0 | 4 | C brand-store Shopify (4); direct blocked (403) |
+| Tira | 0 | 2 | C brand-store Shopify (2); direct blocked (403) |
+| Purplle | 0 | 5 (4 live + 1 cached) | A2b brand-page ItemList JSON-LD (4), C (1 cached) |
+| Myntra | 0 | 4 | A1 `window.__myx` searchData (4) |
+| Flipkart | 0 | 0 | No catalogue offers exist (0 in `products.ts`) — nothing to scrape |
+
+### Fixes (all with live-response evidence)
+1. **Myntra robots unblock:** `can_fetch` fetched `robots.txt` with the `PriceWiseBot` UA; Myntra drops that UA (`curl: HTTP 000`), failing closed and skipping every request. Robots is now fetched with a normal browser UA; rules are still obeyed and still fail closed on real errors. Myntra robots itself allows `/search?q=` and `/buy/` pages.
+2. **Myntra searchData field rot:** products now carry `brand` + `productName`; the code read a nonexistent `name` field, so matching always failed. Now scans all results, best title-overlap wins, size-guarded.
+3. **Purplle:** `/search*` is robots-disallowed and the guessed API 404s. Brand pages (`/brand/<slug>`, allowed) embed an ItemList JSON-LD with exact product URL + Offer price/availability. New `resolve_purplle_via_brand_page` (Layer A2b) returns only exact title+size matches. Live wins: Derma Co ₹324, Cetaphil ₹1236, Simple ₹284, Chemist at Play ₹369.
+4. **Layer C rewritten (all 5 retailers):** brand D2C stores are Shopify — public `/products.json` feed + `/products/<handle>.json` give per-variant price/MRP/availability. `scrape_brand_store_shopify` requires exact title (≥0.55) AND size (±1%) per variant, returns the direct product URL. Nykaa's old Layer C was hardcoded to Dot & Key only.
+5. **Variant-poison guards (found in live run 1, fixed + tested):** gift/`clone_freegift` listings and ₹1 gift variants (Plum's real toner carries a ₹1 variant in-feed) are skipped (`< ₹40` floor mirrors frontend `isPriceSane`); best-overlap selection prevents sibling-product matches (Dot & Key *spray* no longer beats the face sunscreen); format-token penalty (spray/foam/…).
+
+### Honest blockers (not bypassed)
+- **Nykaa direct + app-api:** HTTP 403 "Access Denied" (Akamai) from this network — Layer C brand store is the fallback; remaining 19 Nykaa offers stay catalog-baseline labelled.
+- **Tira direct:** HTTP 403; query URLs also robots-disallowed (`/*?q*`). Layer C covers 2; 10 remain baseline.
+- **Flipkart:** reachable (200, JSON-LD) but the catalogue has zero Flipkart offers, so there is nothing to scrape until offers are added to `products.ts`.
+- **Mini-SKU caveat:** Derma Co sunscreen Layer C ₹99 is the brand's 10g mini variant (catalogue name carries no size). Honestly sourced, but size-less catalogue names can surface mini SKUs — same caveat applies to pre-existing Amazon A1 ₹140/₹175 matches.
+- Worker `/api/compare` Layer B still needs the Browser Rendering binding (unchanged).
+
+### Verification
+- Scraper: 18/18 pytest/unittest (6 original + 12 new: robots UA, Myntra robots-allow, Purplle ItemList, Shopify exact-variant/size/gift-clone/₹1-floor/best-overlap, graceful degradation).
+- Worker: 14/14. Frontend: 39/39 + build passes.
+- Snapshot `live-prices.json` regenerated from the real run only (`scrapedSuccessCount: 24`); poison check (price < ₹40 or `clone`/`freegift` URL among live offers) is clean.

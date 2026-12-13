@@ -205,9 +205,13 @@ class ScraperClient:
                 static_decision = cached[2]
             else:
                 try:
+                    # Fetch robots.txt with a normal browser UA: some retailers
+                    # (e.g. Myntra) drop connections from bot UAs, which would
+                    # otherwise fail closed and skip every request. The rules
+                    # fetched are still fully obeyed below.
                     response = self.session.get(
                         robots_url,
-                        headers=self._get_headers(SCRAPER_USER_AGENT, {"Accept": "text/plain"}),
+                        headers=self._get_headers(None, {"Accept": "text/plain"}),
                         timeout=min(self.timeout, 5),
                     )
                     if response.status_code == 404:
@@ -374,9 +378,14 @@ def parse_availability(value: Any) -> Optional[bool]:
     if isinstance(value, (int, float)) and value in (0, 1):
         return bool(value)
     normalized = str(value or "").strip().lower().replace("_", "").replace("-", "").replace(" ", "")
-    if normalized in {"true", "1", "instock", "available", "readytoship", "salable", "sellable"}:
+    # URLs like "https://schema.org/InStock" / ".../OutOfStock" (JSON-LD).
+    if "outofstock" in normalized or "discontinued" in normalized:
+        return False
+    if "instock" in normalized:
         return True
-    if normalized in {"false", "0", "outofstock", "soldout", "unavailable", "discontinued", "unsalable"}:
+    if normalized in {"true", "1", "available", "readytoship", "salable", "sellable"}:
+        return True
+    if normalized in {"false", "0", "soldout", "unavailable", "unsalable"}:
         return False
     return None
 
@@ -405,6 +414,219 @@ def product_title_matches(expected: str, candidate: str, minimum_ratio: float = 
         return False
     overlap = len(expected_tokens & candidate_tokens)
     return overlap / len(expected_tokens) >= minimum_ratio
+
+
+SIZE_VALUE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(ml|g|gm|kg|ltr|litre|litres|l|oz)", re.IGNORECASE)
+
+
+def extract_size_value(text: str) -> Optional[Tuple[float, str]]:
+    """First size token in a title, normalized to (value, unit-family)."""
+    if not text:
+        return None
+    m = SIZE_VALUE_RE.search(text)
+    if not m:
+        return None
+    value = float(m.group(1))
+    unit = m.group(2).lower()
+    family = "volume" if unit in ("ml", "ltr", "litre", "litres", "l") else "weight" if unit in ("g", "gm", "kg") else unit
+    return value, family
+
+
+def variant_size_matches(expected_title: str, candidate_title: str) -> bool:
+    """True when both titles carry the same size, or neither/both lack one.
+
+    Prevents attaching a 50ml price to a 100ml catalogue variant (and vice
+    versa). When the catalogue title has no size, any variant is acceptable
+    (single-variant products); when both have sizes they must agree within 1%.
+    """
+    expected_size = extract_size_value(expected_title)
+    candidate_size = extract_size_value(candidate_title)
+    if expected_size is None or candidate_size is None:
+        return True
+    if expected_size[1] != candidate_size[1]:
+        return False
+    exp_val, cand_val = expected_size[0], candidate_size[0]
+    return abs(exp_val - cand_val) / max(exp_val, cand_val) <= 0.01
+
+
+def brand_store_match_key(brand: str) -> Optional[str]:
+    """Map a catalogue brand name to its key in BRAND_STORE_URLS (or None)."""
+    if not brand:
+        return None
+    normalized = re.sub(r"[^a-z0-9]", "", brand.lower())
+    aliases = {
+        "dotkey": "dotandkey.com",
+        "dotandkey": "dotandkey.com",
+        "minimalist": "beminimalist.co",
+        "beminimalist": "beminimalist.co",
+        "mamaearth": "mamaearth.in",
+        "plum": "plumgoodness.com",
+        "plumgoodness": "plumgoodness.com",
+        "thedermaco": "thedermaco.com",
+        "aqualogica": "aqualogica.in",
+        "foxtale": "foxtale.in",
+        "cetaphil": "cetaphil.in",
+        "lakme": "lakme.com",
+        "maybelline": "maybelline.com",
+        "loreal": "loreal.com",
+        "lorealparis": "loreal.com",
+    }
+    if normalized in aliases:
+        return aliases[normalized]
+    for domain in BRAND_STORE_URLS:
+        stem = re.sub(r"[^a-z0-9]", "", domain.rsplit(".", 2)[0].lower())
+        if normalized and (normalized in stem or stem in normalized):
+            return domain
+    return None
+
+
+def scrape_brand_store_shopify(
+    client: ScraperClient,
+    brand: str,
+    product_name: str,
+) -> Optional[Dict[str, Any]]:
+    """Layer C: exact-variant price from a brand's public Shopify storefront.
+
+    Most Indian D2C beauty brands run on Shopify, which exposes a public
+    ``/products.json`` feed and per-product ``/products/<handle>.json`` with
+    per-variant price/compare_at_price/availability. Those are public,
+    robots-permitted endpoints, so this is a legitimate direct source.
+
+    Returns a verified-style offer dict (price, MRP separate, stock evidence,
+    direct product URL) only on an exact title (>=0.55 overlap) AND size
+    (±1%) variant match. Otherwise returns None — never guesses.
+    """
+    domain_key = brand_store_match_key(brand)
+    if not domain_key:
+        return None
+    store_url = BRAND_STORE_URLS[domain_key].rstrip("/")
+    expected_title = f"{brand} {product_name}".strip()
+
+    def _title_overlap(candidate: str) -> float:
+        stop_words = {"for", "with", "and", "the", "new", "from", "pack", "ml", "gm", "g", "of"}
+        expected_tokens = {
+            t for t in re.findall(r"[a-z0-9]+", expected_title.lower())
+            if len(t) > 1 and t not in stop_words
+        }
+        candidate_tokens = {
+            t for t in re.findall(r"[a-z0-9]+", (candidate or "").lower())
+            if len(t) > 1 and t not in stop_words
+        }
+        if not expected_tokens or not candidate_tokens:
+            return 0.0
+        score = len(expected_tokens & candidate_tokens) / len(expected_tokens)
+        # Format mismatch (e.g. candidate is a "spray" while the catalogue
+        # item is a face sunscreen): penalize format tokens the candidate
+        # carries that the expected title does not.
+        format_tokens = {
+            "spray", "foam", "gel", "cream", "lotion", "serum", "oil", "mask",
+            "cleanser", "wash", "scrub", "toner", "mist", "stick", "balm",
+        }
+        score -= 0.15 * len((candidate_tokens & format_tokens) - expected_tokens)
+        return score
+
+    def _is_gift_clone(product: Dict[str, Any]) -> bool:
+        # Shopify feeds contain free-gift/sample clone listings priced at ₹1;
+        # attaching those to a catalogue product would be a wrong price.
+        blob = f"{product.get('handle', '')} {product.get('title', '')}".lower()
+        markers = ("clone", "freegift", "free-gift", "free_gift", "-gift", "sample", "tester")
+        return any(marker in blob for marker in markers) and "gift" not in expected_title.lower()
+
+    def _variant_offer(product: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        title = product.get("title", "")
+        if not title or _is_gift_clone(product):
+            return None
+        if _title_overlap(title) < 0.55 or not product_title_matches(expected_title, title):
+            return None
+        handle = product.get("handle", "")
+        direct_url = f"{store_url}/products/{handle}" if handle else store_url
+        variants = product.get("variants") or []
+
+        def _to_offer(variant: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+            variant_title = str(variant.get("title") or "")
+            # Variant-level gift/sample markers (e.g. a ₹1 "free gift" variant
+            # attached to an otherwise real product) must never be sold as
+            # the catalogue price.
+            lowered = f"{title} {variant_title}".lower()
+            if any(m in lowered for m in ("free gift", "freegift", "clone", "sample", "tester")) and "gift" not in expected_title.lower():
+                return None
+            combined = f"{title} {variant_title}".strip()
+            if not variant_size_matches(expected_title, combined):
+                return None
+            price = parse_numeric_price(variant.get("price"))
+            mrp = parse_numeric_price(variant.get("compare_at_price"))
+            # Absurd-price floor, mirroring frontend isPriceSane (< ₹40).
+            # Kills ₹1 gift variants even when unlabelled.
+            if not price or price < 40:
+                return None
+            in_stock = parse_availability(variant.get("available"))
+            return {
+                "price": price,
+                "originalPrice": mrp if (mrp and mrp >= price) else None,
+                "inStock": in_stock is True,
+                "stockStatus": availability_label(in_stock),
+                "evidence": "brand_store_shopify",
+                "layer": "C",
+                "brandStoreUrl": direct_url,
+                "_titleOverlap": _title_overlap(combined),
+            }
+
+        # Prefer an available exact-size variant; fall back to any exact-size
+        # variant so out-of-stock evidence is still reported honestly.
+        fallback: Optional[Dict[str, Any]] = None
+        for variant in variants:
+            if not isinstance(variant, dict):
+                continue
+            offer = _to_offer(variant)
+            if offer is None:
+                continue
+            if offer["inStock"]:
+                return offer
+            fallback = fallback or offer
+        return fallback
+
+    # Fast path: per-product JSON via handle derived from the product name.
+    handle = re.sub(r"[^a-z0-9]+", "-", product_name.lower()).strip("-")
+    if handle:
+        resp = client.get_with_retry(f"{store_url}/products/{handle}.json", max_retries=1)
+        if resp is not None and getattr(resp, "status_code", None) == 200:
+            try:
+                product = (resp.json() or {}).get("product", {})
+            except Exception:
+                product = {}
+            offer = _variant_offer(product) if isinstance(product, dict) else None
+            if offer:
+                offer.pop("_titleOverlap", None)
+                return offer
+
+    # Feed path: scan the public catalogue feed (paginated, capped).
+    # Collect every match and keep the best title overlap — first-match
+    # would attach a sibling product's price (e.g. a spray when the
+    # catalogue item is the face sunscreen).
+    best_offer: Optional[Dict[str, Any]] = None
+    best_score = 0.0
+    for page in range(1, 6):
+        resp = client.get_with_retry(f"{store_url}/products.json?limit=250&page={page}", max_retries=1)
+        if resp is None or getattr(resp, "status_code", None) != 200:
+            break
+        try:
+            products = (resp.json() or {}).get("products", [])
+        except Exception:
+            break
+        if not products:
+            break
+        for product in products:
+            if not isinstance(product, dict):
+                continue
+            offer = _variant_offer(product)
+            if offer is None:
+                continue
+            score = float(offer.pop("_titleOverlap", 0.0))
+            if score > best_score:
+                best_offer, best_score = offer, score
+        if len(products) < 250:
+            break
+    return best_offer
 
 
 def format_ist_label(dt: datetime) -> str:
@@ -641,17 +863,11 @@ async def scrape_nykaa(
         finally:
             await page.close()
 
-    # ===================== LAYER C: Brand's own store =====================
-    brand_store_url = BRAND_STORE_URLS.get("dotandkey.com")
-    if brand_store_url:
-        # Try to find product on brand's own site
-        search_url = f"{brand_store_url}/search?q={urllib.parse.quote(product_name)}"
-        resp = client.get_with_retry(search_url)
-        if resp and resp.status_code == 200 and resp.text:
-            structured = extract_structured_data(resp.text)
-            if structured and structured.get("price") and product_title_matches(f"{brand} {product_name}", structured.get("title", "")):
-                logger.info("  ✓ [nykaa] Layer C (Brand Store): ₹%s", structured["price"])
-                return {**structured, "layer": "C"}, direct_url
+    # ===================== LAYER C: Brand's own store (Shopify) =====================
+    brand_offer = scrape_brand_store_shopify(client, brand, product_name)
+    if brand_offer:
+        logger.info("  ✓ [nykaa] Layer C (Brand Store): ₹%s (%s)", brand_offer["price"], brand_offer.get("brandStoreUrl", ""))
+        return brand_offer, brand_offer.get("brandStoreUrl") or direct_url
 
     logger.warning("  ✗ [nykaa] All layers failed for %s", product_name[:50])
     return None, direct_url
@@ -809,17 +1025,28 @@ async def scrape_amazon(
             await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
-    # Check if brand has own store
-    for brand_domain, store_url in BRAND_STORE_URLS.items():
-        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
-            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
-            resp = client.get_with_retry(search_url)
-            if resp and resp.status_code == 200 and resp.text:
-                structured = extract_structured_data(resp.text)
-                if structured and structured.get("price") and product_title_matches(f"{brand} {product_name}", structured.get("title", "")):
-                    logger.info("  ✓ [amazon] Layer C (Brand Store): ₹%s", structured["price"])
-                    return {**structured, "layer": "C"}, direct_url
-            break
+    # Shopify stores first (exact variant feed), then generic JSON-LD on the
+    # brand storefront. Both require an exact title (+size) match.
+    brand_offer = scrape_brand_store_shopify(client, brand, product_name)
+    if brand_offer:
+        logger.info("  ✓ [amazon] Layer C (Brand Store): ₹%s (%s)", brand_offer["price"], brand_offer.get("brandStoreUrl", ""))
+        return brand_offer, brand_offer.get("brandStoreUrl") or direct_url
+    brand_domain = brand_store_match_key(brand)
+    if brand_domain:
+        store_url = BRAND_STORE_URLS[brand_domain]
+        search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
+        resp = client.get_with_retry(search_url)
+        if resp and resp.status_code == 200 and resp.text:
+            soup = BeautifulSoup(resp.text, "html.parser")
+            structured = extract_schema_org_jsonld(soup, include_title=True)
+            if (
+                structured
+                and structured.get("price")
+                and product_title_matches(f"{brand} {product_name}", structured.get("title", ""))
+                and variant_size_matches(f"{brand} {product_name}", structured.get("title", ""))
+            ):
+                logger.info("  ✓ [amazon] Layer C (Brand Store): ₹%s", structured["price"])
+                return {**structured, "layer": "C"}, direct_url
 
     logger.warning("  ✗ [amazon] All layers failed for %s", product_name[:50])
     return None, direct_url
@@ -960,19 +1187,94 @@ async def scrape_tira(
             await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
-    for brand_domain, store_url in BRAND_STORE_URLS.items():
-        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
-            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
-            resp = client.get_with_retry(search_url)
-            if resp and resp.status_code == 200 and resp.text:
-                structured = extract_structured_data(resp.text)
-                if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
-                    logger.info("  ✓ [tira] Layer C (Brand Store): ₹%s", structured["price"])
-                    return {**structured, "layer": "C"}, direct_url
-            break
+    brand_offer = scrape_brand_store_shopify(client, brand, product_name)
+    if brand_offer:
+        logger.info("  ✓ [tira] Layer C (Brand Store): ₹%s (%s)", brand_offer["price"], brand_offer.get("brandStoreUrl", ""))
+        return brand_offer, brand_offer.get("brandStoreUrl") or direct_url
 
     logger.warning("  ✗ [tira] All layers failed for %s", product_name[:50])
     return None, direct_url
+
+
+def _parse_purplle_itemlist(html: str) -> List[Dict[str, Any]]:
+    """Best-matching Product entry from a Purplle ItemList JSON-LD block.
+
+    Purplle brand/search pages embed an ItemList JSON-LD whose entries carry
+    exact product name, direct URL, Offer price (INR) and availability.
+    Returns [] when no parseable block is present.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    found: List[Dict[str, Any]] = []
+    for script in soup.find_all("script", type="application/ld+json"):
+        if not script.string:
+            continue
+        try:
+            data = json.loads(script.string)
+        except Exception:
+            continue
+        items = data.get("itemListElement") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            continue
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            product = entry.get("item") if isinstance(entry.get("item"), dict) else entry
+            if not isinstance(product, dict):
+                continue
+            name = product.get("name", "")
+            offers = product.get("offers") if isinstance(product.get("offers"), dict) else {}
+            price = parse_numeric_price(offers.get("price") if isinstance(offers, dict) else None)
+            if not name or not price or price <= 0:
+                continue
+            availability = str(offers.get("availability", "")).lower() if isinstance(offers, dict) else ""
+            in_stock = parse_availability(availability)
+            found.append({
+                "name": name,
+                "url": product.get("url", ""),
+                "price": price,
+                "inStock": in_stock is True,
+                "stockStatus": availability_label(in_stock),
+            })
+    return found
+
+
+def resolve_purplle_via_brand_page(
+    client: ScraperClient,
+    brand: str,
+    product_name: str,
+) -> Optional[Dict[str, Any]]:
+    """Resolve a Purplle direct product URL + price from the brand page.
+
+    ``/search*`` is disallowed by Purplle's robots.txt, but brand pages
+    (``/brand/<slug>``) are allowed and embed the exact product URL and
+    Offer price in ItemList JSON-LD. Only an exact title (>=0.55 overlap)
+    AND size (±1%) match is returned; anything else is None.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", brand.lower()).strip("-")
+    if not slug:
+        return None
+    expected_title = f"{brand} {product_name}".strip()
+    resp = client.get_with_retry(f"https://www.purplle.com/brand/{slug}", max_retries=1)
+    if resp is None or getattr(resp, "status_code", None) != 200 or not getattr(resp, "text", ""):
+        return None
+    for entry in _parse_purplle_itemlist(resp.text):
+        if not product_title_matches(expected_title, entry["name"]):
+            continue
+        if not variant_size_matches(expected_title, entry["name"]):
+            continue
+        url = entry.get("url") or ""
+        if url and not urllib.parse.urlsplit(url).netloc:
+            url = f"https://www.purplle.com{url if url.startswith('/') else '/' + url}"
+        return {
+            "price": entry["price"],
+            "originalPrice": None,
+            "inStock": entry["inStock"],
+            "stockStatus": entry["stockStatus"],
+            "evidence": "brand_page_jsonld",
+            "layer": "A2b",
+            "resolvedUrl": url or None,
+        }
+    return None
 
 
 async def scrape_purplle(
@@ -1013,6 +1315,14 @@ async def scrape_purplle(
             except Exception:
                 pass
         time.sleep(0.3)
+
+    # Layer A1b: Brand-page ItemList JSON-LD (robots-allowed; /search* is not).
+    # Yields the exact product URL and Offer price without touching search.
+    brand_page_result = resolve_purplle_via_brand_page(client, brand, product_name)
+    if brand_page_result and brand_page_result.get("price"):
+        logger.info("  ✓ [purplle] Layer A1b (Brand Page JSON-LD): ₹%s", brand_page_result["price"])
+        resolved = brand_page_result.pop("resolvedUrl", None)
+        return brand_page_result, (resolved or direct_url)
 
     # Layer A2: Fast HTTP with rotating UA + JSON-LD/OpenGraph/Microdata
     if not direct_url:
@@ -1090,16 +1400,10 @@ async def scrape_purplle(
             await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
-    for brand_domain, store_url in BRAND_STORE_URLS.items():
-        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
-            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
-            resp = client.get_with_retry(search_url)
-            if resp and resp.status_code == 200 and resp.text:
-                structured = extract_structured_data(resp.text)
-                if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
-                    logger.info("  ✓ [purplle] Layer C (Brand Store): ₹%s", structured["price"])
-                    return {**structured, "layer": "C"}, direct_url
-            break
+    brand_offer = scrape_brand_store_shopify(client, brand, product_name)
+    if brand_offer:
+        logger.info("  ✓ [purplle] Layer C (Brand Store): ₹%s (%s)", brand_offer["price"], brand_offer.get("brandStoreUrl", ""))
+        return brand_offer, brand_offer.get("brandStoreUrl") or direct_url
 
     logger.warning("  ✗ [purplle] All layers failed for %s", product_name[:50])
     return None, direct_url
@@ -1154,19 +1458,56 @@ async def scrape_myntra(
                         results = data["searchData"].get("results", {})
                         prods = results.get("products", [])
                         if prods and isinstance(prods, list):
-                            first = prods[0]
-                            if product_title_matches(expected_title, first.get("name", "")):
-                                landing = first.get("landingPageUrl")
+                            # Myntra searchData products carry brand +
+                            # productName (the old code read a `name` field
+                            # that no longer exists, so matching always
+                            # failed). Scan ALL results and take the best
+                            # title overlap — result[0] is often unrelated.
+                            def _search_overlap(p: Dict[str, Any]) -> float:
+                                cand = f"{p.get('brand', '')} {p.get('productName', '')}".strip()
+                                stop_words = {"for", "with", "and", "the", "new", "from", "pack", "ml", "gm", "g", "of"}
+                                exp_tokens = {
+                                    t for t in re.findall(r"[a-z0-9]+", expected_title.lower())
+                                    if len(t) > 1 and t not in stop_words
+                                }
+                                cand_tokens = {
+                                    t for t in re.findall(r"[a-z0-9]+", cand.lower())
+                                    if len(t) > 1 and t not in stop_words
+                                }
+                                if not exp_tokens or not cand_tokens:
+                                    return 0.0
+                                return len(exp_tokens & cand_tokens) / len(exp_tokens)
+
+                            best: Optional[Dict[str, Any]] = None
+                            best_score = 0.0
+                            for prod in prods:
+                                if not isinstance(prod, dict):
+                                    continue
+                                cand_title = f"{prod.get('brand', '')} {prod.get('productName', '')}".strip()
+                                if not cand_title:
+                                    continue
+                                # Size guard when the result names a size.
+                                sizes_field = prod.get("sizes") or prod.get("size") or ""
+                                size_blob = f"{cand_title} {sizes_field}"
+                                if not variant_size_matches(expected_title, size_blob):
+                                    continue
+                                score = _search_overlap(prod)
+                                if score > best_score:
+                                    best, best_score = prod, score
+                            if best is not None and best_score >= 0.55 and product_title_matches(
+                                expected_title, f"{best.get('brand', '')} {best.get('productName', '')}".strip()
+                            ):
+                                landing = best.get("landingPageUrl")
                                 if landing:
                                     direct_url = f"https://www.myntra.com/{landing.lstrip('/')}"
-                                price = parse_numeric_price(first.get("price"))
-                                mrp = parse_numeric_price(first.get("mrp"))
-                                inv = first.get("inventoryInfo", [])
+                                price = parse_numeric_price(best.get("price"))
+                                mrp = parse_numeric_price(best.get("mrp"))
+                                inv = best.get("inventoryInfo", [])
                                 if inv:
                                     stock_values = [parse_availability(item.get("available")) for item in inv if isinstance(item, dict)]
                                     in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
                                 else:
-                                    out_of_stock = parse_availability(first.get("outOfStock"))
+                                    out_of_stock = parse_availability(best.get("outOfStock"))
                                     in_stock = False if out_of_stock is True else None
 
                                 if price and price > 0:
@@ -1248,23 +1589,23 @@ async def scrape_myntra(
             await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
-    for brand_domain, store_url in BRAND_STORE_URLS.items():
-        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
-            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
-            resp = client.get_with_retry(search_url)
-            if resp and resp.status_code == 200 and resp.text:
-                structured = extract_structured_data(resp.text)
-                if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
-                    logger.info("  ✓ [myntra] Layer C (Brand Store): ₹%s", structured["price"])
-                    return {**structured, "layer": "C"}, direct_url
-            break
+    brand_offer = scrape_brand_store_shopify(client, brand, product_name)
+    if brand_offer:
+        logger.info("  ✓ [myntra] Layer C (Brand Store): ₹%s (%s)", brand_offer["price"], brand_offer.get("brandStoreUrl", ""))
+        return brand_offer, brand_offer.get("brandStoreUrl") or direct_url
 
     logger.warning("  ✗ [myntra] All layers failed for %s", product_name[:50])
     return None, direct_url
 
 
-def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
-    """Extract price, MRP, and stock status from Schema.org application/ld+json."""
+def extract_schema_org_jsonld(soup: BeautifulSoup, include_title: bool = False) -> Optional[Dict[str, Any]]:
+    """Extract price, MRP, and stock status from Schema.org application/ld+json.
+
+    When ``include_title`` is True the result also carries the product name
+    from the same JSON-LD block, so callers doing catalogue matching can
+    verify the price belongs to the expected product (not just any price
+    found on the page).
+    """
     scripts = soup.find_all("script", type="application/ld+json")
     for script in scripts:
         if not script.string:
@@ -1318,12 +1659,15 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
                     stock_status = "In Stock" if in_stock else "Out of Stock" if ("outofstock" in avail or "discontinued" in avail) else "Availability unknown"
 
                     if price and price > 0:
-                        return {
+                        result = {
                             "price": price,
                             "originalPrice": orig_price if (orig_price and orig_price >= price) else None,
                             "inStock": in_stock,
                             "stockStatus": stock_status,
                         }
+                        if include_title:
+                            result["title"] = item.get("name", "")
+                        return result
     return None
 
 

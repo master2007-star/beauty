@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-13T14:16:42.134307Z",
-  "updatedLabel": "13 Dec 2026, 07:46 PM IST",
+  "updatedAt": "2026-12-13T20:55:35.985112Z",
+  "updatedLabel": "14 Dec 2026, 02:25 AM IST",
   "totalProducts": 23,
   "totalOffers": 63,
-  "scrapedSuccessCount": 9,
-  "preservedCount": 0,
-  "fallbackCount": 54,
+  "scrapedSuccessCount": 24,
+  "preservedCount": 1,
+  "fallbackCount": 38,
   "products": {
     "prod-01": {
       "productId": "prod-01",
@@ -15,30 +15,34 @@
         {
           "storeId": "nykaa",
           "storeName": "Nykaa",
-          "price": 465.0,
+          "price": 595.0,
           "originalPrice": 595.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.nykaa.com/dot-key-watermelon-hyaluronic-cooling-sunscreen-spf-50-pa/p/14072071?productId=14072071&pps=1",
-          "resolvedUrl": "https://www.nykaa.com/dot-key-watermelon-hyaluronic-cooling-sunscreen-spf-50-pa/p/14072071?productId=14072071&pps=1",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:16:48.188888+00:00"
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+          "resolvedUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+          "sourceType": "live",
+          "evidence": "brand_store_shopify",
+          "layer": "C",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:55:39.974050+00:00",
+          "status": "success"
         },
         {
           "storeId": "tira",
           "storeName": "Tira",
-          "price": 495.0,
+          "price": 595.0,
           "originalPrice": 595.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.tirabeauty.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-          "resolvedUrl": "https://www.tirabeauty.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:16:51.372643+00:00"
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+          "resolvedUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+          "sourceType": "live",
+          "evidence": "brand_store_shopify",
+          "layer": "C",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:55:43.369488+00:00",
+          "status": "success"
         },
         {
           "storeId": "purplle",
@@ -51,8 +55,8 @@
           "resolvedUrl": "https://www.purplle.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:14.004302+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:55:59.186556+00:00"
         },
         {
           "storeId": "amazon",
@@ -66,52 +70,58 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:17.009087+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:02.335346+00:00",
           "status": "success"
         },
         {
           "storeId": "myntra",
           "storeName": "Myntra",
-          "price": 499.0,
-          "originalPrice": 595.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.myntra.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-          "resolvedUrl": "https://www.myntra.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:24.491987+00:00"
+          "price": 712.0,
+          "originalPrice": 890.0,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.myntra.com/face-sunscreen/dot+%26+key/dot--key-set-of-2-watermelon-spf-50-pa-cooling--sunscreen---50g-each/23257426/buy",
+          "resolvedUrl": "https://www.myntra.com/face-sunscreen/dot+%26+key/dot--key-set-of-2-watermelon-spf-50-pa-cooling--sunscreen---50g-each/23257426/buy",
+          "sourceType": "live",
+          "evidence": "retailer_api",
+          "layer": "A1",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:05.978465+00:00",
+          "status": "success"
         }
       ],
       "nykaa": {
         "storeId": "nykaa",
         "storeName": "Nykaa",
-        "price": 465.0,
+        "price": 595.0,
         "originalPrice": 595.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.nykaa.com/dot-key-watermelon-hyaluronic-cooling-sunscreen-spf-50-pa/p/14072071?productId=14072071&pps=1",
-        "resolvedUrl": "https://www.nykaa.com/dot-key-watermelon-hyaluronic-cooling-sunscreen-spf-50-pa/p/14072071?productId=14072071&pps=1",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:16:48.188888+00:00"
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+        "resolvedUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+        "sourceType": "live",
+        "evidence": "brand_store_shopify",
+        "layer": "C",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:55:39.974050+00:00",
+        "status": "success"
       },
       "tira": {
         "storeId": "tira",
         "storeName": "Tira",
-        "price": 495.0,
+        "price": 595.0,
         "originalPrice": 595.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.tirabeauty.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-        "resolvedUrl": "https://www.tirabeauty.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:16:51.372643+00:00"
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+        "resolvedUrl": "https://www.dotandkey.com/products/watermelon-cooling-spf-50-face-sunscreen",
+        "sourceType": "live",
+        "evidence": "brand_store_shopify",
+        "layer": "C",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:55:43.369488+00:00",
+        "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
@@ -124,8 +134,8 @@
         "resolvedUrl": "https://www.purplle.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:14.004302+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:55:59.186556+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -139,23 +149,25 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:17.009087+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:02.335346+00:00",
         "status": "success"
       },
       "myntra": {
         "storeId": "myntra",
         "storeName": "Myntra",
-        "price": 499.0,
-        "originalPrice": 595.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.myntra.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-        "resolvedUrl": "https://www.myntra.com/search?q=Dot%20%26%20Key%20Watermelon%20Cooling%20Sunscreen%20SPF%2050%2B%20PA%2B%2B%2B%2B",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:24.491987+00:00"
+        "price": 712.0,
+        "originalPrice": 890.0,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.myntra.com/face-sunscreen/dot+%26+key/dot--key-set-of-2-watermelon-spf-50-pa-cooling--sunscreen---50g-each/23257426/buy",
+        "resolvedUrl": "https://www.myntra.com/face-sunscreen/dot+%26+key/dot--key-set-of-2-watermelon-spf-50-pa-cooling--sunscreen---50g-each/23257426/buy",
+        "sourceType": "live",
+        "evidence": "retailer_api",
+        "layer": "A1",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:05.978465+00:00",
+        "status": "success"
       }
     },
     "prod-02": {
@@ -166,16 +178,18 @@
         {
           "storeId": "nykaa",
           "storeName": "Nykaa",
-          "price": 449.0,
-          "originalPrice": 499.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.nykaa.com/the-derma-co-1percent-hyaluronic-sunscreen-spf-50-aqua-gel-pa-broad-spectrum/p/15901861?productId=15901861&pps=3",
-          "resolvedUrl": "https://www.nykaa.com/the-derma-co-1percent-hyaluronic-sunscreen-spf-50-aqua-gel-pa-broad-spectrum/p/15901861?productId=15901861&pps=3",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:30.488340+00:00"
+          "price": 99.0,
+          "originalPrice": null,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.thedermaco.com/products/1-hyaluronic-sunscreen-aqua-gel-with-spf-50-pa-10g-1",
+          "resolvedUrl": "https://www.thedermaco.com/products/1-hyaluronic-sunscreen-aqua-gel-with-spf-50-pa-10g-1",
+          "sourceType": "live",
+          "evidence": "brand_store_shopify",
+          "layer": "C",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:10.393487+00:00",
+          "status": "success"
         },
         {
           "storeId": "amazon",
@@ -189,38 +203,42 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:32.703360+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:14.539229+00:00",
           "status": "success"
         },
         {
           "storeId": "purplle",
           "storeName": "Purplle",
-          "price": 479.0,
-          "originalPrice": 499.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.purplle.com/product/the-derma-co-1-percentage-hyaluronic-sunscreen-aqua-gel-with-spf-50-and-pa-30g-19",
-          "resolvedUrl": "https://www.purplle.com/product/the-derma-co-1-percentage-hyaluronic-sunscreen-aqua-gel-with-spf-50-and-pa-30g-19",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:43.210551+00:00"
+          "price": 324.0,
+          "originalPrice": null,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.purplle.com/1-percentage-hyaluronic-sunscreen-aqua-ultra-light-gel-with-spf-50-pa-for-broad-spectrum-uv-a-uv-b-and-blue-light-protection-50g",
+          "resolvedUrl": "https://www.purplle.com/1-percentage-hyaluronic-sunscreen-aqua-ultra-light-gel-with-spf-50-pa-for-broad-spectrum-uv-a-uv-b-and-blue-light-protection-50g",
+          "sourceType": "live",
+          "evidence": "brand_page_jsonld",
+          "layer": "A2b",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:20.214116+00:00",
+          "status": "success"
         }
       ],
       "nykaa": {
         "storeId": "nykaa",
         "storeName": "Nykaa",
-        "price": 449.0,
-        "originalPrice": 499.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.nykaa.com/the-derma-co-1percent-hyaluronic-sunscreen-spf-50-aqua-gel-pa-broad-spectrum/p/15901861?productId=15901861&pps=3",
-        "resolvedUrl": "https://www.nykaa.com/the-derma-co-1percent-hyaluronic-sunscreen-spf-50-aqua-gel-pa-broad-spectrum/p/15901861?productId=15901861&pps=3",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:30.488340+00:00"
+        "price": 99.0,
+        "originalPrice": null,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.thedermaco.com/products/1-hyaluronic-sunscreen-aqua-gel-with-spf-50-pa-10g-1",
+        "resolvedUrl": "https://www.thedermaco.com/products/1-hyaluronic-sunscreen-aqua-gel-with-spf-50-pa-10g-1",
+        "sourceType": "live",
+        "evidence": "brand_store_shopify",
+        "layer": "C",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:10.393487+00:00",
+        "status": "success"
       },
       "amazon": {
         "storeId": "amazon",
@@ -234,23 +252,25 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:32.703360+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:14.539229+00:00",
         "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
         "storeName": "Purplle",
-        "price": 479.0,
-        "originalPrice": 499.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.purplle.com/product/the-derma-co-1-percentage-hyaluronic-sunscreen-aqua-gel-with-spf-50-and-pa-30g-19",
-        "resolvedUrl": "https://www.purplle.com/product/the-derma-co-1-percentage-hyaluronic-sunscreen-aqua-gel-with-spf-50-and-pa-30g-19",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:43.210551+00:00"
+        "price": 324.0,
+        "originalPrice": null,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.purplle.com/1-percentage-hyaluronic-sunscreen-aqua-ultra-light-gel-with-spf-50-pa-for-broad-spectrum-uv-a-uv-b-and-blue-light-protection-50g",
+        "resolvedUrl": "https://www.purplle.com/1-percentage-hyaluronic-sunscreen-aqua-ultra-light-gel-with-spf-50-pa-for-broad-spectrum-uv-a-uv-b-and-blue-light-protection-50g",
+        "sourceType": "live",
+        "evidence": "brand_page_jsonld",
+        "layer": "A2b",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:20.214116+00:00",
+        "status": "success"
       }
     },
     "prod-03": {
@@ -261,30 +281,34 @@
         {
           "storeId": "nykaa",
           "storeName": "Nykaa",
-          "price": 569.0,
+          "price": 539.0,
           "originalPrice": 599.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.nykaa.com/minimalist-10percent-niacinamide-face-serum-with-matmarine-zinc-for-reducing-oil-blemishes/p/15022069?productId=15022069&pps=1&skuId=1067995",
-          "resolvedUrl": "https://www.nykaa.com/minimalist-10percent-niacinamide-face-serum-with-matmarine-zinc-for-reducing-oil-blemishes/p/15022069?productId=15022069&pps=1&skuId=1067995",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:48.445056+00:00"
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+          "resolvedUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+          "sourceType": "live",
+          "evidence": "brand_store_shopify",
+          "layer": "C",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:23.866788+00:00",
+          "status": "success"
         },
         {
           "storeId": "tira",
           "storeName": "Tira",
-          "price": 585.0,
+          "price": 539.0,
           "originalPrice": 599.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.tirabeauty.com/search?q=Minimalist%2010%25%20Niacinamide%20Face%20Serum%20with%20Zinc%20PCA",
-          "resolvedUrl": "https://www.tirabeauty.com/search?q=Minimalist%2010%25%20Niacinamide%20Face%20Serum%20with%20Zinc%20PCA",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:55.994196+00:00"
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+          "resolvedUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+          "sourceType": "live",
+          "evidence": "brand_store_shopify",
+          "layer": "C",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:26.861947+00:00",
+          "status": "success"
         },
         {
           "storeId": "amazon",
@@ -298,38 +322,42 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:17:58.018160+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:28.859979+00:00",
           "status": "success"
         }
       ],
       "nykaa": {
         "storeId": "nykaa",
         "storeName": "Nykaa",
-        "price": 569.0,
+        "price": 539.0,
         "originalPrice": 599.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.nykaa.com/minimalist-10percent-niacinamide-face-serum-with-matmarine-zinc-for-reducing-oil-blemishes/p/15022069?productId=15022069&pps=1&skuId=1067995",
-        "resolvedUrl": "https://www.nykaa.com/minimalist-10percent-niacinamide-face-serum-with-matmarine-zinc-for-reducing-oil-blemishes/p/15022069?productId=15022069&pps=1&skuId=1067995",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:48.445056+00:00"
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+        "resolvedUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+        "sourceType": "live",
+        "evidence": "brand_store_shopify",
+        "layer": "C",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:23.866788+00:00",
+        "status": "success"
       },
       "tira": {
         "storeId": "tira",
         "storeName": "Tira",
-        "price": 585.0,
+        "price": 539.0,
         "originalPrice": 599.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.tirabeauty.com/search?q=Minimalist%2010%25%20Niacinamide%20Face%20Serum%20with%20Zinc%20PCA",
-        "resolvedUrl": "https://www.tirabeauty.com/search?q=Minimalist%2010%25%20Niacinamide%20Face%20Serum%20with%20Zinc%20PCA",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:55.994196+00:00"
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+        "resolvedUrl": "https://www.beminimalist.co/products/niacinamide-10-with-matmarine",
+        "sourceType": "live",
+        "evidence": "brand_store_shopify",
+        "layer": "C",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:26.861947+00:00",
+        "status": "success"
       },
       "amazon": {
         "storeId": "amazon",
@@ -343,8 +371,8 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:17:58.018160+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:28.859979+00:00",
         "status": "success"
       }
     },
@@ -364,8 +392,8 @@
           "resolvedUrl": "https://www.nykaa.com/cosrx-advanced-snail-96-mucin-power-essence/p/757628?productId=757628&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:03.783604+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:30.834613+00:00"
         },
         {
           "storeId": "tira",
@@ -378,8 +406,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=COSRX%20Advanced%20Snail%2096%20Mucin%20Power%20Essence",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:05.976169+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:32.804649+00:00"
         },
         {
           "storeId": "amazon",
@@ -393,8 +421,8 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:07.971866+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:34.599661+00:00",
           "status": "success"
         }
       ],
@@ -409,8 +437,8 @@
         "resolvedUrl": "https://www.nykaa.com/cosrx-advanced-snail-96-mucin-power-essence/p/757628?productId=757628&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:03.783604+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:30.834613+00:00"
       },
       "tira": {
         "storeId": "tira",
@@ -423,8 +451,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=COSRX%20Advanced%20Snail%2096%20Mucin%20Power%20Essence",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:05.976169+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:32.804649+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -438,8 +466,8 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:07.971866+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:34.599661+00:00",
         "status": "success"
       }
     },
@@ -459,8 +487,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Kama%20Ayurveda%20Kumkumadi%20Miraculous%20Beauty%20Ayurvedic%20Night%20Serum",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:10.165428+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:36.575132+00:00"
         },
         {
           "storeId": "nykaa",
@@ -473,8 +501,8 @@
           "resolvedUrl": "https://www.nykaa.com/kama-ayurveda-kumkumadi-miraculous-beauty-fluid-ayurvedic-night-serum/p/1262946?productId=1262946&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:15.957003+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:38.549726+00:00"
         }
       ],
       "tira": {
@@ -488,8 +516,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Kama%20Ayurveda%20Kumkumadi%20Miraculous%20Beauty%20Ayurvedic%20Night%20Serum",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:10.165428+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:36.575132+00:00"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -502,8 +530,8 @@
         "resolvedUrl": "https://www.nykaa.com/kama-ayurveda-kumkumadi-miraculous-beauty-fluid-ayurvedic-night-serum/p/1262946?productId=1262946&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:15.957003+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:38.549726+00:00"
       }
     },
     "prod-06": {
@@ -522,8 +550,8 @@
           "resolvedUrl": "https://www.nykaa.com/dot-key-ceramides-hyaluronic-barrier-repair-moisturizer/p/15692441?productId=15692441&skuId=7355208&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:22.096552+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:41.911528+00:00"
         },
         {
           "storeId": "purplle",
@@ -536,8 +564,8 @@
           "resolvedUrl": "https://www.purplle.com/search?q=Dot%20%26%20Key%20Barrier%20Repair%20Ceramides%20%26%20Hyaluronic%20Moisturizer",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:32.738886+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:56:48.863600+00:00"
         },
         {
           "storeId": "amazon",
@@ -546,12 +574,12 @@
           "originalPrice": 495.0,
           "inStock": false,
           "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.amazon.in/s?k=Dot%20%26%20Key%20Barrier%20Repair%20Ceramides%20%26%20Hyaluronic%20Moisturizer",
-          "resolvedUrl": "https://www.amazon.in/s?k=Dot%20%26%20Key%20Barrier%20Repair%20Ceramides%20%26%20Hyaluronic%20Moisturizer",
+          "purchaseUrl": "https://www.amazon.in/s?k=Dot+%26+Key+Barrier+Repair+Ceramides+%26+Hyaluronic+Moisturizer",
+          "resolvedUrl": "https://www.amazon.in/s?k=Dot+%26+Key+Barrier+Repair+Ceramides+%26+Hyaluronic+Moisturizer",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:46.713570+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:09.457335+00:00"
         }
       ],
       "nykaa": {
@@ -565,8 +593,8 @@
         "resolvedUrl": "https://www.nykaa.com/dot-key-ceramides-hyaluronic-barrier-repair-moisturizer/p/15692441?productId=15692441&skuId=7355208&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:22.096552+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:41.911528+00:00"
       },
       "purplle": {
         "storeId": "purplle",
@@ -579,8 +607,8 @@
         "resolvedUrl": "https://www.purplle.com/search?q=Dot%20%26%20Key%20Barrier%20Repair%20Ceramides%20%26%20Hyaluronic%20Moisturizer",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:32.738886+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:56:48.863600+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -589,12 +617,12 @@
         "originalPrice": 495.0,
         "inStock": false,
         "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.amazon.in/s?k=Dot%20%26%20Key%20Barrier%20Repair%20Ceramides%20%26%20Hyaluronic%20Moisturizer",
-        "resolvedUrl": "https://www.amazon.in/s?k=Dot%20%26%20Key%20Barrier%20Repair%20Ceramides%20%26%20Hyaluronic%20Moisturizer",
+        "purchaseUrl": "https://www.amazon.in/s?k=Dot+%26+Key+Barrier+Repair+Ceramides+%26+Hyaluronic+Moisturizer",
+        "resolvedUrl": "https://www.amazon.in/s?k=Dot+%26+Key+Barrier+Repair+Ceramides+%26+Hyaluronic+Moisturizer",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:46.713570+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:09.457335+00:00"
       }
     },
     "prod-07": {
@@ -613,8 +641,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Forest%20Essentials%20Soundarya%20Radiance%20Cream%20with%2024K%20Gold%20%26%20SPF%2025",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:48.931908+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:11.431822+00:00"
         },
         {
           "storeId": "nykaa",
@@ -627,8 +655,8 @@
           "resolvedUrl": "https://www.nykaa.com/forest-essentials-soundarya-radiance-cream-with-24k-gold-and-spf25-config/p/255105?productId=255105&skuId=34182&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:18:54.527029+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:13.396853+00:00"
         }
       ],
       "tira": {
@@ -642,8 +670,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Forest%20Essentials%20Soundarya%20Radiance%20Cream%20with%2024K%20Gold%20%26%20SPF%2025",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:48.931908+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:11.431822+00:00"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -656,8 +684,8 @@
         "resolvedUrl": "https://www.nykaa.com/forest-essentials-soundarya-radiance-cream-with-24k-gold-and-spf25-config/p/255105?productId=255105&skuId=34182&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:18:54.527029+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:13.396853+00:00"
       }
     },
     "prod-08": {
@@ -676,8 +704,8 @@
           "resolvedUrl": "https://www.nykaa.com/clinique-moisture-surge-100h-auto-replenishing-hydrator/p/1129289?productId=1129289&pps=1&skuId=1129287",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:00.397665+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:15.367133+00:00"
         },
         {
           "storeId": "tira",
@@ -690,22 +718,24 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Clinique%20Moisture%20Surge%20100H%20Auto-Replenishing%20Hydrator",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:02.594705+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:17.338947+00:00"
         },
         {
           "storeId": "myntra",
           "storeName": "Myntra",
-          "price": 3100.0,
-          "originalPrice": 3200.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.myntra.com/search?q=Clinique%20Moisture%20Surge%20100H%20Auto-Replenishing%20Hydrator",
-          "resolvedUrl": "https://www.myntra.com/search?q=Clinique%20Moisture%20Surge%20100H%20Auto-Replenishing%20Hydrator",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:04.982276+00:00"
+          "price": 3017.0,
+          "originalPrice": 3550.0,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.myntra.com/day-cream/clinique/clinique-moisture-surge-100h-auto-replenishing-hydrator-moisturiser---50-ml/13378338/buy",
+          "resolvedUrl": "https://www.myntra.com/day-cream/clinique/clinique-moisture-surge-100h-auto-replenishing-hydrator-moisturiser---50-ml/13378338/buy",
+          "sourceType": "live",
+          "evidence": "retailer_api",
+          "layer": "A1",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:18.431566+00:00",
+          "status": "success"
         }
       ],
       "nykaa": {
@@ -719,8 +749,8 @@
         "resolvedUrl": "https://www.nykaa.com/clinique-moisture-surge-100h-auto-replenishing-hydrator/p/1129289?productId=1129289&pps=1&skuId=1129287",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:00.397665+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:15.367133+00:00"
       },
       "tira": {
         "storeId": "tira",
@@ -733,22 +763,24 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Clinique%20Moisture%20Surge%20100H%20Auto-Replenishing%20Hydrator",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:02.594705+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:17.338947+00:00"
       },
       "myntra": {
         "storeId": "myntra",
         "storeName": "Myntra",
-        "price": 3100.0,
-        "originalPrice": 3200.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.myntra.com/search?q=Clinique%20Moisture%20Surge%20100H%20Auto-Replenishing%20Hydrator",
-        "resolvedUrl": "https://www.myntra.com/search?q=Clinique%20Moisture%20Surge%20100H%20Auto-Replenishing%20Hydrator",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:04.982276+00:00"
+        "price": 3017.0,
+        "originalPrice": 3550.0,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.myntra.com/day-cream/clinique/clinique-moisture-surge-100h-auto-replenishing-hydrator-moisturiser---50-ml/13378338/buy",
+        "resolvedUrl": "https://www.myntra.com/day-cream/clinique/clinique-moisture-surge-100h-auto-replenishing-hydrator-moisturiser---50-ml/13378338/buy",
+        "sourceType": "live",
+        "evidence": "retailer_api",
+        "layer": "A1",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:18.431566+00:00",
+        "status": "success"
       }
     },
     "prod-09": {
@@ -767,8 +799,8 @@
           "resolvedUrl": "https://www.nykaa.com/cetaphil-cleansing-lotion/p/22032?productId=22032&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:10.806955+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:22.894679+00:00"
         },
         {
           "storeId": "amazon",
@@ -782,23 +814,25 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:12.729292+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:26.617426+00:00",
           "status": "success"
         },
         {
           "storeId": "purplle",
           "storeName": "Purplle",
-          "price": 350.0,
-          "originalPrice": 399.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.purplle.com/search?q=Cetaphil%20Gentle%20Skin%20Cleanser%20for%20Dry%20to%20Normal%20Sensitive%20Skin",
-          "resolvedUrl": "https://www.purplle.com/search?q=Cetaphil%20Gentle%20Skin%20Cleanser%20for%20Dry%20to%20Normal%20Sensitive%20Skin",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:31.376708+00:00"
+          "price": 1236.0,
+          "originalPrice": null,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.purplle.com/cetaphil-gentle-cleansing-and-deep-moisturising-duo-essential-hydration-combo-with-gentle-skin-cleanser-and-moisturising-cream-for-dry-to-normal-and-sensitive-skin-118-ml-100-gm-combo-of-2",
+          "resolvedUrl": "https://www.purplle.com/cetaphil-gentle-cleansing-and-deep-moisturising-duo-essential-hydration-combo-with-gentle-skin-cleanser-and-moisturising-cream-for-dry-to-normal-and-sensitive-skin-118-ml-100-gm-combo-of-2",
+          "sourceType": "live",
+          "evidence": "brand_page_jsonld",
+          "layer": "A2b",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:40.626029+00:00",
+          "status": "success"
         }
       ],
       "nykaa": {
@@ -812,8 +846,8 @@
         "resolvedUrl": "https://www.nykaa.com/cetaphil-cleansing-lotion/p/22032?productId=22032&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:10.806955+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:22.894679+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -827,23 +861,25 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:12.729292+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:26.617426+00:00",
         "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
         "storeName": "Purplle",
-        "price": 350.0,
-        "originalPrice": 399.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.purplle.com/search?q=Cetaphil%20Gentle%20Skin%20Cleanser%20for%20Dry%20to%20Normal%20Sensitive%20Skin",
-        "resolvedUrl": "https://www.purplle.com/search?q=Cetaphil%20Gentle%20Skin%20Cleanser%20for%20Dry%20to%20Normal%20Sensitive%20Skin",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:31.376708+00:00"
+        "price": 1236.0,
+        "originalPrice": null,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.purplle.com/cetaphil-gentle-cleansing-and-deep-moisturising-duo-essential-hydration-combo-with-gentle-skin-cleanser-and-moisturising-cream-for-dry-to-normal-and-sensitive-skin-118-ml-100-gm-combo-of-2",
+        "resolvedUrl": "https://www.purplle.com/cetaphil-gentle-cleansing-and-deep-moisturising-duo-essential-hydration-combo-with-gentle-skin-cleanser-and-moisturising-cream-for-dry-to-normal-and-sensitive-skin-118-ml-100-gm-combo-of-2",
+        "sourceType": "live",
+        "evidence": "brand_page_jsonld",
+        "layer": "A2b",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:40.626029+00:00",
+        "status": "success"
       }
     },
     "prod-10": {
@@ -858,12 +894,12 @@
           "originalPrice": 650.0,
           "inStock": false,
           "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.amazon.in/dp/B0GK161MQD",
-          "resolvedUrl": "https://www.amazon.in/dp/B0GK161MQD",
+          "purchaseUrl": "https://www.amazon.in/Sebamed-Clear-Face-Cleansing-Foam/dp/B0GK161MQD",
+          "resolvedUrl": "https://www.amazon.in/Sebamed-Clear-Face-Cleansing-Foam/dp/B0GK161MQD",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:41.993887+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:54.679807+00:00"
         },
         {
           "storeId": "nykaa",
@@ -876,8 +912,8 @@
           "resolvedUrl": "https://www.nykaa.com/sebamed-clear-face-cleansing-foam/p/4725?productId=4725&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:47.673508+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:57:56.650562+00:00"
         }
       ],
       "amazon": {
@@ -887,12 +923,12 @@
         "originalPrice": 650.0,
         "inStock": false,
         "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.amazon.in/dp/B0GK161MQD",
-        "resolvedUrl": "https://www.amazon.in/dp/B0GK161MQD",
+        "purchaseUrl": "https://www.amazon.in/Sebamed-Clear-Face-Cleansing-Foam/dp/B0GK161MQD",
+        "resolvedUrl": "https://www.amazon.in/Sebamed-Clear-Face-Cleansing-Foam/dp/B0GK161MQD",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:41.993887+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:54.679807+00:00"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -905,8 +941,8 @@
         "resolvedUrl": "https://www.nykaa.com/sebamed-clear-face-cleansing-foam/p/4725?productId=4725&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:47.673508+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:57:56.650562+00:00"
       }
     },
     "prod-11": {
@@ -917,30 +953,36 @@
         {
           "storeId": "nykaa",
           "storeName": "Nykaa",
-          "price": 340.0,
+          "price": 420.0,
           "originalPrice": 420.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.nykaa.com/plum-green-tea-toner-with-glycolic-acid-tightens-pores-fights-pimples-controls-oil-alcohol-free/p/17848586?productId=17848586&pps=1&skuId=23990",
-          "resolvedUrl": "https://www.nykaa.com/plum-green-tea-toner-with-glycolic-acid-tightens-pores-fights-pimples-controls-oil-alcohol-free/p/17848586?productId=17848586&pps=1&skuId=23990",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:19:53.476131+00:00"
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1",
+          "resolvedUrl": "https://www.plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1",
+          "sourceType": "live",
+          "evidence": "brand_store_shopify",
+          "layer": "C",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:00.347412+00:00",
+          "status": "success"
         },
         {
           "storeId": "purplle",
           "storeName": "Purplle",
-          "price": 345.0,
+          "price": 1.0,
           "originalPrice": 420.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.purplle.com/product/plum-green-tea-alcohol-free-face-toner-for-oily-acne-prone-skin-with-glycolic-acid-fights-pimples-tightens-pores-controls-excess-oil-gently-exfoliates-dead-skin-cells-non-drying-face-toner-for-women-and-men-100-percentage-vegan-150-ml",
-          "resolvedUrl": "https://www.purplle.com/product/plum-green-tea-alcohol-free-face-toner-for-oily-acne-prone-skin-with-glycolic-acid-fights-pimples-tightens-pores-controls-excess-oil-gently-exfoliates-dead-skin-cells-non-drying-face-toner-for-women-and-men-100-percentage-vegan-150-ml",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:03.657142+00:00"
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.purplle.com/search?q=Plum%20Green%20Tea%20Alcohol-Free%20Toner%20with%20Glycolic%20Acid",
+          "resolvedUrl": "https://www.purplle.com/search?q=Plum%20Green%20Tea%20Alcohol-Free%20Toner%20with%20Glycolic%20Acid",
+          "sourceType": "cached",
+          "evidence": "brand_store_shopify",
+          "layer": "C",
+          "lastChecked": "14 Dec 2026, 02:17 AM IST",
+          "checkedAt": "2026-12-13T20:49:33.601003+00:00",
+          "status": "preserved_from_previous",
+          "preservedFrom": "14 Dec 2026, 02:17 AM IST",
+          "preservedCheckedAt": "2026-12-13T20:49:33.601003+00:00"
         },
         {
           "storeId": "amazon",
@@ -954,38 +996,44 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:05.904471+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:18.934993+00:00",
           "status": "success"
         }
       ],
       "nykaa": {
         "storeId": "nykaa",
         "storeName": "Nykaa",
-        "price": 340.0,
+        "price": 420.0,
         "originalPrice": 420.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.nykaa.com/plum-green-tea-toner-with-glycolic-acid-tightens-pores-fights-pimples-controls-oil-alcohol-free/p/17848586?productId=17848586&pps=1&skuId=23990",
-        "resolvedUrl": "https://www.nykaa.com/plum-green-tea-toner-with-glycolic-acid-tightens-pores-fights-pimples-controls-oil-alcohol-free/p/17848586?productId=17848586&pps=1&skuId=23990",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:19:53.476131+00:00"
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1",
+        "resolvedUrl": "https://www.plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1",
+        "sourceType": "live",
+        "evidence": "brand_store_shopify",
+        "layer": "C",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:00.347412+00:00",
+        "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
         "storeName": "Purplle",
-        "price": 345.0,
+        "price": 1.0,
         "originalPrice": 420.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.purplle.com/product/plum-green-tea-alcohol-free-face-toner-for-oily-acne-prone-skin-with-glycolic-acid-fights-pimples-tightens-pores-controls-excess-oil-gently-exfoliates-dead-skin-cells-non-drying-face-toner-for-women-and-men-100-percentage-vegan-150-ml",
-        "resolvedUrl": "https://www.purplle.com/product/plum-green-tea-alcohol-free-face-toner-for-oily-acne-prone-skin-with-glycolic-acid-fights-pimples-tightens-pores-controls-excess-oil-gently-exfoliates-dead-skin-cells-non-drying-face-toner-for-women-and-men-100-percentage-vegan-150-ml",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:03.657142+00:00"
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.purplle.com/search?q=Plum%20Green%20Tea%20Alcohol-Free%20Toner%20with%20Glycolic%20Acid",
+        "resolvedUrl": "https://www.purplle.com/search?q=Plum%20Green%20Tea%20Alcohol-Free%20Toner%20with%20Glycolic%20Acid",
+        "sourceType": "cached",
+        "evidence": "brand_store_shopify",
+        "layer": "C",
+        "lastChecked": "14 Dec 2026, 02:17 AM IST",
+        "checkedAt": "2026-12-13T20:49:33.601003+00:00",
+        "status": "preserved_from_previous",
+        "preservedFrom": "14 Dec 2026, 02:17 AM IST",
+        "preservedCheckedAt": "2026-12-13T20:49:33.601003+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -999,8 +1047,8 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:05.904471+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:18.934993+00:00",
         "status": "success"
       }
     },
@@ -1020,8 +1068,8 @@
           "resolvedUrl": "https://www.nykaa.com/laneige-lip-sleeping-mask-berry/p/15227410?productId=15227410&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:11.802015+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:20.906187+00:00"
         },
         {
           "storeId": "tira",
@@ -1034,8 +1082,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Laneige%20Lip%20Sleeping%20Mask%20-%20Berry",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:13.990047+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:22.883383+00:00"
         }
       ],
       "nykaa": {
@@ -1049,8 +1097,8 @@
         "resolvedUrl": "https://www.nykaa.com/laneige-lip-sleeping-mask-berry/p/15227410?productId=15227410&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:11.802015+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:20.906187+00:00"
       },
       "tira": {
         "storeId": "tira",
@@ -1063,8 +1111,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Laneige%20Lip%20Sleeping%20Mask%20-%20Berry",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:13.990047+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:22.883383+00:00"
       }
     },
     "prod-13": {
@@ -1083,8 +1131,8 @@
           "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-fit-me-matte-poreless-foundation/p/31074?productId=31074&pps=2&skuId=520720",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:19.754569+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:29.337770+00:00"
         },
         {
           "storeId": "amazon",
@@ -1093,26 +1141,28 @@
           "originalPrice": 699.0,
           "inStock": false,
           "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
-          "resolvedUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
+          "purchaseUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Fit+Me+Matte+%2B+Poreless+Liquid+Foundation",
+          "resolvedUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Fit+Me+Matte+%2B+Poreless+Liquid+Foundation",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:33.710842+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:46.843119+00:00"
         },
         {
           "storeId": "myntra",
           "storeName": "Myntra",
-          "price": 579.0,
-          "originalPrice": 699.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
-          "resolvedUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:35.982790+00:00"
+          "price": 373.0,
+          "originalPrice": 679.0,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.myntra.com/foundation/maybelline/maybelline-new-york-fit-me-matteporeless-liquid-foundation-30-ml---warm-nude-128/10251857/buy",
+          "resolvedUrl": "https://www.myntra.com/foundation/maybelline/maybelline-new-york-fit-me-matteporeless-liquid-foundation-30-ml---warm-nude-128/10251857/buy",
+          "sourceType": "live",
+          "evidence": "retailer_api",
+          "layer": "A1",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:47.490980+00:00",
+          "status": "success"
         },
         {
           "storeId": "purplle",
@@ -1125,8 +1175,8 @@
           "resolvedUrl": "https://www.purplle.com/search?q=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:45.591203+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:54.699979+00:00"
         }
       ],
       "nykaa": {
@@ -1140,8 +1190,8 @@
         "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-fit-me-matte-poreless-foundation/p/31074?productId=31074&pps=2&skuId=520720",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:19.754569+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:29.337770+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -1150,26 +1200,28 @@
         "originalPrice": 699.0,
         "inStock": false,
         "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
-        "resolvedUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
+        "purchaseUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Fit+Me+Matte+%2B+Poreless+Liquid+Foundation",
+        "resolvedUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Fit+Me+Matte+%2B+Poreless+Liquid+Foundation",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:33.710842+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:46.843119+00:00"
       },
       "myntra": {
         "storeId": "myntra",
         "storeName": "Myntra",
-        "price": 579.0,
-        "originalPrice": 699.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
-        "resolvedUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:35.982790+00:00"
+        "price": 373.0,
+        "originalPrice": 679.0,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.myntra.com/foundation/maybelline/maybelline-new-york-fit-me-matteporeless-liquid-foundation-30-ml---warm-nude-128/10251857/buy",
+        "resolvedUrl": "https://www.myntra.com/foundation/maybelline/maybelline-new-york-fit-me-matteporeless-liquid-foundation-30-ml---warm-nude-128/10251857/buy",
+        "sourceType": "live",
+        "evidence": "retailer_api",
+        "layer": "A1",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:47.490980+00:00",
+        "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
@@ -1182,8 +1234,8 @@
         "resolvedUrl": "https://www.purplle.com/search?q=Maybelline%20New%20York%20Fit%20Me%20Matte%20%2B%20Poreless%20Liquid%20Foundation",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:45.591203+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:54.699979+00:00"
       }
     },
     "prod-14": {
@@ -1202,8 +1254,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=M.A.C%20Cosmetics%20Studio%20Fix%20Fluid%20SPF%2015%2024HR%20Matte%20Foundation",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:47.784981+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:56.675398+00:00"
         },
         {
           "storeId": "nykaa",
@@ -1216,8 +1268,8 @@
           "resolvedUrl": "https://www.nykaa.com/m-a-cstudio-fix-fluid-spf-15-foundation/p/14327558?productId=14327558&pps=2&skuId=14327504",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:53.463247+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:58:58.646083+00:00"
         }
       ],
       "tira": {
@@ -1231,8 +1283,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=M.A.C%20Cosmetics%20Studio%20Fix%20Fluid%20SPF%2015%2024HR%20Matte%20Foundation",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:47.784981+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:56.675398+00:00"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1245,8 +1297,8 @@
         "resolvedUrl": "https://www.nykaa.com/m-a-cstudio-fix-fluid-spf-15-foundation/p/14327558?productId=14327558&pps=2&skuId=14327504",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:53.463247+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:58:58.646083+00:00"
       }
     },
     "prod-15": {
@@ -1265,8 +1317,8 @@
           "resolvedUrl": "https://www.nykaa.com/charlotte-tilbury-hollywood-filter/p/985214?productId=985214&skuId=959726&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:20:59.091240+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:00.615778+00:00"
         },
         {
           "storeId": "tira",
@@ -1279,8 +1331,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Charlotte%20Tilbury%20Hollywood%20Flawless%20Filter%20Complexion%20Booster",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:01.259194+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:02.587128+00:00"
         }
       ],
       "nykaa": {
@@ -1294,8 +1346,8 @@
         "resolvedUrl": "https://www.nykaa.com/charlotte-tilbury-hollywood-filter/p/985214?productId=985214&skuId=959726&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:20:59.091240+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:00.615778+00:00"
       },
       "tira": {
         "storeId": "tira",
@@ -1308,8 +1360,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Charlotte%20Tilbury%20Hollywood%20Flawless%20Filter%20Complexion%20Booster",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:01.259194+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:02.587128+00:00"
       }
     },
     "prod-16": {
@@ -1324,12 +1376,12 @@
           "originalPrice": 799.0,
           "inStock": false,
           "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
-          "resolvedUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
+          "purchaseUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Instant+Age+Rewind+Eraser+Multi-Use+Concealer",
+          "resolvedUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Instant+Age+Rewind+Eraser+Multi-Use+Concealer",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:14.648556+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:20.412820+00:00"
         },
         {
           "storeId": "nykaa",
@@ -1342,22 +1394,24 @@
           "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-instant-age-rewind-concealer/p/189967?productId=189967&pps=1&skuId=328470",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:20.291593+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:24.167083+00:00"
         },
         {
           "storeId": "myntra",
           "storeName": "Myntra",
-          "price": 639.0,
+          "price": 447.0,
           "originalPrice": 799.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
-          "resolvedUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:22.581628+00:00"
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-eraser-dark-circles-concealer-6ml---fair/7638889/buy",
+          "resolvedUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-eraser-dark-circles-concealer-6ml---fair/7638889/buy",
+          "sourceType": "live",
+          "evidence": "retailer_api",
+          "layer": "A1",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:25.392442+00:00",
+          "status": "success"
         }
       ],
       "amazon": {
@@ -1367,12 +1421,12 @@
         "originalPrice": 799.0,
         "inStock": false,
         "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
-        "resolvedUrl": "https://www.amazon.in/s?k=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
+        "purchaseUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Instant+Age+Rewind+Eraser+Multi-Use+Concealer",
+        "resolvedUrl": "https://www.amazon.in/s?k=Maybelline+New+York+Instant+Age+Rewind+Eraser+Multi-Use+Concealer",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:14.648556+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:20.412820+00:00"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1385,22 +1439,24 @@
         "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-instant-age-rewind-concealer/p/189967?productId=189967&pps=1&skuId=328470",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:20.291593+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:24.167083+00:00"
       },
       "myntra": {
         "storeId": "myntra",
         "storeName": "Myntra",
-        "price": 639.0,
+        "price": 447.0,
         "originalPrice": 799.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
-        "resolvedUrl": "https://www.myntra.com/search?q=Maybelline%20New%20York%20Instant%20Age%20Rewind%20Eraser%20Multi-Use%20Concealer",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:22.581628+00:00"
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-eraser-dark-circles-concealer-6ml---fair/7638889/buy",
+        "resolvedUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-eraser-dark-circles-concealer-6ml---fair/7638889/buy",
+        "sourceType": "live",
+        "evidence": "retailer_api",
+        "layer": "A1",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:25.392442+00:00",
+        "status": "success"
       }
     },
     "prod-17": {
@@ -1419,8 +1475,8 @@
           "resolvedUrl": "https://www.nykaa.com/kay-matteinee-lip-crayon/p/573181?productId=573181&pps=2",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:27.227616+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:27.367776+00:00"
         },
         {
           "storeId": "tira",
@@ -1433,8 +1489,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Kay%20Beauty%20Matteinee%20Matte%20Lipstick%20-%20Fulfill",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:29.434528+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:29.341610+00:00"
         }
       ],
       "nykaa": {
@@ -1448,8 +1504,8 @@
         "resolvedUrl": "https://www.nykaa.com/kay-matteinee-lip-crayon/p/573181?productId=573181&pps=2",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:27.227616+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:27.367776+00:00"
       },
       "tira": {
         "storeId": "tira",
@@ -1462,8 +1518,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Kay%20Beauty%20Matteinee%20Matte%20Lipstick%20-%20Fulfill",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:29.434528+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:29.341610+00:00"
       }
     },
     "prod-18": {
@@ -1482,8 +1538,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Rare%20Beauty%20Soft%20Pinch%20Liquid%20Blush%20-%20Encourage",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:31.626918+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:31.312769+00:00"
         },
         {
           "storeId": "nykaa",
@@ -1496,8 +1552,8 @@
           "resolvedUrl": "https://www.nykaa.com/rare-beauty-soft-pinch-dewy-liquid-blush/p/26114771?productId=26114771&pps=2",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:37.523457+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:33.284843+00:00"
         }
       ],
       "tira": {
@@ -1511,8 +1567,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Rare%20Beauty%20Soft%20Pinch%20Liquid%20Blush%20-%20Encourage",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:31.626918+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:31.312769+00:00"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1525,8 +1581,8 @@
         "resolvedUrl": "https://www.nykaa.com/rare-beauty-soft-pinch-dewy-liquid-blush/p/26114771?productId=26114771&pps=2",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:37.523457+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:33.284843+00:00"
       }
     },
     "prod-19": {
@@ -1545,8 +1601,8 @@
           "resolvedUrl": "https://www.purplle.com/search?q=Swiss%20Beauty%20Ultra%20Blush%20Palette%20-%208%20Shades",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:42.404634+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:40.318043+00:00"
         },
         {
           "storeId": "amazon",
@@ -1560,8 +1616,8 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:48.260766+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:42.026809+00:00",
           "status": "success"
         },
         {
@@ -1575,8 +1631,8 @@
           "resolvedUrl": "https://www.nykaa.com/swiss-beauty-ultra-blush-palette/p/8423344?productId=8423344&skuId=832320&pps=2",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:54.169156+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:43.998411+00:00"
         }
       ],
       "purplle": {
@@ -1590,8 +1646,8 @@
         "resolvedUrl": "https://www.purplle.com/search?q=Swiss%20Beauty%20Ultra%20Blush%20Palette%20-%208%20Shades",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:42.404634+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:40.318043+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -1605,8 +1661,8 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:48.260766+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:42.026809+00:00",
         "status": "success"
       },
       "nykaa": {
@@ -1620,8 +1676,8 @@
         "resolvedUrl": "https://www.nykaa.com/swiss-beauty-ultra-blush-palette/p/8423344?productId=8423344&skuId=832320&pps=2",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:54.169156+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:43.998411+00:00"
       }
     },
     "prod-20": {
@@ -1640,8 +1696,8 @@
           "resolvedUrl": "https://www.nykaa.com/huda-beauty-nude-obsessions-mini-eyeshadow-palette/p/692792?productId=692792&pps=1&skuId=692790",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:21:59.831133+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:45.970212+00:00"
         },
         {
           "storeId": "tira",
@@ -1654,8 +1710,8 @@
           "resolvedUrl": "https://www.tirabeauty.com/search?q=Huda%20Beauty%20Nude%20Obsessions%20Eyeshadow%20Palette%20-%20Medium",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:22:02.013017+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:47.945585+00:00"
         }
       ],
       "nykaa": {
@@ -1669,8 +1725,8 @@
         "resolvedUrl": "https://www.nykaa.com/huda-beauty-nude-obsessions-mini-eyeshadow-palette/p/692792?productId=692792&pps=1&skuId=692790",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:21:59.831133+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:45.970212+00:00"
       },
       "tira": {
         "storeId": "tira",
@@ -1683,8 +1739,8 @@
         "resolvedUrl": "https://www.tirabeauty.com/search?q=Huda%20Beauty%20Nude%20Obsessions%20Eyeshadow%20Palette%20-%20Medium",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:22:02.013017+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:47.945585+00:00"
       }
     },
     "prod-21": {
@@ -1703,8 +1759,8 @@
           "resolvedUrl": "https://www.nykaa.com/simple-kind-to-skin-micellar-cleansing-water/p/947978?productId=947978&pps=1&skuId=390986",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:22:07.661105+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:49.916920+00:00"
         },
         {
           "storeId": "amazon",
@@ -1718,23 +1774,25 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:22:14.091406+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:51.497680+00:00",
           "status": "success"
         },
         {
           "storeId": "purplle",
           "storeName": "Purplle",
-          "price": 410.0,
-          "originalPrice": 450.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.purplle.com/search?q=Simple%20Kind%20to%20Skin%20Micellar%20Cleansing%20Water",
-          "resolvedUrl": "https://www.purplle.com/search?q=Simple%20Kind%20to%20Skin%20Micellar%20Cleansing%20Water",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:22:25.731194+00:00"
+          "price": 284.0,
+          "originalPrice": null,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.purplle.com/simple-kind-to-skin-moisturising-facial-wash-reduces-dryness-with-panthenol-for-dry-skin-100-ml",
+          "resolvedUrl": "https://www.purplle.com/simple-kind-to-skin-moisturising-facial-wash-reduces-dryness-with-panthenol-for-dry-skin-100-ml",
+          "sourceType": "live",
+          "evidence": "brand_page_jsonld",
+          "layer": "A2b",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T20:59:57.094938+00:00",
+          "status": "success"
         }
       ],
       "nykaa": {
@@ -1748,8 +1806,8 @@
         "resolvedUrl": "https://www.nykaa.com/simple-kind-to-skin-micellar-cleansing-water/p/947978?productId=947978&pps=1&skuId=390986",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:22:07.661105+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:49.916920+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -1763,23 +1821,25 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:22:14.091406+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:51.497680+00:00",
         "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
         "storeName": "Purplle",
-        "price": 410.0,
-        "originalPrice": 450.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.purplle.com/search?q=Simple%20Kind%20to%20Skin%20Micellar%20Cleansing%20Water",
-        "resolvedUrl": "https://www.purplle.com/search?q=Simple%20Kind%20to%20Skin%20Micellar%20Cleansing%20Water",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:22:25.731194+00:00"
+        "price": 284.0,
+        "originalPrice": null,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.purplle.com/simple-kind-to-skin-moisturising-facial-wash-reduces-dryness-with-panthenol-for-dry-skin-100-ml",
+        "resolvedUrl": "https://www.purplle.com/simple-kind-to-skin-moisturising-facial-wash-reduces-dryness-with-panthenol-for-dry-skin-100-ml",
+        "sourceType": "live",
+        "evidence": "brand_page_jsonld",
+        "layer": "A2b",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T20:59:57.094938+00:00",
+        "status": "success"
       }
     },
     "prod-22": {
@@ -1790,16 +1850,18 @@
         {
           "storeId": "amazon",
           "storeName": "Amazon India",
-          "price": 569.0,
-          "originalPrice": 599.0,
+          "price": 275.0,
+          "originalPrice": 550.0,
           "inStock": false,
           "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.amazon.in/s?k=Minimalist%20Maleic%20Bond%20Repair%20Complex%205%25%20Hair%20Serum",
-          "resolvedUrl": "https://www.amazon.in/s?k=Minimalist%20Maleic%20Bond%20Repair%20Complex%205%25%20Hair%20Serum",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:22:42.465790+00:00"
+          "purchaseUrl": "https://www.amazon.in/dp/B0HSY8BLPH",
+          "resolvedUrl": "https://www.amazon.in/dp/B0HSY8BLPH",
+          "sourceType": "live",
+          "evidence": "playwright",
+          "layer": "B",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T21:00:12.833463+00:00",
+          "status": "success"
         },
         {
           "storeId": "nykaa",
@@ -1812,8 +1874,8 @@
           "resolvedUrl": "https://www.nykaa.com/minimalist-hair-repair-complex-5percent-serum/p/10039736?productId=10039736&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:22:48.331846+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T21:00:16.302419+00:00"
         },
         {
           "storeId": "purplle",
@@ -1826,23 +1888,25 @@
           "resolvedUrl": "https://www.purplle.com/search?q=Minimalist%20Maleic%20Bond%20Repair%20Complex%205%25%20Hair%20Serum",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:23:02.077824+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T21:00:24.343084+00:00"
         }
       ],
       "amazon": {
         "storeId": "amazon",
         "storeName": "Amazon India",
-        "price": 569.0,
-        "originalPrice": 599.0,
+        "price": 275.0,
+        "originalPrice": 550.0,
         "inStock": false,
         "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.amazon.in/s?k=Minimalist%20Maleic%20Bond%20Repair%20Complex%205%25%20Hair%20Serum",
-        "resolvedUrl": "https://www.amazon.in/s?k=Minimalist%20Maleic%20Bond%20Repair%20Complex%205%25%20Hair%20Serum",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:22:42.465790+00:00"
+        "purchaseUrl": "https://www.amazon.in/dp/B0HSY8BLPH",
+        "resolvedUrl": "https://www.amazon.in/dp/B0HSY8BLPH",
+        "sourceType": "live",
+        "evidence": "playwright",
+        "layer": "B",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T21:00:12.833463+00:00",
+        "status": "success"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1855,8 +1919,8 @@
         "resolvedUrl": "https://www.nykaa.com/minimalist-hair-repair-complex-5percent-serum/p/10039736?productId=10039736&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:22:48.331846+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T21:00:16.302419+00:00"
       },
       "purplle": {
         "storeId": "purplle",
@@ -1869,8 +1933,8 @@
         "resolvedUrl": "https://www.purplle.com/search?q=Minimalist%20Maleic%20Bond%20Repair%20Complex%205%25%20Hair%20Serum",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:23:02.077824+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T21:00:24.343084+00:00"
       }
     },
     "prod-23": {
@@ -1889,8 +1953,8 @@
           "resolvedUrl": "https://www.nykaa.com/chemist-at-play-exfoliating-body-wash/p/5597634?productId=5597634&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:23:07.930314+00:00"
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T21:00:26.313894+00:00"
         },
         {
           "storeId": "amazon",
@@ -1904,23 +1968,25 @@
           "sourceType": "live",
           "evidence": "search_cards",
           "layer": "A1",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:23:13.148684+00:00",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T21:00:29.707539+00:00",
           "status": "success"
         },
         {
           "storeId": "purplle",
           "storeName": "Purplle",
-          "price": 429.0,
-          "originalPrice": 499.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.purplle.com/search?q=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides",
-          "resolvedUrl": "https://www.purplle.com/search?q=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "13 Dec 2026, 07:46 PM IST",
-          "checkedAt": "2026-12-13T14:23:18.065086+00:00"
+          "price": 369.0,
+          "originalPrice": null,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "purchaseUrl": "https://www.purplle.com/chemist-at-play-exfoliating-body-wash-with-ceramides-2-percentage-lactic-acid-2-percentage-zemea-0-5-percentage-vitamin-e-for-rough-bumpy-skin-gently-exfoliates-and-makes-the-skin-smooth-236-ml",
+          "resolvedUrl": "https://www.purplle.com/chemist-at-play-exfoliating-body-wash-with-ceramides-2-percentage-lactic-acid-2-percentage-zemea-0-5-percentage-vitamin-e-for-rough-bumpy-skin-gently-exfoliates-and-makes-the-skin-smooth-236-ml",
+          "sourceType": "live",
+          "evidence": "brand_page_jsonld",
+          "layer": "A2b",
+          "lastChecked": "14 Dec 2026, 02:25 AM IST",
+          "checkedAt": "2026-12-13T21:00:39.469021+00:00",
+          "status": "success"
         }
       ],
       "nykaa": {
@@ -1934,8 +2000,8 @@
         "resolvedUrl": "https://www.nykaa.com/chemist-at-play-exfoliating-body-wash/p/5597634?productId=5597634&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:23:07.930314+00:00"
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T21:00:26.313894+00:00"
       },
       "amazon": {
         "storeId": "amazon",
@@ -1949,23 +2015,25 @@
         "sourceType": "live",
         "evidence": "search_cards",
         "layer": "A1",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:23:13.148684+00:00",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T21:00:29.707539+00:00",
         "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
         "storeName": "Purplle",
-        "price": 429.0,
-        "originalPrice": 499.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.purplle.com/search?q=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides",
-        "resolvedUrl": "https://www.purplle.com/search?q=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "13 Dec 2026, 07:46 PM IST",
-        "checkedAt": "2026-12-13T14:23:18.065086+00:00"
+        "price": 369.0,
+        "originalPrice": null,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "purchaseUrl": "https://www.purplle.com/chemist-at-play-exfoliating-body-wash-with-ceramides-2-percentage-lactic-acid-2-percentage-zemea-0-5-percentage-vitamin-e-for-rough-bumpy-skin-gently-exfoliates-and-makes-the-skin-smooth-236-ml",
+        "resolvedUrl": "https://www.purplle.com/chemist-at-play-exfoliating-body-wash-with-ceramides-2-percentage-lactic-acid-2-percentage-zemea-0-5-percentage-vitamin-e-for-rough-bumpy-skin-gently-exfoliates-and-makes-the-skin-smooth-236-ml",
+        "sourceType": "live",
+        "evidence": "brand_page_jsonld",
+        "layer": "A2b",
+        "lastChecked": "14 Dec 2026, 02:25 AM IST",
+        "checkedAt": "2026-12-13T21:00:39.469021+00:00",
+        "status": "success"
       }
     }
   }
