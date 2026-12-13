@@ -95,6 +95,13 @@ BRAND_STORE_URLS = {
     "loreal.com": "https://www.loreal.com/en-in/",
     "lakme.com": "https://www.lakme.com",
     "maybelline.com": "https://www.maybelline.com/en-in",
+    # Round 2 (verified live Dec 2026): public Shopify feeds, INR pricing.
+    # Excluded after probing: COSRX (cosrx.com), Rare Beauty, Huda Beauty —
+    # feeds price in USD with no provable INR currency, so labelling those
+    # numbers as INR would invent a price. Clinique/MAC global feeds carry
+    # no exact catalogue match in the first 1000 products.
+    "swissbeauty.in": "https://www.swissbeauty.in",
+    "kaybeauty.com": "https://www.kaybeauty.com",
 }
 
 # Import curl_cffi with graceful requests fallback
@@ -401,14 +408,14 @@ def availability_label(value: Any) -> str:
 
 def product_title_matches(expected: str, candidate: str, minimum_ratio: float = 0.55) -> bool:
     """Conservative title check to avoid attaching another product's price to a curated item."""
-    stop_words = {"for", "with", "and", "the", "new", "from", "pack", "ml", "gm", "g", "of"}
+    stop_words = {"for", "with", "and", "the", "new", "from", "pack", "ml", "gm", "g", "of", "shades", "shade"}
     expected_tokens = {
         token for token in re.findall(r"[a-z0-9]+", expected.lower())
-        if len(token) > 1 and token not in stop_words
+        if len(token) > 1 and token not in stop_words and not token.isdigit() and not re.fullmatch(r"\d+(ml|g|gm|kg|ltr|oz)", token)
     }
     candidate_tokens = {
         token for token in re.findall(r"[a-z0-9]+", candidate.lower())
-        if len(token) > 1 and token not in stop_words
+        if len(token) > 1 and token not in stop_words and not token.isdigit() and not re.fullmatch(r"\d+(ml|g|gm|kg|ltr|oz)", token)
     }
     if not expected_tokens or not candidate_tokens:
         return False
@@ -470,6 +477,8 @@ def brand_store_match_key(brand: str) -> Optional[str]:
         "maybelline": "maybelline.com",
         "loreal": "loreal.com",
         "lorealparis": "loreal.com",
+        "swissbeauty": "swissbeauty.in",
+        "kaybeauty": "kaybeauty.com",
     }
     if normalized in aliases:
         return aliases[normalized]
@@ -503,18 +512,29 @@ def scrape_brand_store_shopify(
     expected_title = f"{brand} {product_name}".strip()
 
     def _title_overlap(candidate: str) -> float:
-        stop_words = {"for", "with", "and", "the", "new", "from", "pack", "ml", "gm", "g", "of"}
+        stop_words = {"for", "with", "and", "the", "new", "from", "pack", "ml", "gm", "g", "of", "shades", "shade"}
         expected_tokens = {
             t for t in re.findall(r"[a-z0-9]+", expected_title.lower())
-            if len(t) > 1 and t not in stop_words
+            if len(t) > 1 and t not in stop_words and not t.isdigit() and not re.fullmatch(r"\d+(ml|g|gm|kg|ltr|oz)", t)
         }
         candidate_tokens = {
             t for t in re.findall(r"[a-z0-9]+", (candidate or "").lower())
-            if len(t) > 1 and t not in stop_words
+            if len(t) > 1 and t not in stop_words and not t.isdigit() and not re.fullmatch(r"\d+(ml|g|gm|kg|ltr|oz)", t)
         }
         if not expected_tokens or not candidate_tokens:
             return 0.0
-        score = len(expected_tokens & candidate_tokens) / len(expected_tokens)
+        # Brand tokens (e.g. "swiss beauty") occur in sibling titles too and
+        # inflate their score; score on product tokens only so the exact
+        # product beats a same-brand sibling.
+        brand_tokens = {
+            t for t in re.findall(r"[a-z0-9]+", (brand or "").lower())
+            if len(t) > 1 and t not in stop_words
+        }
+        scored_expected = expected_tokens - brand_tokens
+        scored_candidate = candidate_tokens - brand_tokens
+        if not scored_expected or not scored_candidate:
+            scored_expected, scored_candidate = expected_tokens, candidate_tokens
+        score = len(scored_expected & scored_candidate) / len(scored_expected)
         # Format mismatch (e.g. candidate is a "spray" while the catalogue
         # item is a face sunscreen): penalize format tokens the candidate
         # carries that the expected title does not.
@@ -522,7 +542,7 @@ def scrape_brand_store_shopify(
             "spray", "foam", "gel", "cream", "lotion", "serum", "oil", "mask",
             "cleanser", "wash", "scrub", "toner", "mist", "stick", "balm",
         }
-        score -= 0.15 * len((candidate_tokens & format_tokens) - expected_tokens)
+        score -= 0.30 * len((candidate_tokens & format_tokens) - expected_tokens)
         return score
 
     def _is_gift_clone(product: Dict[str, Any]) -> bool:
@@ -531,6 +551,23 @@ def scrape_brand_store_shopify(
         blob = f"{product.get('handle', '')} {product.get('title', '')}".lower()
         markers = ("clone", "freegift", "free-gift", "free_gift", "-gift", "sample", "tester")
         return any(marker in blob for marker in markers) and "gift" not in expected_title.lower()
+
+    def _is_bundle_or_mini(product_title: str, variant_title: str) -> bool:
+        # Round 2 fix: duo/trio/combo/routine/set listings and mini/travel
+        # variants are different SKUs from the single catalogue product.
+        # (Live evidence: Minimalist "5% Hair Serum & Shampoo Duo" ₹944 was
+        # returned for the single "5% Hair Serum" ₹449; Derma Co 10g mini
+        # ₹99 for a size-less catalogue sunscreen.)
+        # shortcut: keyword guard, not a full SKU model; upgrade when a
+        # catalogue size/quantity field exists.
+        expected_l = expected_title.lower()
+        blob = f"{product_title} {variant_title}".lower()
+        bundle_markers = ("duo", "trio", "combo", "routine", "bundle", "pack of", "set of")
+        if any(m in blob for m in bundle_markers) and not any(m in expected_l for m in bundle_markers):
+            return True
+        if "mini" in (variant_title or "").lower() and "mini" not in expected_l:
+            return True
+        return False
 
     def _variant_offer(product: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         title = product.get("title", "")
@@ -551,6 +588,8 @@ def scrape_brand_store_shopify(
             if any(m in lowered for m in ("free gift", "freegift", "clone", "sample", "tester")) and "gift" not in expected_title.lower():
                 return None
             combined = f"{title} {variant_title}".strip()
+            if _is_bundle_or_mini(title, variant_title):
+                return None
             if not variant_size_matches(expected_title, combined):
                 return None
             price = parse_numeric_price(variant.get("price"))

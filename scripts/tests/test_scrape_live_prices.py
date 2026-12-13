@@ -168,6 +168,8 @@ class ScraperPolicyTests(unittest.TestCase):
         self.assertEqual(brand_store_match_key("Minimalist"), "beminimalist.co")
         self.assertEqual(brand_store_match_key("Mamaearth"), "mamaearth.in")
         self.assertEqual(brand_store_match_key("Plum"), "plumgoodness.com")
+        self.assertEqual(brand_store_match_key("Swiss Beauty"), "swissbeauty.in")
+        self.assertEqual(brand_store_match_key("Kay Beauty"), "kaybeauty.com")
         self.assertIsNone(brand_store_match_key("Some Unknown Brand"))
         self.assertIsNone(brand_store_match_key(""))
 
@@ -376,6 +378,45 @@ class ScraperPolicyTests(unittest.TestCase):
         self.assertTrue(
             slp.product_title_matches(expected, f"{best['brand']} {best['productName']}")
         )
+
+    def test_shopify_layer_c_rejects_bundle_sibling(self):
+        # Round 2 regression (live): Minimalist duo bundle listed before the
+        # single serum must not win; exact single product must be returned.
+        feed = {"products": [
+            {"title": "Maleic Bond Repair Complex Hair Serum & Shampoo Duo",
+             "handle": "maleic-duo",
+             "variants": [{"title": "Default Title", "price": "944.00", "compare_at_price": "1049.00", "available": True}]},
+            {"title": "Maleic Bond Repair Complex 5% Hair Serum",
+             "handle": "maleic-serum",
+             "variants": [
+                 {"title": "50ml", "price": "449.00", "compare_at_price": "499.00", "available": True},
+                 {"title": "10ml Mini", "price": "179.00", "compare_at_price": "199.00", "available": True},
+             ]},
+        ]}
+        client = ScraperClient(timeout=2)
+        client.session = FakeSession(FakeResponse(200, json_data=feed))
+        result = scrape_brand_store_shopify(client, "Minimalist", "Maleic Bond Repair Complex 5% Hair Serum")
+        self.assertIsNotNone(result)
+        self.assertEqual(result["price"], 449)
+        self.assertIn("maleic-serum", result["brandStoreUrl"])
+        # Bundle-only feed -> None, never the bundle price.
+        feed2 = {"products": [feed["products"][0]]}
+        client2 = ScraperClient(timeout=2)
+        client2.session = FakeSession(FakeResponse(200, json_data=feed2))
+        self.assertIsNone(scrape_brand_store_shopify(client2, "Minimalist", "Maleic Bond Repair Complex 5% Hair Serum"))
+
+    def test_shopify_layer_c_swiss_beauty_exact(self):
+        feed = {"products": [{
+            "title": "Ultra Blush Palette",
+            "handle": "ultra-blush-palette",
+            "variants": [{"title": "Multi-Color-01", "price": "599.00", "compare_at_price": "699.00", "available": True}],
+        }]}
+        client = ScraperClient(timeout=2)
+        client.session = FakeSession(FakeResponse(200, json_data=feed))
+        result = scrape_brand_store_shopify(client, "Swiss Beauty", "Ultra Blush Palette - 8 Shades")
+        self.assertIsNotNone(result)
+        self.assertEqual(result["price"], 599)
+        self.assertEqual(result["evidence"], "brand_store_shopify")
 
     def test_shopify_layer_c_graceful_degradation(self):
         # Non-200s and malformed JSON must degrade to None, never raise.
