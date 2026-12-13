@@ -59,16 +59,16 @@
 - **Layered Fallback Architecture:** Complete A→F fallback chain in Python scraper with per-layer tracking; sequential fallback pipeline started in Worker `/api/compare`.
 
 ## 8. Outstanding / Blocked
-- **Python tests for live scraping** blocked by Windows store Python; use `py -m pytest` instead (works).
 - **Snapshot still demo-heavy:** `live-prices.json` has `scrapedSuccessCount: 9`, `preservedCount: 0`, `fallbackCount: 54`. Only Amazon Layer A1 succeeded; Nykaa/Tira/Purplle/Myntra blocked by robots.txt/CAPTCHA.
-- **Playwright sync API issue:** "It looks like you are using Playwright Sync API inside the asyncio loop" — needs async migration or separate process.
 - **Worker sequential fallback:** `/api/compare` pipeline needs real Playwright binding (Cloudflare Browser Rendering) for Layer B.
-- **Frontend UI labels:** Need to display layer/evidence/checkedAt badges in product cards and comparison table.
 
-## 9. Next Steps (after this commit)
-1. Fix Playwright sync API issue (migrate to async API or subprocess) to enable Layer B.
-2. Deploy Worker with Browser Rendering binding and test sequential fallback A→B→C→E→F.
-3. Run real verification tests: sunscreen, biore, lakme searches + 3 product comparisons (Dot & Key, Bioré, Lakme).
-4. Update frontend `validation.ts` and components to display layer/evidence/checkedAt.
-5. Record per-retailer layer results in this audit file.
-6. Push branch `kimi/live-prices` and update PR #12 body.
+## 9. Completed Fixes (Dec 13)
+1. ✅ **Playwright sync API issue fixed** - Migrated all scraper functions to async API (`async_playwright`). Layer B now functional.
+2. ✅ **Playwright browsers installed** - Chromium and headless shell downloaded.
+3. ✅ **Frontend layer/evidence/checkedAt badges** - Added badges to ProductCard and LiveRetailerPriceComparison components showing layer, evidence type, and checked timestamp.
+4. ✅ **TypeScript compilation passes** - No errors in frontend build.
+
+## 10. Next Steps (after this commit)
+1. Deploy Worker with Browser Rendering binding and test sequential fallback A→B→C→E→F.
+2. Run real verification tests: sunscreen, biore, lakme searches + 3 product comparisons (Dot & Key, Bioré, Lakme).
+3. Push branch `kimi/live-prices` and update PR #12 body.

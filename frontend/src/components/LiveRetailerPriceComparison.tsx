@@ -9,6 +9,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Store,
+  Shield,
 } from 'lucide-react';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { getProductObservations } from '../lib/db';
@@ -505,6 +506,24 @@ export function LiveRetailerPriceComparison({
                   <span className="rounded-full border border-watermelon-200/80 bg-cream px-2.5 py-0.5 text-[10px] font-semibold text-forest-800">
                     {sourceInfo.label}
                   </span>
+                  {offer.layer && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                      Layer {offer.layer}
+                    </span>
+                  )}
+                  {offer.evidence && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold">
+                      <Shield className="w-3 h-3" />
+                      {offer.evidence}
+                    </span>
+                  )}
+                  {offer.checkedAt && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                      <Clock className="w-3 h-3" />
+                      {formatObservationDate(offer.checkedAt)}
+                    </span>
+                  )}
                   <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${offer.matchClassification === 'verified_match' && isDirect ? 'bg-lime-100 text-forest-800' : 'bg-watermelon-50 text-watermelon-700'}`}>
                     {offer.matchClassification === 'verified_match' && isDirect ? 'Exact variant match' : 'Possible match — check variant'}
                   </span>

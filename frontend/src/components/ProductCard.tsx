@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Heart, Star, Sparkles, Scale, Info, Bell, Crown } from 'lucide-react';
+import { Heart, Star, Sparkles, Scale, Info, Bell, Crown, Shield, Clock } from 'lucide-react';
 import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
 import { ThreeDTilt } from './ThreeDTilt';
@@ -271,6 +271,30 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 </span>
               </span>
               <span className="text-sage-700 font-medium">{shippingLabel}</span>
+            </div>
+          )}
+
+          {/* Layer, evidence, and checkedAt badges */}
+          {lowestOffer && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {lowestOffer.layer && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                  Layer {lowestOffer.layer}
+                </span>
+              )}
+              {lowestOffer.evidence && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold">
+                  <Shield className="w-3 h-3" />
+                  {lowestOffer.evidence}
+                </span>
+              )}
+              {lowestOffer.checkedAt && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                  <Clock className="w-3 h-3" />
+                  {formatObservationDate(lowestOffer.checkedAt)}
+                </span>
+              )}
             </div>
           )}
 

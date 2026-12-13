@@ -22,6 +22,7 @@ Automated Live Retailer Price Scraper for PriceWise AI Beauty.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -106,11 +107,11 @@ except ImportError:
     HAS_CURL_CFFI = False
     logger.warning("curl_cffi unavailable; falling back to standard requests.")
 
-# Import Playwright with graceful fallback
+# Import Playwright with graceful fallback (async API to avoid sync-in-asyncio issues)
 try:
-    from playwright.sync_api import sync_playwright, Browser, BrowserContext, Page, TimeoutError as PlaywrightTimeoutError
+    from playwright.async_api import async_playwright, Browser, BrowserContext, Page, TimeoutError as PlaywrightTimeoutError
     HAS_PLAYWRIGHT = True
-    logger.info("Playwright sync_api available for headless Chromium browser scraping.")
+    logger.info("Playwright async_api available for headless Chromium browser scraping.")
 except ImportError:
     HAS_PLAYWRIGHT = False
     logger.info("Playwright not installed; headless browser mode disabled (HTTP mode only).")
@@ -282,7 +283,7 @@ class ScraperClient:
 
 
 class PlaywrightBrowserManager:
-    """Manages headless Chromium browser instance with Indian locale & timezone."""
+    """Manages headless Chromium browser instance with Indian locale & timezone (async API)."""
 
     def __init__(self, client: ScraperClient):
         self.client = client
@@ -290,13 +291,13 @@ class PlaywrightBrowserManager:
         self._browser = None
         self._context = None
 
-    def get_context(self) -> Optional[BrowserContext]:
+    async def get_context(self) -> Optional[BrowserContext]:
         if not HAS_PLAYWRIGHT:
             return None
         if self._context is None:
             try:
-                self._pw = sync_playwright().start()
-                self._browser = self._pw.chromium.launch(
+                self._pw = await async_playwright().start()
+                self._browser = await self._pw.chromium.launch(
                     headless=True,
                     args=[
                         "--no-sandbox",
@@ -304,7 +305,7 @@ class PlaywrightBrowserManager:
                         "--disable-dev-shm-usage",
                     ],
                 )
-                self._context = self._browser.new_context(
+                self._context = await self._browser.new_context(
                     user_agent=SCRAPER_USER_AGENT,
                     locale="en-IN",
                     timezone_id="Asia/Kolkata",
@@ -313,37 +314,37 @@ class PlaywrightBrowserManager:
                     permissions=["geolocation"],
                 )
                 # Honor robots.txt for every browser request; do not evade retailer access controls.
-                def handle_route(route):
+                async def handle_route(route):
                     request_url = route.request.url
                     if request_url.startswith(("data:", "blob:", "about:")):
-                        route.continue_()
+                        await route.continue_()
                     elif self.client.can_fetch(request_url):
-                        route.continue_()
+                        await route.continue_()
                     else:
-                        route.abort()
-                self._context.route("**/*", handle_route)
+                        await route.abort()
+                await self._context.route("**/*", handle_route)
             except Exception as e:
                 logger.warning("Could not launch Playwright Chromium: %s", e)
                 return None
         return self._context
 
-    def new_page(self) -> Optional[Page]:
-        ctx = self.get_context()
+    async def new_page(self) -> Optional[Page]:
+        ctx = await self.get_context()
         if ctx:
             try:
-                return ctx.new_page()
+                return await ctx.new_page()
             except Exception as e:
                 logger.warning("Could not create Playwright page: %s", e)
         return None
 
-    def close(self):
+    async def close(self):
         try:
             if self._context:
-                self._context.close()
+                await self._context.close()
             if self._browser:
-                self._browser.close()
+                await self._browser.close()
             if self._pw:
-                self._pw.stop()
+                await self._pw.stop()
         except Exception:
             pass
 
@@ -531,7 +532,7 @@ def resolve_via_search_engine(
 # Retailer-Specific Scrapers with Playwright Headless Chromium Fallback
 # ==============================================================================
 
-def scrape_nykaa(
+async def scrape_nykaa(
     client: ScraperClient,
     browser_mgr: PlaywrightBrowserManager,
     purchase_url: str,
@@ -598,13 +599,13 @@ def scrape_nykaa(
         return {**api_result, "layer": "A4"}, direct_url
 
     # ===================== LAYER B: Headless Browser (Playwright) =====================
-    page = browser_mgr.new_page()
+    page = await browser_mgr.new_page()
     if page:
         try:
-            page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
-            page.wait_for_timeout(2000)
+            await page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
+            await page.wait_for_timeout(2000)
 
-            eval_result = page.evaluate("""() => {
+            eval_result = await page.evaluate("""() => {
                 const priceEl = document.querySelector('span.css-1jczs19, [data-testid="pdp-price"], .post-discount-price, span[class*="price"]');
                 const mrpEl = document.querySelector('span.css-u05rr, span.css-175whwo, .cross-price, span[class*="mrp"]');
                 const priceText = priceEl ? priceEl.innerText : null;
@@ -638,7 +639,7 @@ def scrape_nykaa(
         except Exception as e:
             logger.debug("Playwright Nykaa error: %s", e)
         finally:
-            page.close()
+            await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
     brand_store_url = BRAND_STORE_URLS.get("dotandkey.com")
@@ -656,7 +657,7 @@ def scrape_nykaa(
     return None, direct_url
 
 
-def scrape_amazon(
+async def scrape_amazon(
     client: ScraperClient,
     browser_mgr: PlaywrightBrowserManager,
     purchase_url: str,
@@ -736,13 +737,13 @@ def scrape_amazon(
     # Layer A4: Amazon Product Advertising API not available, skip
 
     # ===================== LAYER B: Headless Browser (Playwright) =====================
-    page = browser_mgr.new_page()
+    page = await browser_mgr.new_page()
     if page:
         try:
-            page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
-            page.wait_for_timeout(2000)
+            await page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
+            await page.wait_for_timeout(2000)
 
-            eval_result = page.evaluate(r"""(expectedTitle) => {
+            eval_result = await page.evaluate(r"""(expectedTitle) => {
                 const normalize = value => (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
                 const expected = normalize(expectedTitle).split(/\s+/).filter(token => token.length > 1);
                 const cards = Array.from(document.querySelectorAll('div[data-component-type="s-search-result"]'));
@@ -805,7 +806,7 @@ def scrape_amazon(
         except Exception as e:
             logger.debug("Playwright Amazon error: %s", e)
         finally:
-            page.close()
+            await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
     # Check if brand has own store
@@ -824,7 +825,7 @@ def scrape_amazon(
     return None, direct_url
 
 
-def scrape_tira(
+async def scrape_tira(
     client: ScraperClient,
     browser_mgr: PlaywrightBrowserManager,
     purchase_url: str,
@@ -911,13 +912,13 @@ def scrape_tira(
     # Layer A4: Retailer search/suggest API (already covered in A1)
 
     # ===================== LAYER B: Headless Browser (Playwright) =====================
-    page = browser_mgr.new_page()
+    page = await browser_mgr.new_page()
     if page:
         try:
-            page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
-            page.wait_for_timeout(2000)
+            await page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
+            await page.wait_for_timeout(2000)
 
-            eval_result = page.evaluate("""() => {
+            eval_result = await page.evaluate("""() => {
                 const links = Array.from(document.querySelectorAll('a[href*="/product/"], a[href*="/p/"]'));
                 let resolved = null;
                 for (const link of links) {
@@ -956,7 +957,7 @@ def scrape_tira(
         except Exception as e:
             logger.debug("Playwright Tira error: %s", e)
         finally:
-            page.close()
+            await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
     for brand_domain, store_url in BRAND_STORE_URLS.items():
@@ -974,7 +975,7 @@ def scrape_tira(
     return None, direct_url
 
 
-def scrape_purplle(
+async def scrape_purplle(
     client: ScraperClient,
     browser_mgr: PlaywrightBrowserManager,
     purchase_url: str,
@@ -1040,14 +1041,14 @@ def scrape_purplle(
     # Layer A4: Retailer search/suggest API (already covered in A1)
 
     # ===================== LAYER B: Headless Browser (Playwright) =====================
-    page = browser_mgr.new_page()
+    page = await browser_mgr.new_page()
     if page:
         try:
             target = direct_url or f"https://www.purplle.com/search?q={urllib.parse.quote(query)}"
-            page.goto(target, wait_until="domcontentloaded", timeout=25000)
-            page.wait_for_timeout(2000)
+            await page.goto(target, wait_until="domcontentloaded", timeout=25000)
+            await page.wait_for_timeout(2000)
 
-            eval_result = page.evaluate("""() => {
+            eval_result = await page.evaluate("""() => {
                 let resolved = null;
                 const links = Array.from(document.querySelectorAll('a[href*="/product/"], a[href*="/p/"]'));
                 for (const a of links) {
@@ -1086,7 +1087,7 @@ def scrape_purplle(
         except Exception as e:
             logger.debug("Playwright Purplle error: %s", e)
         finally:
-            page.close()
+            await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
     for brand_domain, store_url in BRAND_STORE_URLS.items():
@@ -1104,7 +1105,7 @@ def scrape_purplle(
     return None, direct_url
 
 
-def scrape_myntra(
+async def scrape_myntra(
     client: ScraperClient,
     browser_mgr: PlaywrightBrowserManager,
     purchase_url: str,
@@ -1199,14 +1200,14 @@ def scrape_myntra(
             return {**structured, "layer": "A3"}, direct_url
 
     # ===================== LAYER B: Headless Browser (Playwright) =====================
-    page = browser_mgr.new_page()
+    page = await browser_mgr.new_page()
     if page:
         try:
             target = direct_url or f"https://www.myntra.com/search?q={urllib.parse.quote(query)}"
-            page.goto(target, wait_until="domcontentloaded", timeout=25000)
-            page.wait_for_timeout(2000)
+            await page.goto(target, wait_until="domcontentloaded", timeout=25000)
+            await page.wait_for_timeout(2000)
 
-            eval_result = page.evaluate("""() => {
+            eval_result = await page.evaluate("""() => {
                 if (window.__myx && window.__myx.pdpData) {
                     const p = window.__myx.pdpData.price || {};
                     return {
@@ -1244,7 +1245,7 @@ def scrape_myntra(
         except Exception as e:
             logger.debug("Playwright Myntra error: %s", e)
         finally:
-            page.close()
+            await page.close()
 
     # ===================== LAYER C: Brand's own store =====================
     for brand_domain, store_url in BRAND_STORE_URLS.items():
@@ -1510,7 +1511,7 @@ def load_previous_snapshot(snapshot_path: Path) -> Dict[str, Any]:
 # Main Orchestration Loop
 # ==============================================================================
 
-def main() -> None:
+async def main() -> None:
     logger.info("=== Starting PriceWise AI Automated Live Price Scraper ===")
 
     # 1. Load products and baseline catalogue
@@ -1571,15 +1572,15 @@ def main() -> None:
 
                 # Dispatch retailer-specific scraper with layered fallbacks
                 if store_id == "nykaa":
-                    scraped_data, direct_url = scrape_nykaa(client, browser_mgr, purchase_url, pname, pbrand)
+                    scraped_data, direct_url = await scrape_nykaa(client, browser_mgr, purchase_url, pname, pbrand)
                 elif store_id == "tira":
-                    scraped_data, direct_url = scrape_tira(client, browser_mgr, purchase_url, pname, pbrand)
+                    scraped_data, direct_url = await scrape_tira(client, browser_mgr, purchase_url, pname, pbrand)
                 elif store_id == "purplle":
-                    scraped_data, direct_url = scrape_purplle(client, browser_mgr, purchase_url, pname, pbrand)
+                    scraped_data, direct_url = await scrape_purplle(client, browser_mgr, purchase_url, pname, pbrand)
                 elif store_id == "amazon":
-                    scraped_data, direct_url = scrape_amazon(client, browser_mgr, purchase_url, pname, pbrand)
+                    scraped_data, direct_url = await scrape_amazon(client, browser_mgr, purchase_url, pname, pbrand)
                 elif store_id == "myntra":
-                    scraped_data, direct_url = scrape_myntra(client, browser_mgr, purchase_url, pname, pbrand)
+                    scraped_data, direct_url = await scrape_myntra(client, browser_mgr, purchase_url, pname, pbrand)
                 else:
                     resp = client.get(purchase_url)
                     if resp and resp.status_code == 200 and resp.text:
@@ -1666,7 +1667,7 @@ def main() -> None:
                 **prod_offers_map,
             }
     finally:
-        browser_mgr.close()
+        await browser_mgr.close()
 
     snapshot_output = {
         "updatedAt": updated_at_iso,
@@ -1720,4 +1721,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import asyncio
+    asyncio.run(main())
