@@ -28,7 +28,7 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
     );
 
     await waitFor(() => {
-      expect(screen.getAllByText(/No historical observations in the 90-day window/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/No historical observations in the 30-day window/i).length).toBeGreaterThanOrEqual(1);
     });
 
     render(
@@ -38,7 +38,7 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
     );
 
     await waitFor(() => {
-      expect(screen.getAllByText(/No historical observations in the 90-day window/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/No historical observations in the 30-day window/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -108,3 +108,4 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
     expect(screen.getByText('M1')).toBeInTheDocument();
   });
 });
+

@@ -34,6 +34,8 @@ htmlcov/
 playwright-report/
 test-results/
 blob-report/
+review-artifact/
+review-artifact.zip
 
 # Logs & Temporary Files
 *.log

@@ -68,22 +68,22 @@ test('ranks and deduplicates product search results', () => {
 
 test('normalizes retailer prices, keeps in-stock best deal, and computes savings', () => {
   const result = normalizeCompareResults([
-    { retailer: 'Nykaa', title: 'Item', imageUrl: null, price: 599, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/p/1', source: 'snapshot', updatedAt: '' },
-    { retailer: 'Tira Beauty', title: 'Item', imageUrl: null, price: 399, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.tirabeauty.com/product/1', source: 'live', updatedAt: '' },
-    { retailer: 'Purplle', title: 'Item', imageUrl: null, price: 0, mrp: null, discountPercent: 0, inStock: true, url: '', source: 'live', updatedAt: '' },
+    { retailer: 'Nykaa', title: 'Item', imageUrl: null, price: 599, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/p/1', source: 'snapshot', updatedAt: new Date().toISOString() },
+    { retailer: 'Tira Beauty', title: 'Item', imageUrl: null, price: 399, mrp: 799, discountPercent: 0, inStock: true, url: 'https://www.tirabeauty.com/product/1', source: 'live', evidence: 'retailer_api', updatedAt: new Date().toISOString() },
+    { retailer: 'Purplle', title: 'Item', imageUrl: null, price: 0, mrp: null, discountPercent: 0, inStock: true, url: '', source: 'live', updatedAt: new Date().toISOString() },
   ]);
   assert.equal(result.bestPrice, 399);
-  assert.equal(result.highestPrice, 599);
-  assert.equal(result.savings, 200);
+  assert.equal(result.highestPrice, 399);
+  assert.equal(result.savings, 0);
   assert.equal(result.results.length, 2);
   assert.equal(result.results[0].discountPercent, 50);
 });
 
 test('best price excludes possible snippet offers and wrong-size variants', () => {
   const result = normalizeCompareResults([
-    { retailer: 'Nykaa', title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', imageUrl: null, price: 399, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/dot-key/p/123', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
-    { retailer: 'Amazon India', title: 'Dot & Key Watermelon Sunscreen SPF 50', imageUrl: null, price: 299, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.amazon.in/dp/B09XYZ1234', source: 'live', evidence: 'search_snippet', brand: 'Dot & Key', updatedAt: '' },
-    { retailer: 'Purplle', title: 'Dot & Key Watermelon Sunscreen SPF 50 100 g', imageUrl: null, price: 249, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.purplle.com/product/dot-key-sunscreen-100-g', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '100 g', updatedAt: '' },
+    { retailer: 'Nykaa', title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', imageUrl: null, price: 399, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/dot-key/p/123', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: new Date().toISOString() },
+    { retailer: 'Amazon India', title: 'Dot & Key Watermelon Sunscreen SPF 50', imageUrl: null, price: 299, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.amazon.in/dp/B09XYZ1234', source: 'live', evidence: 'search_snippet', brand: 'Dot & Key', updatedAt: new Date().toISOString() },
+    { retailer: 'Purplle', title: 'Dot & Key Watermelon Sunscreen SPF 50 100 g', imageUrl: null, price: 249, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.purplle.com/product/dot-key-sunscreen-100-g', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '100 g', updatedAt: new Date().toISOString() },
   ], 'Dot & Key Watermelon Sunscreen', { brand: 'Dot & Key', variant: '50 g' });
   assert.equal(result.bestPrice, 399);
   assert.equal(result.results.find((offer) => offer.retailer === 'Amazon India')?.matchClassification, 'possible_match');
@@ -92,10 +92,10 @@ test('best price excludes possible snippet offers and wrong-size variants', () =
 
 test('best price excludes combo, cross-brand, and search-link offers', () => {
   const result = normalizeCompareResults([
-    { retailer: 'Myntra', title: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', imageUrl: null, price: 387, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.myntra.com/face-sunscreen/dot--key/21404558/buy', source: 'live', evidence: 'product_page', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
-    { retailer: 'Nykaa', title: 'Dot & Key Watermelon Sunscreen Combo Pack of 2 50 g', imageUrl: null, price: 299, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/dot-key-combo/p/456', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
-    { retailer: 'Tira Beauty', title: 'Minimalist Sunscreen SPF 50 50 g', imageUrl: null, price: 249, mrp: 545, discountPercent: 0, inStock: true, url: 'https://www.tirabeauty.com/product/minimalist-sunscreen-50-g', source: 'live', evidence: 'retailer_api', brand: 'Minimalist', variantDetected: '50 g', updatedAt: '' },
-    { retailer: 'Amazon India', title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', imageUrl: null, price: 199, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.amazon.in/s?k=Dot+Key+Sunscreen', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: '' },
+    { retailer: 'Myntra', title: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', imageUrl: null, price: 387, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.myntra.com/face-sunscreen/dot--key/21404558/buy', source: 'live', evidence: 'product_page', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: new Date().toISOString() },
+    { retailer: 'Nykaa', title: 'Dot & Key Watermelon Sunscreen Combo Pack of 2 50 g', imageUrl: null, price: 299, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.nykaa.com/dot-key-combo/p/456', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: new Date().toISOString() },
+    { retailer: 'Tira Beauty', title: 'Minimalist Sunscreen SPF 50 50 g', imageUrl: null, price: 249, mrp: 545, discountPercent: 0, inStock: true, url: 'https://www.tirabeauty.com/product/minimalist-sunscreen-50-g', source: 'live', evidence: 'retailer_api', brand: 'Minimalist', variantDetected: '50 g', updatedAt: new Date().toISOString() },
+    { retailer: 'Amazon India', title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', imageUrl: null, price: 199, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.amazon.in/s?k=Dot+Key+Sunscreen', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '50 g', updatedAt: new Date().toISOString() },
   ], 'Dot & Key Watermelon Sunscreen', { brand: 'Dot & Key', variant: '50 g' });
   assert.equal(result.bestPrice, 387);
   assert.equal(result.results.some((offer) => offer.retailer === 'Nykaa'), false);
@@ -228,4 +228,21 @@ test('matches Gemini grounding chunks by title/uri and unwraps vertexaisearch re
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('exact variants reject small quantity differences and missing stock is not in stock', async () => {
+  const { sizesAreCompatible } = await import('../src/index.ts');
+  assert.equal(sizesAreCompatible('50 g','55 g'),false);
+  assert.equal(sizesAreCompatible('50 g','50 gm'),true);
+  const meta=extractPublicProductMetadata('<script type="application/ld+json">{"@type":"Product","name":"Example Sunscreen 50 g","offers":{"price":"499","priceCurrency":"INR"}}</script>',parsePrice);
+  assert.equal(meta.inStock,false);
+});
+
+test('best price requires fresh product-page or retailer API evidence', () => {
+  const offer = {retailer:'Nykaa',title:'Sunscreen 50 g',imageUrl:null,price:399,mrp:499,discountPercent:20,inStock:true,url:'https://www.nykaa.com/sunscreen/p/123',source:'live',evidence:'retailer_api',updatedAt:new Date().toISOString()};
+  assert.equal(normalizeCompareResults([offer]).bestPrice,399);
+  for (const change of [{updatedAt:''},{updatedAt:'2020-01-01T00:00:00Z'},{source:'snapshot'},{evidence:'search_snippet'},{inStock:false}]) {
+    assert.equal(normalizeCompareResults([{...offer,...change}]).bestPrice,null);
+  }
+  assert.equal(rankSearchProducts([{id:'category',title:'Sunscreen',brand:'Buy',category:'skincare',productUrl:'https://www.flipkart.com/sunscreen/pr?sid=xrh',availableStores:[],offers:[]}],'sunscreen').length,0);
 });
