@@ -54,11 +54,53 @@ SNAPSHOT_FILE = REPO_ROOT / "frontend" / "public" / "data" / "live-prices.json"
 # IST timezone (UTC + 05:30)
 IST = timezone(timedelta(hours=5, minutes=30))
 
+# Rotating User-Agents for layered fallback (Layer A: Retry with different headers)
+USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+]
+_ua_index = 0
+def get_next_user_agent() -> str:
+    """Rotate through user agents for retry attempts."""
+    global _ua_index
+    ua = USER_AGENTS[_ua_index % len(USER_AGENTS)]
+    _ua_index += 1
+    return ua
+
+# Mobile site variants for Layer A fallback
+MOBILE_SITE_VARIANTS = {
+    "nykaa.com": ["https://m.nykaa.com", "https://www.nykaa.com"],
+    "amazon.in": ["https://www.amazon.in", "https://m.amazon.in"],
+    "tirabeauty.com": ["https://www.tirabeauty.com"],
+    "purplle.com": ["https://www.purplle.com"],
+    "myntra.com": ["https://www.myntra.com", "https://m.myntra.com"],
+    "flipkart.com": ["https://www.flipkart.com", "https://m.flipkart.com"],
+}
+
+# Brand's own store URLs for Layer C fallback (official sources)
+BRAND_STORE_URLS = {
+    "dotandkey.com": "https://www.dotandkey.com",
+    "beminimalist.co": "https://www.beminimalist.co",
+    "mamaearth.in": "https://www.mamaearth.in",
+    "plumgoodness.com": "https://www.plumgoodness.com",
+    "thedermaco.com": "https://www.thedermaco.com",
+    "aqualogica.in": "https://www.aqualogica.in",
+    "foxtale.in": "https://www.foxtale.in",
+    "cetaphil.in": "https://www.cetaphil.in",
+    "loreal.com": "https://www.loreal.com/en-in/",
+    "lakme.com": "https://www.lakme.com",
+    "maybelline.com": "https://www.maybelline.com/en-in",
+}
+
 # Import curl_cffi with graceful requests fallback
 try:
     from curl_cffi import requests as cffi_requests
     HAS_CURL_CFFI = True
-    logger.info("curl_cffi loaded as an HTTP transport; requests use the PriceWiseBot user agent.")
+    logger.info("curl_cffi loaded as an HTTP transport; requests use rotating user agents.")
 except ImportError:
     import requests as cffi_requests  # type: ignore
     HAS_CURL_CFFI = False
@@ -122,7 +164,7 @@ def robots_allows_path(robots_text: str, path_and_query: str, user_agent: str = 
 
 
 class ScraperClient:
-    """HTTP client that checks robots.txt before every external GET."""
+    """HTTP client that checks robots.txt before every external GET. Supports rotating User-Agents for retries."""
 
     def __init__(self, timeout: int = 15):
         self.timeout = timeout
@@ -133,6 +175,16 @@ class ScraperClient:
             "Accept-Language": "en-IN,en;q=0.9",
         })
         self._robots_cache: Dict[str, Tuple[float, Optional[str], bool]] = {}
+        self._ua_index = 0
+
+    def _get_headers(self, custom_ua: Optional[str] = None, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+        """Build headers with rotating UA if not provided."""
+        ua = custom_ua or USER_AGENTS[self._ua_index % len(USER_AGENTS)]
+        self._ua_index += 1
+        h = {"User-Agent": ua, "Accept-Language": "en-IN,en;q=0.9"}
+        if extra:
+            h.update(extra)
+        return h
 
     def can_fetch(self, url: str) -> bool:
         try:
@@ -154,7 +206,7 @@ class ScraperClient:
                 try:
                     response = self.session.get(
                         robots_url,
-                        headers={"User-Agent": SCRAPER_USER_AGENT, "Accept": "text/plain"},
+                        headers=self._get_headers(SCRAPER_USER_AGENT, {"Accept": "text/plain"}),
                         timeout=min(self.timeout, 5),
                     )
                     if response.status_code == 404:
@@ -186,14 +238,47 @@ class ScraperClient:
             logger.info("Robots.txt disallows or does not permit URL: %s", url[:140])
             return None
         kwargs.setdefault("timeout", self.timeout)
-        req_headers = {"User-Agent": SCRAPER_USER_AGENT, "Accept-Language": "en-IN,en;q=0.9"}
-        if headers:
-            req_headers.update(headers)
+        req_headers = self._get_headers(extra=headers)
         try:
             return self.session.get(url, headers=req_headers, **kwargs)
         except Exception as e:
             logger.debug("HTTP request failed for %s: %s", url[:80], e)
             return None
+
+    def get_with_retry(self, url: str, max_retries: int = 3, headers: Optional[Dict[str, str]] = None) -> Optional[Any]:
+        """Layer A: Retry with rotating User-Agents."""
+        last_error = None
+        for attempt in range(max_retries):
+            if not self.can_fetch(url):
+                logger.info("Robots.txt disallows URL on attempt %d: %s", attempt + 1, url[:140])
+                return None
+            kwargs = {"timeout": self.timeout}
+            req_headers = self._get_headers(extra=headers)
+            try:
+                resp = self.session.get(url, headers=req_headers, **kwargs)
+                if resp and resp.status_code == 200:
+                    return resp
+                last_error = f"HTTP {resp.status_code}" if resp else "No response"
+            except Exception as e:
+                last_error = str(e)
+            logger.debug("Retry %d/%d for %s: %s", attempt + 1, max_retries, url[:80], last_error)
+            time.sleep(0.5 * (attempt + 1))
+        logger.warning("All retries failed for %s: %s", url[:80], last_error)
+        return None
+
+    def get_mobile_variant(self, url: str, domain: str, headers: Optional[Dict[str, str]] = None) -> Optional[Any]:
+        """Layer A: Try mobile site variant."""
+        variants = MOBILE_SITE_VARIANTS.get(domain, [])
+        for variant_base in variants:
+            if variant_base in url:
+                continue
+            parsed = urllib.parse.urlparse(url)
+            mobile_url = parsed._replace(netloc=urllib.parse.urlparse(variant_base).netloc).geturl()
+            logger.info("Trying mobile variant: %s", mobile_url[:100])
+            resp = self.get(mobile_url, headers=headers)
+            if resp and resp.status_code == 200:
+                return resp
+        return None
 
 
 class PlaywrightBrowserManager:
@@ -455,61 +540,70 @@ def scrape_nykaa(
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     direct_url = purchase_url
     prod_id_match = re.search(r"productId=(\d+)", purchase_url) or re.search(r"/p/(\d+)", purchase_url)
+    domain = "nykaa.com"
 
+    # Resolve direct URL if needed
     if is_search_url(purchase_url) or "/p/" not in purchase_url:
-        resolved = resolve_via_search_engine(client, "nykaa.com", brand, product_name, "/p/")
+        resolved = resolve_via_search_engine(client, domain, brand, product_name, "/p/")
         if resolved:
             direct_url = resolved
             prod_id_match = re.search(r"productId=(\d+)", direct_url) or re.search(r"/p/(\d+)", direct_url)
 
-    # 1. Fast App API check
+    # ===================== LAYER A: Retry with rotating UAs + Mobile + APIs + Structured Data =====================
+    
+    # Layer A1: Fast App API check (retailer's own API)
     if prod_id_match:
         nykaa_id = prod_id_match.group(1)
         api_url = f"https://www.nykaa.com/app-api/index.php/products/details?product_id={nykaa_id}"
-        api_headers = {
-            "Accept": "application/json, text/plain, */*",
-            "User-Agent": SCRAPER_USER_AGENT,
-        }
-        resp = client.get(api_url, headers=api_headers)
-        if resp and resp.status_code == 200:
-            try:
-                data = resp.json()
-                product_info = data.get("response", {}).get("product", {}) if isinstance(data.get("response"), dict) else {}
-                if product_info:
-                    price = parse_numeric_price(
-                        product_info.get("offer_price")
-                        or product_info.get("final_price")
-                        or product_info.get("price")
-                    )
-                    mrp = parse_numeric_price(product_info.get("mrp") or product_info.get("price"))
-                    in_stock = parse_availability(product_info.get("in_stock"))
+        api_headers = {"Accept": "application/json, text/plain, */*", "Origin": "https://www.nykaa.com", "Referer": "https://www.nykaa.com/"}
+        for attempt in range(3):
+            resp = client.get_with_retry(api_url, max_retries=1, headers=api_headers)
+            if resp and resp.status_code == 200:
+                try:
+                    data = resp.json()
+                    product_info = data.get("response", {}).get("product", {}) if isinstance(data.get("response"), dict) else {}
+                    if product_info:
+                        price = parse_numeric_price(product_info.get("offer_price") or product_info.get("final_price") or product_info.get("price"))
+                        mrp = parse_numeric_price(product_info.get("mrp") or product_info.get("price"))
+                        in_stock = parse_availability(product_info.get("in_stock"))
+                        if price and price > 0:
+                            logger.info("  ✓ [nykaa] Layer A1 (API): ₹%s", price)
+                            return {"price": price, "originalPrice": mrp if (mrp and mrp >= price) else None, "inStock": in_stock is True, "stockStatus": availability_label(in_stock), "evidence": "retailer_api", "layer": "A1"}, direct_url
+                except Exception:
+                    pass
+            time.sleep(0.3)
 
-                    if price and price > 0:
-                        return {
-                            "price": price,
-                            "originalPrice": mrp if (mrp and mrp >= price) else None,
-                            "inStock": in_stock is True,
-                            "stockStatus": availability_label(in_stock),
-                        }, direct_url
-            except Exception:
-                pass
+    # Layer A2: Fast HTTP with rotating UA + JSON-LD/OpenGraph/Microdata
+    for attempt in range(3):
+        resp = client.get_with_retry(direct_url, max_retries=1)
+        if resp and resp.status_code == 200 and resp.text:
+            structured = extract_structured_data(resp.text)
+            if structured and structured.get("price"):
+                logger.info("  ✓ [nykaa] Layer A2 (HTTP+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+                return {**structured, "layer": "A2"}, direct_url
+        time.sleep(0.3)
 
-    # 2. Fast HTTP HTML parsing
-    resp = client.get(direct_url)
-    if resp and resp.status_code == 200 and resp.text:
-        soup = BeautifulSoup(resp.text, "html.parser")
-        ld_data = extract_schema_org_jsonld(soup)
-        if ld_data and ld_data.get("price"):
-            return ld_data, direct_url
+    # Layer A3: Mobile site variant
+    mobile_resp = client.get_mobile_variant(direct_url, domain)
+    if mobile_resp and mobile_resp.status_code == 200 and mobile_resp.text:
+        structured = extract_structured_data(mobile_resp.text)
+        if structured and structured.get("price"):
+            logger.info("  ✓ [nykaa] Layer A3 (Mobile+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+            return {**structured, "layer": "A3"}, direct_url
 
-    # 3. Playwright Headless Chromium Fallback
+    # Layer A4: Retailer search/suggest API
+    api_result = extract_retailer_api_price(client, domain, product_name, brand)
+    if api_result and api_result.get("price"):
+        logger.info("  ✓ [nykaa] Layer A4 (Search API): ₹%s", api_result["price"])
+        return {**api_result, "layer": "A4"}, direct_url
+
+    # ===================== LAYER B: Headless Browser (Playwright) =====================
     page = browser_mgr.new_page()
     if page:
         try:
-            page.goto(direct_url, wait_until="domcontentloaded", timeout=20000)
-            page.wait_for_timeout(1000)
+            page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2000)
 
-            # Check DOM price selectors
             eval_result = page.evaluate("""() => {
                 const priceEl = document.querySelector('span.css-1jczs19, [data-testid="pdp-price"], .post-discount-price, span[class*="price"]');
                 const mrpEl = document.querySelector('span.css-u05rr, span.css-175whwo, .cross-price, span[class*="mrp"]');
@@ -518,24 +612,47 @@ def scrape_nykaa(
                 const bodyText = document.body.innerText || '';
                 const outOfStock = /out of stock|sold out|currently unavailable/i.test(bodyText);
                 const inStock = /in stock|available now|add to bag|add to cart/i.test(bodyText) && !outOfStock;
-                return { priceText, mrpText, inStock, outOfStock };
+                const ldScripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
+                let ldPrice = null, ldMrp = null, ldAvail = null;
+                for (const s of ldScripts) {
+                    try { const d = JSON.parse(s.textContent); 
+                        if (d?.offers?.price) { ldPrice = d.offers.price; ldMrp = d.offers.highPrice; ldAvail = d.offers.availability; }
+                    } catch {}
+                }
+                return { priceText, mrpText, inStock, outOfStock, ldPrice, ldMrp, ldAvail };
             }""")
 
-            if eval_result and eval_result.get("priceText"):
-                p = parse_numeric_price(eval_result["priceText"])
+            if eval_result:
+                # Prefer JS-rendered DOM price, fallback to JSON-LD from rendered page
+                p = parse_numeric_price(eval_result.get("priceText"))
                 m = parse_numeric_price(eval_result.get("mrpText"))
+                if not p and eval_result.get("ldPrice"):
+                    p = parse_numeric_price(eval_result["ldPrice"])
+                if not m and eval_result.get("ldMrp"):
+                    m = parse_numeric_price(eval_result["ldMrp"])
+                in_stock = eval_result.get("inStock") is True or (eval_result.get("ldAvail") and "instock" in str(eval_result["ldAvail"]).lower())
+                
                 if p and p > 0:
-                    return {
-                        "price": p,
-                        "originalPrice": m if (m and m >= p) else None,
-                        "inStock": eval_result.get("inStock") is True,
-                        "stockStatus": "In Stock" if eval_result.get("inStock") is True else "Out of Stock" if eval_result.get("outOfStock") else "Availability unknown",
-                    }, direct_url
+                    logger.info("  ✓ [nykaa] Layer B (Playwright): ₹%s", p)
+                    return {"price": p, "originalPrice": m if (m and m >= p) else None, "inStock": in_stock, "stockStatus": "In Stock" if in_stock else "Out of Stock" if eval_result.get("outOfStock") else "Availability unknown", "evidence": "playwright", "layer": "B"}, direct_url
         except Exception as e:
             logger.debug("Playwright Nykaa error: %s", e)
         finally:
             page.close()
 
+    # ===================== LAYER C: Brand's own store =====================
+    brand_store_url = BRAND_STORE_URLS.get("dotandkey.com")
+    if brand_store_url:
+        # Try to find product on brand's own site
+        search_url = f"{brand_store_url}/search?q={urllib.parse.quote(product_name)}"
+        resp = client.get_with_retry(search_url)
+        if resp and resp.status_code == 200 and resp.text:
+            structured = extract_structured_data(resp.text)
+            if structured and structured.get("price") and product_title_matches(f"{brand} {product_name}", structured.get("title", "")):
+                logger.info("  ✓ [nykaa] Layer C (Brand Store): ₹%s", structured["price"])
+                return {**structured, "layer": "C"}, direct_url
+
+    logger.warning("  ✗ [nykaa] All layers failed for %s", product_name[:50])
     return None, direct_url
 
 
@@ -547,10 +664,15 @@ def scrape_amazon(
     brand: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     direct_url: Optional[str] = None
+    domain = "amazon.in"
+    expected_title = f"{brand} {product_name}".strip()
 
-    # 1. Fast HTTP search cards extraction
-    if is_search_url(purchase_url):
-        resp = client.get(purchase_url, headers={"Accept-Language": "en-IN,en;q=0.9"})
+    # ===================== LAYER A: Retry with rotating UAs + Mobile + APIs + Structured Data =====================
+    
+    # Layer A1: Fast HTTP search cards with rotating UA
+    search_url = purchase_url if is_search_url(purchase_url) else f"https://www.amazon.in/s?k={urllib.parse.quote(expected_title)}"
+    for attempt in range(3):
+        resp = client.get_with_retry(search_url, max_retries=1, headers={"Accept-Language": "en-IN,en;q=0.9"})
         if resp and resp.status_code == 200 and resp.text:
             soup = BeautifulSoup(resp.text, "html.parser")
             search_cards = soup.select('div[data-component-type="s-search-result"]')
@@ -561,7 +683,6 @@ def scrape_amazon(
 
                 title_elem = card.select_one("h2 a span, h2 span")
                 card_title = title_elem.get_text(" ", strip=True) if title_elem else ""
-                expected_title = f"{brand} {product_name}".strip()
                 if not product_title_matches(expected_title, card_title):
                     continue
 
@@ -582,21 +703,45 @@ def scrape_amazon(
                 mrp = parse_numeric_price(orig_elem.get_text(strip=True)) if orig_elem else None
 
                 if price and price > 0:
-                    return {
-                        "price": price,
-                        "originalPrice": mrp if (mrp and mrp >= price) else None,
-                        "inStock": False,
-                        "stockStatus": "Availability unknown",
-                    }, direct_url
+                    logger.info("  ✓ [amazon] Layer A1 (Search cards): ₹%s", price)
+                    return {"price": price, "originalPrice": mrp if (mrp and mrp >= price) else None, "inStock": False, "stockStatus": "Availability unknown", "evidence": "search_cards", "layer": "A1"}, direct_url
+        time.sleep(0.3)
 
-    # 2. Playwright Headless Chromium for Amazon Search & Card Resolution
+    # Layer A2: Direct product page with structured data extraction (JSON-LD/OpenGraph/Microdata)
+    if not direct_url:
+        direct_url = f"https://www.amazon.in/s?k={urllib.parse.quote(expected_title)}"
+    
+    # Try to find canonical product URL first
+    canonical_url = resolve_via_search_engine(client, domain, brand, product_name, "/dp/")
+    if canonical_url:
+        direct_url = canonical_url
+    
+    for attempt in range(3):
+        resp = client.get_with_retry(direct_url, max_retries=1)
+        if resp and resp.status_code == 200 and resp.text:
+            structured = extract_structured_data(resp.text)
+            if structured and structured.get("price"):
+                logger.info("  ✓ [amazon] Layer A2 (HTTP+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+                return {**structured, "layer": "A2"}, direct_url
+        time.sleep(0.3)
+
+    # Layer A3: Mobile site variant
+    mobile_resp = client.get_mobile_variant(direct_url, domain)
+    if mobile_resp and mobile_resp.status_code == 200 and mobile_resp.text:
+        structured = extract_structured_data(mobile_resp.text)
+        if structured and structured.get("price"):
+            logger.info("  ✓ [amazon] Layer A3 (Mobile+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+            return {**structured, "layer": "A3"}, direct_url
+
+    # Layer A4: Amazon Product Advertising API not available, skip
+
+    # ===================== LAYER B: Headless Browser (Playwright) =====================
     page = browser_mgr.new_page()
     if page:
         try:
-            page.goto(purchase_url, wait_until="domcontentloaded", timeout=20000)
-            page.wait_for_timeout(1000)
+            page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2000)
 
-            # Find first non-sponsored search result card
             eval_result = page.evaluate(r"""(expectedTitle) => {
                 const normalize = value => (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
                 const expected = normalize(expectedTitle).split(/\s+/).filter(token => token.length > 1);
@@ -620,38 +765,62 @@ def scrape_amazon(
                         const m = href.match(/\/dp\/[A-Z0-9]{10}/);
                         directUrl = m ? 'https://www.amazon.in' + m[0] : href;
                     }
-                    return {
-                        directUrl,
-                        priceText: whole ? whole.innerText : null,
-                        mrpText: orig ? orig.innerText : null
-                    };
+                    // Also check JSON-LD on search results page
+                    let ldPrice = null, ldMrp = null;
+                    const ldScripts = card.querySelectorAll('script[type="application/ld+json"]');
+                    for (const s of ldScripts) {
+                        try { const d = JSON.parse(s.textContent); 
+                            if (d?.offers?.price) { ldPrice = d.offers.price; ldMrp = d.offers.highPrice; }
+                        } catch {}
+                    }
+                    return { directUrl, priceText: whole ? whole.innerText : null, mrpText: orig ? orig.innerText : null, ldPrice, ldMrp };
                 }
-                return null;
-            }""", f"{brand} {product_name}".strip())
+                // Check for JSON-LD on product page
+                const ldScripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
+                let ldPrice = null, ldMrp = null, ldAvail = null;
+                for (const s of ldScripts) {
+                    try { const d = JSON.parse(s.textContent); 
+                        if (d?.offers?.price) { ldPrice = d.offers.price; ldMrp = d.offers.highPrice; ldAvail = d.offers.availability; }
+                    } catch {}
+                }
+                return { directUrl: window.location.href, ldPrice, ldMrp, ldAvail };
+            }""", expected_title)
 
             if eval_result:
                 if eval_result.get("directUrl"):
                     direct_url = eval_result["directUrl"]
-                if eval_result.get("priceText"):
-                    p = parse_numeric_price(eval_result["priceText"])
-                    m = parse_numeric_price(eval_result.get("mrpText"))
-                    if p and p > 0:
-                        return {
-                            "price": p,
-                            "originalPrice": m if (m and m >= p) else None,
-                            "inStock": False,
-                            "stockStatus": "Availability unknown",
-                        }, direct_url
-
+                
+                # Prefer rendered DOM price, fallback to JSON-LD
+                p = parse_numeric_price(eval_result.get("priceText"))
+                m = parse_numeric_price(eval_result.get("mrpText"))
+                if not p and eval_result.get("ldPrice"):
+                    p = parse_numeric_price(eval_result["ldPrice"])
+                if not m and eval_result.get("ldMrp"):
+                    m = parse_numeric_price(eval_result["ldMrp"])
+                in_stock = eval_result.get("ldAvail") and "instock" in str(eval_result["ldAvail"]).lower()
+                
+                if p and p > 0:
+                    logger.info("  ✓ [amazon] Layer B (Playwright): ₹%s", p)
+                    return {"price": p, "originalPrice": m if (m and m >= p) else None, "inStock": in_stock, "stockStatus": "In Stock" if in_stock else "Availability unknown", "evidence": "playwright", "layer": "B"}, direct_url
         except Exception as e:
             logger.debug("Playwright Amazon error: %s", e)
         finally:
             page.close()
 
-    # 3. Canonical Search-Engine Fallback
-    if not direct_url and (is_search_url(purchase_url) or "/dp/" not in purchase_url):
-        direct_url = resolve_via_search_engine(client, "amazon.in", brand, product_name, "/dp/")
+    # ===================== LAYER C: Brand's own store =====================
+    # Check if brand has own store
+    for brand_domain, store_url in BRAND_STORE_URLS.items():
+        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
+            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
+            resp = client.get_with_retry(search_url)
+            if resp and resp.status_code == 200 and resp.text:
+                structured = extract_structured_data(resp.text)
+                if structured and structured.get("price") and product_title_matches(f"{brand} {product_name}", structured.get("title", "")):
+                    logger.info("  ✓ [amazon] Layer C (Brand Store): ₹%s", structured["price"])
+                    return {**structured, "layer": "C"}, direct_url
+            break
 
+    logger.warning("  ✗ [amazon] All layers failed for %s", product_name[:50])
     return None, direct_url
 
 
@@ -663,6 +832,7 @@ def scrape_tira(
     brand: str,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     direct_url: Optional[str] = None
+    domain = "tirabeauty.com"
     query = ""
     parsed = urllib.parse.urlparse(purchase_url)
     qs = urllib.parse.parse_qs(parsed.query)
@@ -670,49 +840,82 @@ def scrape_tira(
         query = qs["q"][0]
     elif product_name:
         query = f"{brand} {product_name}".strip()
+    expected_title = f"{brand} {product_name}".strip()
 
-    # 1. Fast Tira Catalog API
+    # ===================== LAYER A: Retry with rotating UAs + Mobile + APIs + Structured Data =====================
+    
+    # Layer A1: Fast Tira Catalog API with retries
     if query:
         api_url = f"https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q={urllib.parse.quote(query)}&page_size=5"
-        api_headers = {
-            "Accept": "application/json, text/plain, */*",
-            "Origin": "https://www.tirabeauty.com",
-            "Referer": purchase_url,
-        }
-        resp = client.get(api_url, headers=api_headers)
+        api_headers = {"Accept": "application/json, text/plain, */*", "Origin": "https://www.tirabeauty.com", "Referer": "https://www.tirabeauty.com/"}
+        for attempt in range(3):
+            resp = client.get_with_retry(api_url, max_retries=1, headers=api_headers)
+            if resp and resp.status_code == 200:
+                try:
+                    data = resp.json()
+                    items = data.get("items", []) or data.get("products", [])
+                    if items and isinstance(items, list):
+                        for item in items:
+                            slug = item.get("slug")
+                            if slug:
+                                direct_url = f"https://www.tirabeauty.com/product/{slug}"
+                            item_name = item.get("name", "")
+                            if product_title_matches(expected_title, item_name):
+                                price_obj = item.get("price", {})
+                                eff = price_obj.get("effective", {})
+                                marked = price_obj.get("marked", {})
+                                eff_price = parse_numeric_price(eff.get("min") or eff.get("max") if isinstance(eff, dict) else eff)
+                                marked_price = parse_numeric_price(marked.get("min") or marked.get("max") if isinstance(marked, dict) else marked)
+                                in_stock = parse_availability(item.get("sellable", item.get("is_in_stock")))
+                                if eff_price and eff_price > 0:
+                                    logger.info("  ✓ [tira] Layer A1 (API): ₹%s", eff_price)
+                                    return {"price": eff_price, "originalPrice": marked_price if (marked_price and marked_price >= eff_price) else None, "inStock": in_stock is True, "stockStatus": availability_label(in_stock), "evidence": "retailer_api", "layer": "A1"}, direct_url
+                except Exception:
+                    pass
+            time.sleep(0.3)
+
+    # Layer A2: Direct product page with structured data (JSON-LD/OpenGraph/Microdata)
+    if not direct_url and query:
+        api_url = f"https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q={urllib.parse.quote(query)}&page_size=1"
+        api_headers = {"Accept": "application/json", "Origin": "https://www.tirabeauty.com", "Referer": "https://www.tirabeauty.com/"}
+        resp = client.get_with_retry(api_url, max_retries=1, headers=api_headers)
         if resp and resp.status_code == 200:
             try:
                 data = resp.json()
                 items = data.get("items", []) or data.get("products", [])
-                if items and isinstance(items, list):
-                    item = items[0]
-                    slug = item.get("slug")
-                    if slug:
-                        direct_url = f"https://www.tirabeauty.com/product/{slug}"
-
-                    price_obj = item.get("price", {})
-                    eff = price_obj.get("effective", {})
-                    marked = price_obj.get("marked", {})
-                    eff_price = parse_numeric_price(eff.get("min") or eff.get("max") if isinstance(eff, dict) else eff)
-                    marked_price = parse_numeric_price(marked.get("min") or marked.get("max") if isinstance(marked, dict) else marked)
-                    in_stock = parse_availability(item.get("sellable", item.get("is_in_stock")))
-
-                    if eff_price and eff_price > 0:
-                        return {
-                            "price": eff_price,
-                            "originalPrice": marked_price if (marked_price and marked_price >= eff_price) else None,
-                            "inStock": in_stock is True,
-                            "stockStatus": availability_label(in_stock),
-                        }, direct_url
+                if items and isinstance(items, list) and items[0].get("slug"):
+                    direct_url = f"https://www.tirabeauty.com/product/{items[0]['slug']}"
             except Exception:
                 pass
+    
+    if not direct_url:
+        direct_url = f"https://www.tirabeauty.com/search?q={urllib.parse.quote(query)}"
 
-    # 2. Playwright Headless Chromium Fallback
+    for attempt in range(3):
+        resp = client.get_with_retry(direct_url, max_retries=1)
+        if resp and resp.status_code == 200 and resp.text:
+            structured = extract_structured_data(resp.text)
+            if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+                logger.info("  ✓ [tira] Layer A2 (HTTP+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+                return {**structured, "layer": "A2"}, direct_url
+        time.sleep(0.3)
+
+    # Layer A3: Mobile site variant
+    mobile_resp = client.get_mobile_variant(direct_url, domain)
+    if mobile_resp and mobile_resp.status_code == 200 and mobile_resp.text:
+        structured = extract_structured_data(mobile_resp.text)
+        if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+            logger.info("  ✓ [tira] Layer A3 (Mobile+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+            return {**structured, "layer": "A3"}, direct_url
+
+    # Layer A4: Retailer search/suggest API (already covered in A1)
+
+    # ===================== LAYER B: Headless Browser (Playwright) =====================
     page = browser_mgr.new_page()
     if page:
         try:
-            page.goto(purchase_url, wait_until="domcontentloaded", timeout=20000)
-            page.wait_for_timeout(1500)
+            page.goto(direct_url, wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2000)
 
             eval_result = page.evaluate("""() => {
                 const links = Array.from(document.querySelectorAll('a[href*="/product/"], a[href*="/p/"]'));
@@ -726,31 +929,48 @@ def scrape_tira(
                 }
                 const priceEl = document.querySelector('.selling-price, span[class*="sellingPrice"], span[class*="final-price"]');
                 const mrpEl = document.querySelector('.mrp, span[class*="mrp"], span[class*="originalPrice"]');
-                return {
-                    resolvedUrl: resolved,
-                    priceText: priceEl ? priceEl.innerText : null,
-                    mrpText: mrpEl ? mrpEl.innerText : null
-                };
+                // JSON-LD from rendered page
+                let ldPrice = null, ldMrp = null, ldAvail = null;
+                const ldScripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
+                for (const s of ldScripts) {
+                    try { const d = JSON.parse(s.textContent); 
+                        if (d?.offers?.price) { ldPrice = d.offers.price; ldMrp = d.offers.highPrice; ldAvail = d.offers.availability; }
+                    } catch {}
+                }
+                return { resolvedUrl: resolved, priceText: priceEl ? priceEl.innerText : null, mrpText: mrpEl ? mrpEl.innerText : null, ldPrice, ldMrp, ldAvail };
             }""")
 
             if eval_result:
                 if eval_result.get("resolvedUrl"):
                     direct_url = eval_result["resolvedUrl"]
-                if eval_result.get("priceText"):
-                    p = parse_numeric_price(eval_result["priceText"])
-                    m = parse_numeric_price(eval_result.get("mrpText"))
-                    if p and p > 0:
-                        return {
-                            "price": p,
-                            "originalPrice": m if (m and m >= p) else None,
-                            "inStock": False,
-                            "stockStatus": "Availability unknown",
-                        }, direct_url
+                p = parse_numeric_price(eval_result.get("priceText"))
+                m = parse_numeric_price(eval_result.get("mrpText"))
+                if not p and eval_result.get("ldPrice"):
+                    p = parse_numeric_price(eval_result["ldPrice"])
+                if not m and eval_result.get("ldMrp"):
+                    m = parse_numeric_price(eval_result["ldMrp"])
+                in_stock = eval_result.get("ldAvail") and "instock" in str(eval_result["ldAvail"]).lower()
+                if p and p > 0:
+                    logger.info("  ✓ [tira] Layer B (Playwright): ₹%s", p)
+                    return {"price": p, "originalPrice": m if (m and m >= p) else None, "inStock": in_stock, "stockStatus": "In Stock" if in_stock else "Availability unknown", "evidence": "playwright", "layer": "B"}, direct_url
         except Exception as e:
             logger.debug("Playwright Tira error: %s", e)
         finally:
             page.close()
 
+    # ===================== LAYER C: Brand's own store =====================
+    for brand_domain, store_url in BRAND_STORE_URLS.items():
+        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
+            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
+            resp = client.get_with_retry(search_url)
+            if resp and resp.status_code == 200 and resp.text:
+                structured = extract_structured_data(resp.text)
+                if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+                    logger.info("  ✓ [tira] Layer C (Brand Store): ₹%s", structured["price"])
+                    return {**structured, "layer": "C"}, direct_url
+            break
+
+    logger.warning("  ✗ [tira] All layers failed for %s", product_name[:50])
     return None, direct_url
 
 
@@ -762,33 +982,70 @@ def scrape_purplle(
     brand: str,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     direct_url: Optional[str] = None
+    domain = "purplle.com"
+    expected_title = f"{brand} {product_name}".strip()
+    query = f"{brand} {product_name}".strip()
 
-    # 1. Fast HTTP parsing
-    if is_search_url(purchase_url):
-        resp = client.get(purchase_url)
+    # ===================== LAYER A: Retry with rotating UAs + Mobile + APIs + Structured Data =====================
+    
+    # Layer A1: Purplle Search API with retries
+    api_url = f"https://www.purplle.com/api/v1/search?query={urllib.parse.quote(query)}"
+    api_headers = {"Accept": "application/json"}
+    for attempt in range(3):
+        resp = client.get_with_retry(api_url, max_retries=1, headers=api_headers)
+        if resp and resp.status_code == 200:
+            try:
+                data = resp.json()
+                products = data.get("data", {}).get("products", []) or data.get("products", [])
+                for item in products:
+                    item_name = item.get("name", "")
+                    if product_title_matches(expected_title, item_name):
+                        price = parse_numeric_price(item.get("price") or item.get("selling_price"))
+                        mrp = parse_numeric_price(item.get("mrp") or item.get("original_price"))
+                        in_stock = parse_availability(item.get("in_stock") or item.get("is_in_stock"))
+                        slug = item.get("slug") or item.get("url_key")
+                        if slug:
+                            direct_url = f"https://www.purplle.com/product/{slug}"
+                        if price and price > 0:
+                            logger.info("  ✓ [purplle] Layer A1 (API): ₹%s", price)
+                            return {"price": price, "originalPrice": mrp if (mrp and mrp >= price) else None, "inStock": in_stock is True, "stockStatus": availability_label(in_stock), "evidence": "retailer_api", "layer": "A1"}, direct_url
+            except Exception:
+                pass
+        time.sleep(0.3)
+
+    # Layer A2: Fast HTTP with rotating UA + JSON-LD/OpenGraph/Microdata
+    if not direct_url:
+        # Try to find canonical URL via search engine
+        direct_url = resolve_via_search_engine(client, domain, brand, product_name, "/product/")
+    if not direct_url:
+        direct_url = f"https://www.purplle.com/search?q={urllib.parse.quote(query)}"
+
+    for attempt in range(3):
+        resp = client.get_with_retry(direct_url, max_retries=1)
         if resp and resp.status_code == 200 and resp.text:
-            soup = BeautifulSoup(resp.text, "html.parser")
-            links = soup.select('a[href*="/product/"], a[href*="/p/"], a[href*="/pr/"]')
-            for link in links:
-                href = link.get("href", "")
-                classes = " ".join(link.get("class", []))
-                parent = link.parent
-                parent_classes = " ".join(parent.get("class", [])) if parent else ""
+            structured = extract_structured_data(resp.text)
+            if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+                logger.info("  ✓ [purplle] Layer A2 (HTTP+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+                return {**structured, "layer": "A2"}, direct_url
+        time.sleep(0.3)
 
-                if any(ad_kw in (classes + parent_classes).lower() for ad_kw in ["ad", "sponsor", "promot"]):
-                    continue
+    # Layer A3: Mobile site variant
+    mobile_resp = client.get_mobile_variant(direct_url, domain)
+    if mobile_resp and mobile_resp.status_code == 200 and mobile_resp.text:
+        structured = extract_structured_data(mobile_resp.text)
+        if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+            logger.info("  ✓ [purplle] Layer A3 (Mobile+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+            return {**structured, "layer": "A3"}, direct_url
 
-                if href and not href.startswith("#"):
-                    direct_url = urllib.parse.urljoin("https://www.purplle.com", href)
-                    break
+    # Layer A4: Retailer search/suggest API (already covered in A1)
 
-    # 2. Playwright Headless Chromium Fallback
+    # ===================== LAYER B: Headless Browser (Playwright) =====================
     page = browser_mgr.new_page()
     if page:
         try:
-            target = direct_url or purchase_url
-            page.goto(target, wait_until="domcontentloaded", timeout=20000)
-            page.wait_for_timeout(1500)
+            target = direct_url or f"https://www.purplle.com/search?q={urllib.parse.quote(query)}"
+            page.goto(target, wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2000)
 
             eval_result = page.evaluate("""() => {
                 let resolved = null;
@@ -802,35 +1059,48 @@ def scrape_purplle(
                 }
                 const priceEl = document.querySelector('.pd-price, .actual-price, span[class*="price"]');
                 const mrpEl = document.querySelector('.pd-mrp, .cut-price, span[class*="mrp"]');
-                return {
-                    resolvedUrl: resolved,
-                    priceText: priceEl ? priceEl.innerText : null,
-                    mrpText: mrpEl ? mrpEl.innerText : null
-                };
+                // JSON-LD from rendered page
+                let ldPrice = null, ldMrp = null, ldAvail = null;
+                const ldScripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
+                for (const s of ldScripts) {
+                    try { const d = JSON.parse(s.textContent); 
+                        if (d?.offers?.price) { ldPrice = d.offers.price; ldMrp = d.offers.highPrice; ldAvail = d.offers.availability; }
+                    } catch {}
+                }
+                return { resolvedUrl: resolved, priceText: priceEl ? priceEl.innerText : null, mrpText: mrpEl ? mrpEl.innerText : null, ldPrice, ldMrp, ldAvail };
             }""")
 
             if eval_result:
                 if eval_result.get("resolvedUrl") and not direct_url:
                     direct_url = eval_result["resolvedUrl"]
-                if eval_result.get("priceText"):
-                    p = parse_numeric_price(eval_result["priceText"])
-                    m = parse_numeric_price(eval_result.get("mrpText"))
-                    if p and p > 0:
-                        return {
-                            "price": p,
-                            "originalPrice": m if (m and m >= p) else None,
-                            "inStock": False,
-                            "stockStatus": "Availability unknown",
-                        }, direct_url
+                p = parse_numeric_price(eval_result.get("priceText"))
+                m = parse_numeric_price(eval_result.get("mrpText"))
+                if not p and eval_result.get("ldPrice"):
+                    p = parse_numeric_price(eval_result["ldPrice"])
+                if not m and eval_result.get("ldMrp"):
+                    m = parse_numeric_price(eval_result["ldMrp"])
+                in_stock = eval_result.get("ldAvail") and "instock" in str(eval_result["ldAvail"]).lower()
+                if p and p > 0:
+                    logger.info("  ✓ [purplle] Layer B (Playwright): ₹%s", p)
+                    return {"price": p, "originalPrice": m if (m and m >= p) else None, "inStock": in_stock, "stockStatus": "In Stock" if in_stock else "Availability unknown", "evidence": "playwright", "layer": "B"}, direct_url
         except Exception as e:
             logger.debug("Playwright Purplle error: %s", e)
         finally:
             page.close()
 
-    # 3. Search Engine Fallback
-    if not direct_url and (is_search_url(purchase_url) or "/product/" not in purchase_url):
-        direct_url = resolve_via_search_engine(client, "purplle.com", brand, product_name, "/product/")
+    # ===================== LAYER C: Brand's own store =====================
+    for brand_domain, store_url in BRAND_STORE_URLS.items():
+        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
+            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
+            resp = client.get_with_retry(search_url)
+            if resp and resp.status_code == 200 and resp.text:
+                structured = extract_structured_data(resp.text)
+                if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+                    logger.info("  ✓ [purplle] Layer C (Brand Store): ₹%s", structured["price"])
+                    return {**structured, "layer": "C"}, direct_url
+            break
 
+    logger.warning("  ✗ [purplle] All layers failed for %s", product_name[:50])
     return None, direct_url
 
 
@@ -842,76 +1112,99 @@ def scrape_myntra(
     brand: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     direct_url: Optional[str] = None
-    target_url = purchase_url
+    domain = "myntra.com"
+    expected_title = f"{brand} {product_name}".strip()
+    query = f"{brand} {product_name}".strip()
 
-    # 1. Fast HTTP Myntra window.__myx check
-    resp = client.get(target_url)
-    if resp and resp.status_code == 200 and resp.text:
-        html = resp.text
-        idx = html.find("window.__myx = ")
-        json_str = None
-        if idx != -1:
-            end = html.find("</script>", idx)
-            if end != -1:
-                json_str = html[idx + len("window.__myx = "):end].strip().rstrip(";")
-        if json_str:
-            try:
-                data = json.loads(json_str)
-                if "pdpData" in data and isinstance(data["pdpData"], dict):
-                    pdp = data["pdpData"]
-                    direct_url = target_url
-                    p_info = pdp.get("price", {})
-                    discounted = parse_numeric_price(p_info.get("discounted") or p_info.get("price"))
-                    mrp = parse_numeric_price(p_info.get("mrp"))
-                    sizes = pdp.get("sizes", [])
-                    if sizes:
-                        stock_values = [parse_availability(size.get("available")) for size in sizes if isinstance(size, dict)]
-                        in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
-                    else:
-                        in_stock = parse_availability(pdp.get("inStock"))
-
-                    if discounted and discounted > 0:
-                        return {
-                            "price": discounted,
-                            "originalPrice": mrp if (mrp and mrp >= discounted) else None,
-                            "inStock": in_stock is True,
-                            "stockStatus": availability_label(in_stock),
-                        }, direct_url
-
-                if "searchData" in data and isinstance(data["searchData"], dict):
-                    results = data["searchData"].get("results", {})
-                    prods = results.get("products", [])
-                    if prods and isinstance(prods, list):
-                        first = prods[0]
-                        landing = first.get("landingPageUrl")
-                        if landing:
-                            direct_url = f"https://www.myntra.com/{landing.lstrip('/')}"
-                        price = parse_numeric_price(first.get("price"))
-                        mrp = parse_numeric_price(first.get("mrp"))
-                        inv = first.get("inventoryInfo", [])
-                        if inv:
-                            stock_values = [parse_availability(item.get("available")) for item in inv if isinstance(item, dict)]
+    # ===================== LAYER A: Retry with rotating UAs + Mobile + APIs + Structured Data =====================
+    
+    # Layer A1: Fast HTTP window.__myx check with rotating UA
+    for attempt in range(3):
+        resp = client.get_with_retry(purchase_url, max_retries=1)
+        if resp and resp.status_code == 200 and resp.text:
+            html = resp.text
+            idx = html.find("window.__myx = ")
+            json_str = None
+            if idx != -1:
+                end = html.find("</script>", idx)
+                if end != -1:
+                    json_str = html[idx + len("window.__myx = "):end].strip().rstrip(";")
+            if json_str:
+                try:
+                    data = json.loads(json_str)
+                    if "pdpData" in data and isinstance(data["pdpData"], dict):
+                        pdp = data["pdpData"]
+                        direct_url = purchase_url
+                        p_info = pdp.get("price", {})
+                        discounted = parse_numeric_price(p_info.get("discounted") or p_info.get("price"))
+                        mrp = parse_numeric_price(p_info.get("mrp"))
+                        sizes = pdp.get("sizes", [])
+                        if sizes:
+                            stock_values = [parse_availability(size.get("available")) for size in sizes if isinstance(size, dict)]
                             in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
                         else:
-                            out_of_stock = parse_availability(first.get("outOfStock"))
-                            in_stock = False if out_of_stock is True else None
+                            in_stock = parse_availability(pdp.get("inStock"))
 
-                        if price and price > 0:
-                            return {
-                                "price": price,
-                                "originalPrice": mrp if (mrp and mrp >= price) else None,
-                                "inStock": in_stock is True,
-                                "stockStatus": availability_label(in_stock),
-                            }, direct_url
-            except Exception:
-                pass
+                        if discounted and discounted > 0 and product_title_matches(expected_title, pdp.get("name", "")):
+                            logger.info("  ✓ [myntra] Layer A1 (__myx PDP): ₹%s", discounted)
+                            return {"price": discounted, "originalPrice": mrp if (mrp and mrp >= discounted) else None, "inStock": in_stock is True, "stockStatus": availability_label(in_stock), "evidence": "retailer_api", "layer": "A1"}, direct_url
 
-    # 2. Playwright Headless Chromium Fallback
+                    if "searchData" in data and isinstance(data["searchData"], dict):
+                        results = data["searchData"].get("results", {})
+                        prods = results.get("products", [])
+                        if prods and isinstance(prods, list):
+                            first = prods[0]
+                            if product_title_matches(expected_title, first.get("name", "")):
+                                landing = first.get("landingPageUrl")
+                                if landing:
+                                    direct_url = f"https://www.myntra.com/{landing.lstrip('/')}"
+                                price = parse_numeric_price(first.get("price"))
+                                mrp = parse_numeric_price(first.get("mrp"))
+                                inv = first.get("inventoryInfo", [])
+                                if inv:
+                                    stock_values = [parse_availability(item.get("available")) for item in inv if isinstance(item, dict)]
+                                    in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
+                                else:
+                                    out_of_stock = parse_availability(first.get("outOfStock"))
+                                    in_stock = False if out_of_stock is True else None
+
+                                if price and price > 0:
+                                    logger.info("  ✓ [myntra] Layer A1 (__myx Search): ₹%s", price)
+                                    return {"price": price, "originalPrice": mrp if (mrp and mrp >= price) else None, "inStock": in_stock is True, "stockStatus": availability_label(in_stock), "evidence": "retailer_api", "layer": "A1"}, direct_url
+                except Exception:
+                    pass
+        time.sleep(0.3)
+
+    # Layer A2: Fast HTTP with rotating UA + JSON-LD/OpenGraph/Microdata
+    if not direct_url:
+        direct_url = resolve_via_search_engine(client, domain, brand, product_name, "/buy")
+    if not direct_url:
+        direct_url = f"https://www.myntra.com/search?q={urllib.parse.quote(query)}"
+
+    for attempt in range(3):
+        resp = client.get_with_retry(direct_url, max_retries=1)
+        if resp and resp.status_code == 200 and resp.text:
+            structured = extract_structured_data(resp.text)
+            if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+                logger.info("  ✓ [myntra] Layer A2 (HTTP+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+                return {**structured, "layer": "A2"}, direct_url
+        time.sleep(0.3)
+
+    # Layer A3: Mobile site variant
+    mobile_resp = client.get_mobile_variant(direct_url, domain)
+    if mobile_resp and mobile_resp.status_code == 200 and mobile_resp.text:
+        structured = extract_structured_data(mobile_resp.text)
+        if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+            logger.info("  ✓ [myntra] Layer A3 (Mobile+%s): ₹%s", structured.get("evidence", "structured"), structured["price"])
+            return {**structured, "layer": "A3"}, direct_url
+
+    # ===================== LAYER B: Headless Browser (Playwright) =====================
     page = browser_mgr.new_page()
     if page:
         try:
-            page.goto(target_url, wait_until="domcontentloaded", timeout=20000)
-            page.wait_for_timeout(1000)
+            target = direct_url or f"https://www.myntra.com/search?q={urllib.parse.quote(query)}"
+            page.goto(target, wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2000)
 
             eval_result = page.evaluate("""() => {
                 if (window.__myx && window.__myx.pdpData) {
@@ -924,35 +1217,48 @@ def scrape_myntra(
                 }
                 const priceEl = document.querySelector('.pdp-price strong, .product-discountedPrice');
                 const mrpEl = document.querySelector('.pdp-mrp s, .product-strike');
-                return {
-                    price: priceEl ? priceEl.innerText : null,
-                    mrp: mrpEl ? mrpEl.innerText : null,
-                    directUrl: window.location.href
-                };
+                // JSON-LD from rendered page
+                let ldPrice = null, ldMrp = null, ldAvail = null;
+                const ldScripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
+                for (const s of ldScripts) {
+                    try { const d = JSON.parse(s.textContent); 
+                        if (d?.offers?.price) { ldPrice = d.offers.price; ldMrp = d.offers.highPrice; ldAvail = d.offers.availability; }
+                    } catch {}
+                }
+                return { price: priceEl ? priceEl.innerText : null, mrp: mrpEl ? mrpEl.innerText : null, directUrl: window.location.href, ldPrice, ldMrp, ldAvail };
             }""")
 
             if eval_result:
                 if eval_result.get("directUrl") and not is_search_url(eval_result["directUrl"]):
                     direct_url = eval_result["directUrl"]
-                if eval_result.get("price"):
-                    p = parse_numeric_price(eval_result["price"])
-                    m = parse_numeric_price(eval_result.get("mrp"))
-                    if p and p > 0:
-                        return {
-                            "price": p,
-                            "originalPrice": m if (m and m >= p) else None,
-                            "inStock": False,
-                            "stockStatus": "Availability unknown",
-                        }, direct_url
+                p = parse_numeric_price(eval_result.get("price"))
+                m = parse_numeric_price(eval_result.get("mrp"))
+                if not p and eval_result.get("ldPrice"):
+                    p = parse_numeric_price(eval_result["ldPrice"])
+                if not m and eval_result.get("ldMrp"):
+                    m = parse_numeric_price(eval_result["ldMrp"])
+                in_stock = eval_result.get("ldAvail") and "instock" in str(eval_result["ldAvail"]).lower()
+                if p and p > 0:
+                    logger.info("  ✓ [myntra] Layer B (Playwright): ₹%s", p)
+                    return {"price": p, "originalPrice": m if (m and m >= p) else None, "inStock": in_stock, "stockStatus": "In Stock" if in_stock else "Availability unknown", "evidence": "playwright", "layer": "B"}, direct_url
         except Exception as e:
             logger.debug("Playwright Myntra error: %s", e)
         finally:
             page.close()
 
-    # 3. Canonical Search Engine Fallback
-    if not direct_url and "/buy" not in purchase_url:
-        direct_url = resolve_via_search_engine(client, "myntra.com", brand, product_name, "/buy")
+    # ===================== LAYER C: Brand's own store =====================
+    for brand_domain, store_url in BRAND_STORE_URLS.items():
+        if brand.lower().replace(" ", "") in brand_domain.replace(".com", "").replace(".co", "").replace(".in", ""):
+            search_url = f"{store_url}/search?q={urllib.parse.quote(product_name)}"
+            resp = client.get_with_retry(search_url)
+            if resp and resp.status_code == 200 and resp.text:
+                structured = extract_structured_data(resp.text)
+                if structured and structured.get("price") and product_title_matches(expected_title, structured.get("title", "")):
+                    logger.info("  ✓ [myntra] Layer C (Brand Store): ₹%s", structured["price"])
+                    return {**structured, "layer": "C"}, direct_url
+            break
 
+    logger.warning("  ✗ [myntra] All layers failed for %s", product_name[:50])
     return None, direct_url
 
 
@@ -1020,6 +1326,175 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
     return None
 
 
+def extract_opengraph_metadata(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
+    """Layer A: Extract price and product info from OpenGraph meta tags."""
+    og_price = None
+    og_mrp = None
+    og_title = None
+    og_image = None
+    og_availability = None
+    og_brand = None
+
+    # Product-specific OpenGraph properties
+    for meta in soup.find_all("meta"):
+        prop = meta.get("property") or meta.get("name")
+        content = meta.get("content")
+        if not prop or not content:
+            continue
+        prop = prop.lower()
+        if prop in ("og:price:amount", "product:price:amount", "og:price"):
+            og_price = parse_numeric_price(content)
+        elif prop in ("og:price:currency", "product:price:currency"):
+            if content.upper() != "INR":
+                og_price = None
+        elif prop in ("og:original_price:amount", "product:original_price:amount"):
+            og_mrp = parse_numeric_price(content)
+        elif prop in ("og:title", "og:product:title"):
+            og_title = content.strip()
+        elif prop in ("og:image", "og:product:image"):
+            og_image = content.strip()
+        elif prop in ("og:availability", "product:availability"):
+            og_availability = content.lower()
+        elif prop in ("og:brand", "product:brand"):
+            og_brand = content.strip()
+
+    if og_price and og_price > 0:
+        in_stock = og_availability and "instock" in og_availability
+        stock_status = "In Stock" if in_stock else "Out of Stock" if og_availability and ("outofstock" in og_availability or "soldout" in og_availability) else "Availability unknown"
+        return {
+            "price": og_price,
+            "originalPrice": og_mrp if (og_mrp and og_mrp >= og_price) else None,
+            "title": og_title,
+            "imageUrl": og_image,
+            "brand": og_brand,
+            "inStock": in_stock,
+            "stockStatus": stock_status,
+        }
+    return None
+
+
+def extract_structured_data(html: str) -> Optional[Dict[str, Any]]:
+    """Layer A: Extract product data from all structured data sources (JSON-LD + OpenGraph + Microdata)."""
+    soup = BeautifulSoup(html, "html.parser")
+    
+    # Try JSON-LD first (most reliable)
+    jsonld_result = extract_schema_org_jsonld(soup)
+    if jsonld_result and jsonld_result.get("price"):
+        jsonld_result["evidence"] = "json_ld"
+        return jsonld_result
+    
+    # Try OpenGraph
+    og_result = extract_opengraph_metadata(soup)
+    if og_result and og_result.get("price"):
+        og_result["evidence"] = "opengraph"
+        return og_result
+    
+    # Try Microdata (schema.org in HTML attributes)
+    microdata_result = extract_microdata(soup)
+    if microdata_result and microdata_result.get("price"):
+        microdata_result["evidence"] = "microdata"
+        return microdata_result
+    
+    return None
+
+
+def extract_microdata(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
+    """Extract price from schema.org microdata (itemprop attributes)."""
+    # Find element with itemscope and itemtype Product
+    product_el = soup.find(itemtype=lambda x: x and "schema.org/Product" in x)
+    if not product_el:
+        product_el = soup.find(attrs={"itemscope": True, "itemtype": re.compile(r".*Product.*")})
+    
+    if not product_el:
+        return None
+    
+    price_el = product_el.find(itemprop="price") or product_el.find(itemprop="lowPrice")
+    mrp_el = product_el.find(itemprop="highPrice") or product_el.find(itemprop="priceSpecification") 
+    avail_el = product_el.find(itemprop="availability")
+    title_el = product_el.find(itemprop="name")
+    brand_el = product_el.find(itemprop="brand")
+    
+    price = parse_numeric_price(price_el.get("content") if price_el else (price_el.get_text() if price_el else None))
+    mrp = parse_numeric_price(mrp_el.get("content") if mrp_el else (mrp_el.get_text() if mrp_el else None))
+    
+    in_stock = False
+    if avail_el:
+        avail = avail_el.get("content") or avail_el.get("href") or avail_el.get_text()
+        in_stock = "instock" in str(avail).lower()
+    
+    stock_status = "In Stock" if in_stock else "Availability unknown"
+    
+    if price and price > 0:
+        return {
+            "price": price,
+            "originalPrice": mrp if (mrp and mrp >= price) else None,
+            "title": title_el.get("content") if title_el else (title_el.get_text().strip() if title_el else None),
+            "brand": brand_el.get("content") if brand_el else (brand_el.get_text().strip() if brand_el else None),
+            "inStock": in_stock,
+            "stockStatus": stock_status,
+        }
+    return None
+
+
+def extract_retailer_api_price(client: ScraperClient, domain: str, product_name: str, brand: str) -> Optional[Dict[str, Any]]:
+    """Layer A4: Try retailer's own search/suggest APIs for structured price data."""
+    try:
+        if domain == "nykaa.com":
+            # Nykaa search API
+            api_url = f"https://www.nykaa.com/app-api/index.php/products/search?q={urllib.parse.quote(product_name)}&page=1"
+            headers = {"Accept": "application/json", "Origin": "https://www.nykaa.com", "Referer": "https://www.nykaa.com/"}
+            resp = client.get(api_url, headers=headers)
+            if resp and resp.status_code == 200:
+                data = resp.json()
+                products = data.get("response", {}).get("products", [])
+                for item in products:
+                    if product_title_matches(f"{brand} {product_name}", item.get("title", "")):
+                        price = parse_numeric_price(item.get("final_price") or item.get("offer_price") or item.get("price"))
+                        mrp = parse_numeric_price(item.get("mrp"))
+                        in_stock = parse_availability(item.get("is_saleable"))
+                        if price and price > 0:
+                            return {"price": price, "originalPrice": mrp, "inStock": in_stock is True, "evidence": "retailer_api", "layer": "A4"}
+        
+        elif domain == "tirabeauty.com":
+            # Tira catalog API
+            api_url = f"https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q={urllib.parse.quote(product_name)}&page_size=5"
+            headers = {"Accept": "application/json", "Origin": "https://www.tirabeauty.com", "Referer": "https://www.tirabeauty.com/"}
+            resp = client.get(api_url, headers=headers)
+            if resp and resp.status_code == 200:
+                data = resp.json()
+                items = data.get("items", []) or data.get("products", [])
+                for item in items:
+                    if product_title_matches(f"{brand} {product_name}", item.get("name", "")):
+                        eff = item.get("price", {}).get("effective", {})
+                        marked = item.get("price", {}).get("marked", {})
+                        price = parse_numeric_price(eff.get("min") or eff.get("max"))
+                        mrp = parse_numeric_price(marked.get("min") or marked.get("max"))
+                        in_stock = parse_availability(item.get("sellable") or item.get("is_in_stock"))
+                        if price and price > 0:
+                            return {"price": price, "originalPrice": mrp, "inStock": in_stock is True, "evidence": "retailer_api", "layer": "A4"}
+        
+        elif domain == "purplle.com":
+            # Purplle search API
+            api_url = f"https://www.purplle.com/api/v1/search?query={urllib.parse.quote(product_name)}"
+            headers = {"Accept": "application/json"}
+            resp = client.get(api_url, headers=headers)
+            if resp and resp.status_code == 200:
+                data = resp.json()
+                products = data.get("data", {}).get("products", []) or data.get("products", [])
+                for item in products:
+                    if product_title_matches(f"{brand} {product_name}", item.get("name", "")):
+                        price = parse_numeric_price(item.get("price") or item.get("selling_price"))
+                        mrp = parse_numeric_price(item.get("mrp") or item.get("original_price"))
+                        in_stock = parse_availability(item.get("in_stock") or item.get("is_in_stock"))
+                        if price and price > 0:
+                            return {"price": price, "originalPrice": mrp, "inStock": in_stock is True, "evidence": "retailer_api", "layer": "A4"}
+    
+    except Exception as e:
+        logger.debug("Retailer API extraction failed for %s: %s", domain, e)
+    
+    return None
+
+
 def load_previous_snapshot(snapshot_path: Path) -> Dict[str, Any]:
     """Load previous snapshot to preserve valid prices during temporary network blocks."""
     if snapshot_path.exists():
@@ -1051,13 +1526,13 @@ def main() -> None:
     updated_label_ist = format_ist_label(now_utc)
     logger.info("Snapshot timestamp: %s (UTC) | %s (IST)", updated_at_iso, updated_label_ist)
 
-    # Per-store statistics tracker
+    # Per-store statistics tracker (including layer breakdown)
     store_stats: Dict[str, Dict[str, int]] = {
-        "nykaa": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "amazon": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "tira": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "purplle": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "myntra": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
+        "nykaa": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0, "layer_A1": 0, "layer_A2": 0, "layer_A3": 0, "layer_A4": 0, "layer_B": 0, "layer_C": 0},
+        "amazon": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0, "layer_A1": 0, "layer_A2": 0, "layer_A3": 0, "layer_A4": 0, "layer_B": 0, "layer_C": 0},
+        "tira": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0, "layer_A1": 0, "layer_A2": 0, "layer_A3": 0, "layer_A4": 0, "layer_B": 0, "layer_C": 0},
+        "purplle": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0, "layer_A1": 0, "layer_A2": 0, "layer_A3": 0, "layer_A4": 0, "layer_B": 0, "layer_C": 0},
+        "myntra": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0, "layer_A1": 0, "layer_A2": 0, "layer_A3": 0, "layer_A4": 0, "layer_B": 0, "layer_C": 0},
     }
 
     results: Dict[str, Any] = {}
@@ -1082,7 +1557,7 @@ def main() -> None:
                 purchase_url = offer["purchaseUrl"]
 
                 if store_id not in store_stats:
-                    store_stats[store_id] = {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0}
+                    store_stats[store_id] = {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0, "layer_A1": 0, "layer_A2": 0, "layer_A3": 0, "layer_A4": 0, "layer_B": 0, "layer_C": 0}
                 store_stats[store_id]["total"] += 1
 
                 prev_prod_data = prev_products.get(pid, {})
@@ -1094,7 +1569,7 @@ def main() -> None:
                 scraped_data: Optional[Dict[str, Any]] = None
                 direct_url: Optional[str] = None
 
-                # Dispatch retailer-specific scraper with Playwright fallback
+                # Dispatch retailer-specific scraper with layered fallbacks
                 if store_id == "nykaa":
                     scraped_data, direct_url = scrape_nykaa(client, browser_mgr, purchase_url, pname, pbrand)
                 elif store_id == "tira":
@@ -1115,10 +1590,18 @@ def main() -> None:
                 if direct_url and not is_search_url(direct_url):
                     store_stats[store_id]["direct_resolved"] += 1
 
+                checked_at_iso = datetime.now(timezone.utc).isoformat()
+
                 # Strict validation: ONLY mark sourceType='live' if a real numeric price > 0 was scraped
                 if scraped_data and scraped_data.get("price") and scraped_data["price"] > 0:
                     total_live_scraped += 1
                     store_stats[store_id]["live_scraped"] += 1
+                    layer = scraped_data.get("layer", "unknown")
+                    # Map layer to stats key
+                    layer_key = f"layer_{layer}"
+                    if layer_key in store_stats[store_id]:
+                        store_stats[store_id][layer_key] += 1
+                    evidence = scraped_data.get("evidence", "unknown")
                     final_offer = {
                         "storeId": store_id,
                         "storeName": store_name,
@@ -1129,11 +1612,14 @@ def main() -> None:
                         "purchaseUrl": direct_url or purchase_url,
                         "resolvedUrl": direct_url,
                         "sourceType": "live",
+                        "evidence": evidence,
+                        "layer": layer,
                         "lastChecked": updated_label_ist,
+                        "checkedAt": checked_at_iso,
                         "status": "success",
                     }
-                    logger.info("  ✓ [%s] Live: ₹%s (MRP: ₹%s) | Direct: %s",
-                                store_id, final_offer["price"], final_offer["originalPrice"], (direct_url or purchase_url)[:60])
+                    logger.info("  ✓ [%s] Layer %s (%s): ₹%s (MRP: ₹%s) | Direct: %s",
+                                store_id, layer, evidence, final_offer["price"], final_offer["originalPrice"], (direct_url or purchase_url)[:60])
 
                 elif prev_offer_data and prev_offer_data.get("price") and prev_offer_data["price"] > 0 and prev_offer_data.get("sourceType") == "live":
                     total_preserved += 1
@@ -1142,11 +1628,12 @@ def main() -> None:
                     final_offer["sourceType"] = "cached"
                     final_offer["status"] = "preserved_from_previous"
                     final_offer["preservedFrom"] = prev_offer_data.get("lastChecked", updated_label_ist)
+                    final_offer["preservedCheckedAt"] = prev_offer_data.get("checkedAt", updated_at_iso)
                     if direct_url:
                         final_offer["resolvedUrl"] = direct_url
                         final_offer["purchaseUrl"] = direct_url
-                    logger.info("  ⟳ [%s] Preserved cached: ₹%s (from %s)",
-                                store_id, final_offer["price"], final_offer.get("preservedFrom"))
+                    logger.info("  ⟳ [%s] Preserved cached: ₹%s (from %s, checkedAt: %s)",
+                                store_id, final_offer["price"], final_offer.get("preservedFrom"), final_offer.get("preservedCheckedAt"))
 
                 else:
                     total_fallback += 1
@@ -1163,6 +1650,7 @@ def main() -> None:
                         "sourceType": "demo",
                         "status": "catalog_baseline",
                         "lastChecked": updated_label_ist,
+                        "checkedAt": checked_at_iso,
                     }
                     logger.info("  ⚠ [%s] Catalog baseline: ₹%s", store_id, final_offer["price"])
 
@@ -1197,11 +1685,11 @@ def main() -> None:
         json.dump(snapshot_output, f, indent=2, ensure_ascii=False)
     temp_file.replace(SNAPSHOT_FILE)
 
-    print("\n" + "=" * 90)
+    print("\n" + "=" * 130)
     print(f" RETAILER LIVE PRICE & DIRECT URL RESOLUTION SUMMARY ({updated_label_ist})")
-    print("=" * 90)
-    print(f" {'Retailer':<16} {'Total Offers':<14} {'Direct URLs':<14} {'Live Scraped':<14} {'Cached':<12} {'Fallback':<10}")
-    print("-" * 90)
+    print("=" * 130)
+    print(f" {'Retailer':<16} {'Total':<8} {'Direct':<8} {'Live':<8} {'Cached':<8} {'Fallback':<10} {'A1':<5} {'A2':<5} {'A3':<5} {'A4':<5} {'B':<5} {'C':<5}")
+    print("-" * 130)
 
     store_display_names = {
         "nykaa": "Nykaa",
@@ -1212,12 +1700,20 @@ def main() -> None:
     }
 
     for sid, sname in store_display_names.items():
-        st = store_stats.get(sid, {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0})
-        print(f" {sname:<16} {st['total']:<14} {st['direct_resolved']:<14} {st['live_scraped']:<14} {st['preserved_cached']:<12} {st['fallback_demo']:<10}")
+        st = store_stats.get(sid, {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0, "layer_A1": 0, "layer_A2": 0, "layer_A3": 0, "layer_A4": 0, "layer_B": 0, "layer_C": 0})
+        print(f" {sname:<16} {st['total']:<8} {st['direct_resolved']:<8} {st['live_scraped']:<8} {st['preserved_cached']:<8} {st['fallback_demo']:<10} {st.get('layer_A1', 0):<5} {st.get('layer_A2', 0):<5} {st.get('layer_A3', 0):<5} {st.get('layer_A4', 0):<5} {st.get('layer_B', 0):<5} {st.get('layer_C', 0):<5}")
 
-    print("-" * 90)
-    print(f" {'TOTAL':<16} {total_offers:<14} {sum(s['direct_resolved'] for s in store_stats.values()):<14} {total_live_scraped:<14} {total_preserved:<12} {total_fallback:<10}")
-    print("=" * 90 + "\n")
+    total_direct = sum(s.get('direct_resolved', 0) for s in store_stats.values())
+    total_A1 = sum(s.get('layer_A1', 0) for s in store_stats.values())
+    total_A2 = sum(s.get('layer_A2', 0) for s in store_stats.values())
+    total_A3 = sum(s.get('layer_A3', 0) for s in store_stats.values())
+    total_A4 = sum(s.get('layer_A4', 0) for s in store_stats.values())
+    total_B = sum(s.get('layer_B', 0) for s in store_stats.values())
+    total_C = sum(s.get('layer_C', 0) for s in store_stats.values())
+    
+    print("-" * 130)
+    print(f" {'TOTAL':<16} {total_offers:<8} {total_direct:<8} {total_live_scraped:<8} {total_preserved:<8} {total_fallback:<10} {total_A1:<5} {total_A2:<5} {total_A3:<5} {total_A4:<5} {total_B:<5} {total_C:<5}")
+    print("=" * 130 + "\n")
 
     logger.info("Snapshot written to %s", SNAPSHOT_FILE)
     logger.info("=== Live Price Scraper Completed ===")

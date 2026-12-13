@@ -338,8 +338,11 @@ export function isOfferSearchFallback(offer: RetailerOffer): boolean {
 }
 
 export function isVerifiedLiveOffer(offer: RetailerOffer): boolean {
-  const checked = parseValidDate(offer.lastUpdated)?.getTime();
-  const fresh = checked !== undefined && checked <= Date.now() + 60000 && Date.now() - checked <= 24 * 60 * 60 * 1000;
+  // Use checkedAt if available (more precise), fall back to lastUpdated
+  const checkedAt = offer.checkedAt ? parseValidDate(offer.checkedAt)?.getTime() : null;
+  const lastUpdatedAt = offer.lastUpdated ? parseValidDate(offer.lastUpdated)?.getTime() : null;
+  const checked = checkedAt ?? lastUpdatedAt;
+  const fresh = checked !== undefined && checked !== null && checked <= Date.now() + 60000 && Date.now() - checked <= 24 * 60 * 60 * 1000;
   return Boolean(
     fresh &&
     offer.inStock &&

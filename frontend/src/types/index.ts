@@ -80,12 +80,18 @@ export interface RetailerOffer {
   inStock: boolean;
   stockStatus?: 'In Stock' | 'Limited Stock' | 'Out of Stock' | 'Unavailable';
   purchaseUrl: string;
+  resolvedUrl?: string;
   isLowestPrice?: boolean;
   lastUpdated?: string;
   sourceType?: 'live' | 'verified_live' | 'partner_feed' | 'cached' | 'manually_curated' | 'demo' | 'unavailable';
   verificationStatus?: 'verified_live' | 'cached_live' | 'imported_historical' | 'user_entered' | 'sample_demo' | 'unavailable';
   dealExpiresAt?: string; // ISO date string or human readable
   matchClassification?: 'verified_match' | 'possible_match' | 'incompatible_mismatch';
+  evidence?: 'retailer_api' | 'product_page' | 'search_snippet' | 'gemini_grounding' | 'snapshot' | 'brand_store' | 'cached_verified' | 'playwright';
+  layer?: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+  checkedAt?: string;
+  preservedFrom?: string;
+  preservedCheckedAt?: string;
 }
 
 export interface ReviewItem {
