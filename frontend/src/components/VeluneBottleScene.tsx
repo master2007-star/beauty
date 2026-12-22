@@ -188,16 +188,33 @@ export function VeluneBottleScene({ poseRef, onReady }: {
     };
     pose.draw = draw;
 
+    const disposeSceneResources = () => {
+      scene.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          if (object instanceof THREE.InstancedMesh) object.dispose();
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => material.dispose());
+        }
+      });
+      labelTexture.dispose();
+      shadowTexture.dispose();
+      environment.dispose();
+      panelGeometry.dispose();
+      softbox.dispose();
+      flag.dispose();
+    };
     const lost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
       cancelAnimationFrame(frame);
       frame = 0;
+      // Release old GPU registrations before Three.js initializes the restored context.
+      disposeSceneResources();
       delete element.dataset.ready;
       onReady(false);
     };
     const restored = () => {
-      environment.dispose();
       environment = makeEnvironment();
       contextLost = false;
       draw();
@@ -227,20 +244,7 @@ export function VeluneBottleScene({ poseRef, onReady }: {
       delete element.dataset.ready;
       delete pose.draw;
       onReady(false);
-      scene.traverse(object => {
-        if (object instanceof THREE.Mesh) {
-          if (object instanceof THREE.InstancedMesh) object.dispose();
-          object.geometry.dispose();
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach(material => material.dispose());
-        }
-      });
-      labelTexture.dispose();
-      shadowTexture.dispose();
-      environment.dispose();
-      panelGeometry.dispose();
-      softbox.dispose();
-      flag.dispose();
+      disposeSceneResources();
       renderer.dispose();
       canvas.remove();
     };
