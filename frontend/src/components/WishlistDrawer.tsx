@@ -78,6 +78,9 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
           animate={{ x: 0 }}
           exit={{ x: '100%' }}
           transition={{ type: 'spring', damping: 25, stiffness: 250 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Personal Beauty Vault"
           className="relative w-full max-w-md bg-ivory h-full shadow-2xl border-l border-rose-200 flex flex-col justify-between"
         >
           {/* Header */}
@@ -99,7 +102,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
 
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-full hover:bg-rose-100 text-espresso-400 hover:text-espresso-700 transition-colors"
+                className="grid h-11 w-11 place-items-center rounded-full hover:bg-rose-100 text-espresso-400 hover:text-espresso-700 transition-colors"
                 aria-label="Close drawer"
               >
                 <X className="w-5 h-5" />
@@ -222,7 +225,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                           {onOpenPriceTrackerModal && (
                             <button
                               onClick={() => onOpenPriceTrackerModal(prod)}
-                              className="p-2 text-espresso-400 hover:text-amber-600 transition-colors"
+                              className="grid h-11 w-11 place-items-center text-espresso-400 hover:text-amber-600 transition-colors"
                               title="Set target price alert"
                               aria-label="Set price alert"
                             >
@@ -231,7 +234,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                           )}
                           <button
                             onClick={() => onRemoveFromWishlist(prod.id)}
-                            className="p-2 text-espresso-300 hover:text-rose-500 transition-colors"
+                            className="grid h-11 w-11 place-items-center text-espresso-300 hover:text-rose-500 transition-colors"
                             aria-label="Remove item"
                             title="Remove from saved"
                           >
@@ -306,7 +309,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                           <div className="mb-2.5 flex items-center justify-between bg-emerald-600 text-white px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider shadow-xs">
                             <span className="flex items-center space-x-1">
                               <Sparkles className="w-3 h-3 text-amber-300" />
-                              <span>Price Drop Hit! Target Reached</span>
+                            <span>Catalogue reference at or below target · verify at retailer</span>
                             </span>
                             <span className="price-numeric">Target: {formatINR(tracking.targetPrice)}</span>
                           </div>
@@ -337,7 +340,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                             {/* Price Comparison */}
                             <div className="mt-1 flex items-baseline justify-between">
                               <div>
-                                <span className="text-[10px] text-espresso-400 block">Verified live price:</span>
+                                <span className="text-[10px] text-espresso-400 block">Catalogue reference · not live-verified:</span>
                                 <span className="text-sm font-extrabold text-espresso-950 price-numeric">
                                   {formatINR(product.price)}
                                 </span>
@@ -356,7 +359,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                               <div className="mt-1.5 flex items-center space-x-1 text-[11px] text-espresso-600">
                                 <Crown className="w-3 h-3 text-amber-500 shrink-0" />
                                 <span>
-                                  Verified on <strong>{lowestOffer.storeName}</strong>
+                                  Offer listed for <strong>{lowestOffer.storeName}</strong> · verify at retailer
                                 </span>
                               </div>
                             )}
@@ -364,7 +367,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
 
                           <button
                             onClick={() => stopTracking(product.id)}
-                            className="p-1.5 text-espresso-300 hover:text-rose-500 transition-colors"
+                            className="grid h-11 w-11 place-items-center text-espresso-300 hover:text-rose-500 transition-colors"
                             aria-label="Stop tracking"
                             title="Remove alert"
                           >

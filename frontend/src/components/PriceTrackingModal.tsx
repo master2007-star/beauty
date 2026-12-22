@@ -47,6 +47,9 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
     <AnimatePresence>
       <div className="fixed inset-0 z-50 overflow-y-auto bg-espresso-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="price-tracking-title"
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -59,7 +62,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
                 <Bell className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-editorial text-xl font-bold text-espresso-900">
+                <h3 id="price-tracking-title" className="font-editorial text-xl font-bold text-espresso-900">
                   {existingRecord ? 'Update Price Alert' : 'Set Price-Drop Alert'}
                 </h3>
                 <span className="text-xs text-espresso-500">
@@ -103,7 +106,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
           {/* Target Price Form */}
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-espresso-800 mb-1">
+              <label htmlFor="target-price" className="block text-xs font-bold text-espresso-800 mb-1">
                 Your Target Price (₹ INR)
               </label>
               <div className="relative rounded-xl shadow-2xs">
@@ -111,6 +114,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
                   ₹
                 </div>
                 <input
+                  id="target-price"
                   type="number"
                   min="1"
                   step="1"
@@ -141,7 +145,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
                   );
                 })}
               </div>}
-              {currentPrice <= 0 && <p className="mt-2 text-xs text-espresso-600">Enter your target manually. Alerts will be evaluated when a verified price is available.</p>}
+              {currentPrice <= 0 && <p className="mt-2 text-xs text-espresso-600">Enter your target manually. Alerts will be evaluated when a locally stored price observation is available.</p>}
 
               {errorMsg && (
                 <p className="text-xs text-rose-600 mt-1.5 font-medium">{errorMsg}</p>
@@ -171,10 +175,11 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
 
             {/* Optional Note */}
             <div>
-              <label className="block text-xs font-semibold text-espresso-700 mb-1">
+              <label htmlFor="shopping-note" className="block text-xs font-semibold text-espresso-700 mb-1">
                 Personal Shopping Note (Optional)
               </label>
               <input
+                id="shopping-note"
                 type="text"
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
