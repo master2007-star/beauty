@@ -18,6 +18,7 @@ import { Navbar } from './components/Navbar';
 import { ScrollToTop } from './components/ScrollToTop';
 import { Footer } from './components/Footer';
 import { DiscoveryHomePage } from './pages/DiscoveryHomePage';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 
 // Lazy-Loaded Routes & Interactive Modals/Drawers
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage').then(m => ({ default: m.SearchResultsPage })));
@@ -322,7 +323,7 @@ export const App: React.FC = () => {
         <AuthProvider>
           <PriceProvider>
             <PriceTrackerProvider>
-              <AppContent />
+              <AppErrorBoundary><AppContent /></AppErrorBoundary>
             </PriceTrackerProvider>
           </PriceProvider>
         </AuthProvider>

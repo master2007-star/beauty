@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, Search, Sparkles } from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
@@ -38,7 +38,16 @@ export const NotFoundPage: React.FC = () => {
         >
           your watchlist
         </Link>
+        <Link to="/search" className="px-6 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold tracking-wide transition-all flex items-center gap-2">
+          <Search className="h-4 w-4" /> search products
+        </Link>
       </div>
+      <nav aria-label="Popular tools" className="flex flex-wrap justify-center gap-3 text-xs">
+        <Link className="underline" to="/compare">compare products</Link>
+        <Link className="underline" to="/ingredients">ingredient checker</Link>
+        <Link className="underline" to="/routines">routine builder</Link>
+        <Link className="underline" to="/offers">offers</Link>
+      </nav>
 
       {/* Suggested Categories */}
       <div className="pt-6 border-t border-rose-100 w-full max-w-md">

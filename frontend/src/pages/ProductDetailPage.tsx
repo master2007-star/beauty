@@ -118,7 +118,13 @@ export const ProductDetailPage: React.FC = () => {
     const query = recoveryQuery || (slugOrId || '').replace(/^(?:search-)?(?:web-|snippet-|live-)?/, '').replace(/-/g, ' ');
     return <section className="pw-results">
       {resolving && <p role="status">Checking the product link…</p>}
-      <SearchFallback query={query} products={PRODUCTS_DATA} />
+      {!resolving && <div className="pw-empty">
+        <h1>We couldn’t find that product.</h1>
+        <p>It may have moved or may not be in our catalogue yet. Search by its name or browse the catalogue.</p>
+        <Link className="underline" to={`/search?q=${encodeURIComponent(query)}`}>Search for “{query}”</Link>
+        <span> · </span><Link className="underline" to="/">Back to discovery</Link>
+      </div>}
+      {query && <SearchFallback query={query} products={PRODUCTS_DATA} />}
     </section>;
   }
 
