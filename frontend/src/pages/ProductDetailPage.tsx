@@ -17,7 +17,7 @@ import {
 import { useCatalogue } from '../hooks/useCatalogue';
 import { ProductImage } from '../components/ProductImage';
 import { OfficialProductLink } from '../components/OfficialProductLink';
-import { ALTERNATIVES_DATA } from '../data/alternatives';
+import { DupeFinderSection } from '../components/DupeFinderSection';
 import { findProductBySlugOrId, generateProductSlug } from '../utils/slug';
 import { PriceTrackingModal } from '../components/PriceTrackingModal';
 import { BeautyUsageGuide } from '../components/BeautyUsageGuide';
@@ -121,11 +121,6 @@ export const ProductDetailPage: React.FC = () => {
       <SearchFallback query={query} products={PRODUCTS_DATA} />
     </section>;
   }
-
-  // Linked alternative dupe
-  const matchedDupe = ALTERNATIVES_DATA.find(
-    (d) => d.originalProductId === product.id || d.alternativeProductId === product.id
-  );
 
   const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
   const verifiedOffer = getVerifiedLowestOffer(product.storeOffers);
@@ -387,43 +382,7 @@ export const ProductDetailPage: React.FC = () => {
         {/* Beauty-specific guidance is hidden for products from other shopping categories. */}
         {isBeautyProduct && <BeautyUsageGuide product={product} />}
 
-        {/* Cheapest Alternative Recommendation */}
-        {matchedDupe && (
-          <section className="pt-2">
-            <div className="rounded-3xl bg-gradient-to-r from-champagne-100/70 to-rose-100/70 border border-champagne-300 p-6 flex flex-col sm:flex-row items-center justify-between gap-5">
-              <div className="flex items-center space-x-3.5">
-                <Sparkles className="w-7 h-7 text-champagne-600 shrink-0" />
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-espresso-800 block">
-                    Cheapest Alternative Available
-                  </span>
-                  <p className="text-xs text-espresso-800 mt-0.5 price-numeric">
-                    Save {formatINR(matchedDupe.priceDifference)} ({matchedDupe.percentageSaved}% savings) with {matchedDupe.similarityScore}% formula similarity.
-                  </p>
-                  <p className="text-[11px] text-espresso-600 italic mt-0.5">
-                    {matchedDupe.similarityExplanation}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const altId = product.id === matchedDupe.originalProductId
-                    ? matchedDupe.alternativeProductId
-                    : matchedDupe.originalProductId;
-                  const altProd = PRODUCTS_DATA.find((p) => p.id === altId);
-                  if (altProd) {
-                    navigate(`/product/${altProd.slug || altProd.id}`);
-                  }
-                }}
-                className="px-5 py-2.5 rounded-xl bg-espresso-800 hover:bg-espresso-950 text-ivory text-xs font-bold tracking-wide transition-colors shrink-0"
-              >
-                View Alternative ↗
-              </button>
-            </div>
-          </section>
-        )}
+        {isBeautyProduct && <DupeFinderSection product={product} catalogue={PRODUCTS_DATA} />}
 
         {/* Beauty review sources apply only to beauty catalogue products. */}
         {isBeautyProduct && <ReviewIntelligenceHub product={product} />}
