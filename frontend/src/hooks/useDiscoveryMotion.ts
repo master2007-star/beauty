@@ -44,7 +44,7 @@ export function useDiscoveryMotion(
         scrollTrigger: {
           trigger: hero,
           start: 'top top',
-          end: '+=310%',
+          end: () => window.matchMedia('(max-width: 760px)').matches ? '+=215%' : '+=310%',
           pin: true,
           scrub: true,
           refreshPriority: 1,

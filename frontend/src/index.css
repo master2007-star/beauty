@@ -83,13 +83,7 @@ em { font-family: var(--accent); font-weight: 400; }
   pointer-events: none;
 }
 .velune-stage {
-  background:
-    var(--grain),
-    radial-gradient(ellipse at 52% 40%, #fff 5%, transparent 66%),
-    radial-gradient(ellipse at 68% 76%, var(--amber-light), transparent 51%),
-    radial-gradient(ellipse at 100% 0%, var(--botanical), transparent 52%),
-    radial-gradient(ellipse at 0% 100%, var(--petal), transparent 54%),
-    var(--paper);
+  background: radial-gradient(ellipse at 52% 40%, #fff 35%, var(--paper));
 }
 .velune-stage::before {
   content: "";

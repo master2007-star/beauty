@@ -15,10 +15,11 @@ export function VeluneBottleScene({ poseRef, onReady }: {
     const pose = poseRef.current;
 
     const canvas = document.createElement('canvas');
-    if (!window.WebGL2RenderingContext) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+      // Some GPUs can render WebGL2 but reject an antialiased drawing buffer.
+      const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+        ?? canvas.getContext('webgl2', { alpha: true, antialias: false });
       if (!context) return;
       renderer = new THREE.WebGLRenderer({ canvas, context });
     } catch {
