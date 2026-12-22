@@ -36,7 +36,9 @@ describe('catalogue data quality', () => {
         .map(({ brand }) => brand.trim().toLocaleLowerCase()),
     );
 
-    expect(sunscreenBrands.size).toBeGreaterThan(0);
+    expect(sunscreenBrands.size).toBeGreaterThanOrEqual(8);
+    expect(PRODUCTS_DATA.filter(({ subcategory }) => subcategory.toLocaleLowerCase() === 'sunscreen').length)
+      .toBeGreaterThanOrEqual(8);
     for (const product of PRODUCTS_DATA) {
       expect(product.image, `${product.id}: image URL`).toMatch(/^\/images\/products\/[^/]+\.webp$/);
     }

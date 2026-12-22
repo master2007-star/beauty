@@ -83,7 +83,7 @@ describe('matching.ts — Exact Product Matching Engine', () => {
     const sunscreens = searchProductsLocal(PRODUCTS_DATA, 'sunscreen');
     expect(sunscreens.length).toBeGreaterThan(0);
     expect(sunscreens.every((p) => /sunscreen|spf/i.test(`${p.name} ${p.subcategory}`))).toBe(true);
-    expect(new Set(sunscreens.map(p => p.brand)).size).toBe(2);
+    expect(new Set(sunscreens.map(p => p.brand)).size).toBeGreaterThanOrEqual(8);
     expect(new Set(searchProductsLocal(PRODUCTS_DATA, 'spf').map(p => p.brand)).size).toBeGreaterThanOrEqual(2);
   });
 
