@@ -443,7 +443,9 @@ export function searchProductsLocal(products: Product[], query: string): Product
 
   const fuse = new Fuse(searchable, {
     includeScore: true,
-    threshold: 0.42,
+    // Beauty ingredient names are often misspelled by one character (e.g.
+    // "niaciamide"); allow a little more fuzz while retaining ranked matches.
+    threshold: 0.5,
     ignoreLocation: true,
     keys: [
       { name: 'barcode', weight: 0.35 },

@@ -70,6 +70,12 @@ describe('matching.ts — Exact Product Matching Engine', () => {
     expect(sunscreens.every((p) => /sunscreen|spf/i.test(`${p.name} ${p.subcategory}`))).toBe(true);
   });
 
+  it('finds ingredient-ish terms with a common one-character typo', () => {
+    expect(searchProductsLocal(PRODUCTS_DATA, 'niaciamide').some((p) =>
+      /niacinamide/i.test(`${p.name} ${p.keyIngredients.join(' ')}`)
+    )).toBe(true);
+  });
+
   it('does not verify ID-only or search-link offers without exact variant evidence', () => {
     const idOnly = evaluateProductMatch(dotAndKeySunscreen, { productId: 'prod-01' });
     expect(idOnly.verdict).toBe('possible_match');
