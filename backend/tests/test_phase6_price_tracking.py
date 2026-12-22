@@ -29,6 +29,7 @@ Alert Logic:
 """
 
 from datetime import datetime, timezone
+import math
 import tempfile
 import os
 import pytest
@@ -201,6 +202,16 @@ def test_p6_08_reject_invalid_target_prices(p6_test_db):
     _, _, t_id = add_tracked_product(product_id=1, target_price=500.0, custom_path=p6_test_db)
     update_ok, update_msg = update_target_price(t_id, -20.0, custom_path=p6_test_db)
     assert update_ok is False
+
+
+@pytest.mark.parametrize("invalid_price", [math.nan, math.inf, -math.inf])
+def test_tracking_rejects_non_finite_target_prices(p6_test_db, invalid_price):
+    added, _, _ = add_tracked_product(1, invalid_price, custom_path=p6_test_db)
+    assert added is False
+
+    _, _, tracking_id = add_tracked_product(1, 500.0, custom_path=p6_test_db)
+    updated, _ = update_target_price(tracking_id, invalid_price, custom_path=p6_test_db)
+    assert updated is False
 
 
 def test_p6_09_handle_nonexistent_product(p6_test_db):

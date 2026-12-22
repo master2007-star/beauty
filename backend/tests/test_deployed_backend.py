@@ -57,6 +57,13 @@ def test_routines_and_price_alerts_persist_and_are_private(client):
     assert client.get('/api/profile').status_code == 401
     assert client.get('/api/shopping-state').status_code == 401
     assert client.put('/api/shopping-state', headers=headers, json={'trackedProducts': [{**state['trackedProducts'][0], 'targetPrice': -1}]}).status_code == 422
+    invalid_alert = {
+        'id': 'alert-zero', 'trackingId': 'track-test', 'productId': 'prod-01',
+        'productName': 'Test', 'productImage': '', 'alertType': 'price_drop',
+        'currentPrice': 0, 'storeName': 'Test', 'message': 'Test',
+        'timestamp': '2026-11-25',
+    }
+    assert client.put('/api/shopping-state', headers=headers, json={'alerts': [invalid_alert]}).status_code == 422
 
 
 def test_allowed_frontend_origin_and_demo_prices(client):

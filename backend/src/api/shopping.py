@@ -30,9 +30,9 @@ class Notification(BaseModel):
     productName: str = Field(max_length=500)
     productImage: str = Field(max_length=2000)
     alertType: Literal['target_reached', 'price_drop']
-    currentPrice: float = Field(ge=0, le=1000000)
-    previousPrice: Optional[float] = None
-    targetPrice: Optional[float] = None
+    currentPrice: float = Field(gt=0, le=1000000)
+    previousPrice: Optional[float] = Field(default=None, gt=0, le=1000000)
+    targetPrice: Optional[float] = Field(default=None, gt=0, le=1000000)
     storeName: str = Field(max_length=100)
     message: str = Field(max_length=2000)
     timestamp: str = Field(max_length=100)

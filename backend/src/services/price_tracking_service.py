@@ -9,6 +9,7 @@ Handles:
 - Safe integration with SQLite database and existing price history
 """
 
+import math
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -48,7 +49,7 @@ def add_tracked_product(
     except (ValueError, TypeError):
         return False, "Target price must be a valid numeric value.", None
 
-    if target_price_flt <= 0:
+    if not math.isfinite(target_price_flt) or target_price_flt <= 0:
         return False, "Target price must be greater than zero.", None
 
     # 2. Validate trigger type
@@ -274,7 +275,7 @@ def update_target_price(
     except (ValueError, TypeError):
         return False, "Target price must be a valid numeric value."
 
-    if new_target_flt <= 0:
+    if not math.isfinite(new_target_flt) or new_target_flt <= 0:
         return False, "Target price must be greater than zero."
 
     migrate_db(custom_path)
@@ -485,6 +486,12 @@ def evaluate_tracking_rules(
                 continue
 
             cur_price = round(float(lowest_offer["current_price"]), 2)
+            if not math.isfinite(cur_price) or cur_price <= 0:
+                cursor.execute(
+                    "UPDATE price_tracking SET last_checked_at = ? WHERE id = ?",
+                    (now_str, t_id),
+                )
+                continue
             store_name = str(lowest_offer["store_name"])
             offer_id = lowest_offer["offer_id"]
 
