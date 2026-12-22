@@ -21,6 +21,7 @@ import { DiscoveryHomePage } from './pages/DiscoveryHomePage';
 
 // Lazy-Loaded Routes & Interactive Modals/Drawers
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage').then(m => ({ default: m.SearchResultsPage })));
+const IngredientCheckerPage = lazy(() => import('./pages/IngredientCheckerPage').then(m => ({ default: m.IngredientCheckerPage })));
 const ProductDetailPage = lazy(() =>
   import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
 );
@@ -170,7 +171,7 @@ export const AppContent: React.FC = () => {
               }
             />
 
-            <Route path="/search" element={<SearchResultsPage />} /><Route path="/product/:slugOrId" element={<ProductDetailPage />} />
+            <Route path="/search" element={<SearchResultsPage />} /><Route path="/ingredients" element={<IngredientCheckerPage />} /><Route path="/product/:slugOrId" element={<ProductDetailPage />} />
             <Route path="/compare" element={<CompareProductsPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
             <Route path="/profile" element={<ProfilePage />} />

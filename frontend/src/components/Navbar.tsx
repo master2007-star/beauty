@@ -50,7 +50,7 @@ export function Navbar({ wishlistCount, unreadAlertCount, onOpenWishlist, onOpen
       </div>
       {open && <nav className="site-menu" id="site-menu" aria-label="More navigation" onClick={() => setOpen(false)}>
         <Link to="/#categories">categories</Link><Link to="/#brands">brands</Link><Link to="/#about">our approach</Link>
-        <Link to="/compare">compare products</Link><Link to="/routines">my routines</Link><Link to="/watchlist">watchlist</Link>
+        <Link to="/compare">compare products</Link><Link to="/ingredients">ingredient checker</Link><Link to="/routines">my routines</Link><Link to="/watchlist">watchlist</Link>
         <button onClick={onOpenPriceAlerts}>price alerts {unreadAlertCount > 0 && <span>({unreadAlertCount})</span>}</button>
         <button onClick={onOpenScanner}>scan a barcode</button><button onClick={onOpenAssistant}>beauty assistant</button>
         {user ? <Link to="/profile">my account</Link> : <button onClick={() => openAuthModal('login')}>sign in</button>}
