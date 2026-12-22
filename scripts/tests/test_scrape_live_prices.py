@@ -19,6 +19,9 @@ from scrape_live_prices import (  # noqa: E402
     normalized_variant,
     variant_mismatch_note,
     scrape_google_shopping,
+    _shopify_json_fallback,
+    _myntra_size_map,
+    _myntra_exact_size,
 )
 
 
@@ -62,6 +65,7 @@ class ScraperPolicyTests(unittest.TestCase):
         self.assertEqual(normalized_variant("0.05 kg"), normalized_variant("50 g"))
         self.assertEqual(normalized_variant("30 ml"), (30.0, "ml"))
         self.assertIsNone(normalized_variant("Pack of 2 x 30 ml"))
+        self.assertIsNone(normalized_variant("50 ml x 2"))
         self.assertIsNotNone(variant_mismatch_note("Mini 15 ml", "30 ml"))
         self.assertIsNone(variant_mismatch_note("50 g", "0.05 kg"))
         self.assertIn("variant mismatch: found 80g, catalogue 50 g", variant_mismatch_note("80g", "50 g"))
@@ -138,6 +142,146 @@ class ScraperPolicyTests(unittest.TestCase):
 
     def test_indian_number_grouping_parses_correctly(self):
         self.assertEqual(parse_numeric_price("₹1,49,900"), 149900)
+
+
+class TestMyntraSizeMap(unittest.TestCase):
+    """Myntra _myntra_size_map helper — normalize dict/list containers into {label: entry}.
+
+    The function simply passes entries through; what matters is that the size
+    label becomes the dict key and that availability booleans are preserved."""
+    def test_dict_sizes(self):
+        result = _myntra_size_map({"50 ml": {"available": True}, "15 ml": {"available": False}})
+        self.assertIn("50 ml", result)
+        self.assertIn("15 ml", result)
+        self.assertTrue(result["50 ml"]["available"])
+        self.assertFalse(result["15 ml"]["available"])
+
+    def test_list_sizes(self):
+        result = _myntra_size_map([
+            {"name": "100 ml", "available": True},
+            {"name": "50 ml", "available": False},
+        ])
+        self.assertIn("100 ml", result)
+        self.assertIn("50 ml", result)
+        self.assertTrue(result["100 ml"]["available"])
+        self.assertFalse(result["50 ml"]["available"])
+
+    def test_list_with_size_key(self):
+        result = _myntra_size_map([{"size": "200 g", "available": True}])
+        self.assertIn("200 g", result)
+        self.assertTrue(result["200 g"]["available"])
+
+    def test_mixed(self):
+        result = _myntra_size_map(
+            {"75 ml": {"available": True}}, [{"size": "25 ml", "available": False}]
+        )
+        self.assertIn("75 ml", result)
+        self.assertIn("25 ml", result)
+        self.assertTrue(result["75 ml"]["available"])
+        self.assertFalse(result["25 ml"]["available"])
+
+
+class TestMyntraExactSize(unittest.TestCase):
+    """Myntra _myntra_exact_size — exact-size matching against catalogue quantity."""
+
+    def test_exact_size_matches(self):
+        size_map = {"50 ml": {"available": True}, "15 ml": {"available": False}}
+        exact, note = _myntra_exact_size(size_map, "50 ml")
+        self.assertEqual(exact, ["50 ml"])
+        self.assertIsNone(note)
+
+    def test_no_exact_size_returns_blocker(self):
+        size_map = {"15 ml": {"available": True}}
+        exact, note = _myntra_exact_size(size_map, "50 ml")
+        self.assertEqual(exact, [])
+        self.assertIn("catalogue quantity", note)
+
+    def test_no_quantity_cannot_verify(self):
+        size_map = {"50 ml": {"available": True}}
+        exact, note = _myntra_exact_size(size_map, "")
+        self.assertEqual(exact, [])
+        self.assertIn("catalogue has no quantity", note)
+
+    def test_empty_size_map(self):
+        exact, note = _myntra_exact_size({}, "50 ml")
+        self.assertEqual(exact, [])
+        self.assertIsNone(note)  # No sizes listed → nothing to compare against; main loop handles
+
+
+class TestShopifyExactVariant(unittest.TestCase):
+    """Exact-variant selection from Shopify /products/<handle>.json — not cheapest."""
+
+    class FakeResp:
+        def __init__(self, json_data, status=200):
+            self.status_code = status
+            self._json = json_data
+        def json(self):
+            return self._json
+
+    def _shopify(self, variants_data, quantity):
+        # Use /products/serum so the url-joins to https://example.com/products/serum
+        resp = self.FakeResp({"product": {"title": "Brand Serum", "url": "/products/serum", "variants": variants_data}})
+        from scrape_live_prices import _shopify_json_fallback
+        evidence, note = _shopify_json_fallback(resp, "https://example.com/products/serum", quantity)
+        return evidence, note
+
+    def test_exact_variant_selected_not_cheapest(self):
+        variants = [
+            {"id": 1, "title": "15 ml", "option1": "15 ml", "price": "200.00", "compare_at_price": "350.00", "available": True},
+            {"id": 2, "title": "50 ml", "option1": "50 ml", "price": "500.00", "compare_at_price": "700.00", "available": True},
+            {"id": 3, "title": "50 ml x 2", "option1": "50 ml x 2", "price": "900.00", "compare_at_price": "1400.00", "available": True},
+        ]
+        evidence, note = self._shopify(variants, "50 ml")
+        self.assertIsNone(note)
+        self.assertEqual(evidence["price"], 500.00)
+        self.assertEqual(evidence["originalPrice"], 700.00)
+        self.assertEqual(evidence["variant"], "50 ml")
+        self.assertEqual(evidence["url"], "https://example.com/products/serum?variant=2")
+        self.assertEqual(evidence["inStock"], True)
+
+    def test_multipack_only_returns_honest_blocker(self):
+        variants = [
+            {"id": 1, "title": "50 ml x 2", "option1": "50 ml x 2", "price": "500.00", "compare_at_price": "800.00", "available": True},
+        ]
+        evidence, note = self._shopify(variants, "50 ml")
+        self.assertIsNotNone(note)
+        self.assertIn("no variant matching", note)
+        self.assertIsNone(evidence)
+
+    def test_exact_variant_uses_available_preferred(self):
+        variants = [
+            {"id": 1, "title": "50 ml", "option1": "50 ml", "price": "500.00", "compare_at_price": "700.00", "available": False},
+            {"id": 2, "title": "50 ml", "option1": "50 ml", "price": "520.00", "compare_at_price": "720.00", "available": True},
+        ]
+        evidence, note = self._shopify(variants, "50 ml")
+        self.assertIsNone(note)
+        self.assertEqual(evidence["price"], 520.00)
+        self.assertEqual(evidence["inStock"], True)
+
+    def test_no_quantity_in_catalog_returns_honest_blocker(self):
+        variants = [
+            {"id": 1, "title": "50 ml", "option1": "50 ml", "price": "500.00", "compare_at_price": "700.00", "available": True},
+        ]
+        evidence, note = self._shopify(variants, "")
+        self.assertIsNone(evidence)
+        self.assertIn("catalogue has no quantity", note)
+
+
+class TestVariantEvidenceBlockers(unittest.TestCase):
+    """Test that variant mismatch notes propagate correctly."""
+
+    def test_shopify_no_variant_when_quantity_missing(self):
+        from scrape_live_prices import _shopify_json_fallback
+        class FakeResp:
+            def __init__(self, data):
+                self.status_code = 200
+                self._data = data
+            def json(self):
+                return self._data
+        resp = FakeResp({"product": {"title": "X", "url": "/p", "variants": [{"id": 1, "title": "15 ml", "option1": "15 ml", "price": "100", "compare_at_price": "150", "available": True}]}})
+        evidence, note = _shopify_json_fallback(resp, "https://x.com/p", "")
+        self.assertIsNone(evidence)
+        self.assertIn("catalogue has no quantity", note)
 
 
 if __name__ == "__main__":

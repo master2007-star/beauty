@@ -406,6 +406,9 @@ def normalized_variant(value: Any) -> Optional[Tuple[float, str]]:
     text = str(value or "").lower().replace(",", "")
     if re.search(r"\b(?:pack|set)\s*(?:of\s*)?\d+|\b\d+\s*(?:pack|pcs|pieces)\b|\b\d+\s*[x×]\s*\d", text):
         return None
+    # "50 ml x 2", "3 x 50 g" — quantity × count, i.e. multipack/dimension: reject.
+    if re.search(r"\b\d+(?:\.\d+)?\s*(?:g|gm|kg|ml|l|lit(?:re|er)s?)?\s*[x×]\s*\d+(?:\.\d+)?", text):
+        return None
     matches = re.findall(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(kg|g|gm|grams?|ml|l|lit(?:re|er)s?)\b", text)
     if len(matches) != 1:
         return None
@@ -593,8 +596,11 @@ def scrape_nykaa(
     purchase_url: str,
     product_name: str = "",
     brand: str = "",
+    quantity: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
-    """Nykaa: app API first, then JSON-LD HTML. WAF 403s are recorded, not bypassed."""
+    """Nykaa: app API first, then JSON-LD HTML. WAF 403s are recorded, not bypassed.
+    `quantity` is accepted for dispatch uniformity; offers without explicit
+    variant evidence are downgraded by the main-loop exact-variant gate."""
     direct_url = purchase_url
     prod_id_match = re.search(r"productId=(\d+)", purchase_url) or re.search(r"/p/(\d+)", purchase_url)
     blockers: List[str] = []
@@ -696,6 +702,7 @@ def scrape_amazon(
     purchase_url: str,
     product_name: str = "",
     brand: str = "",
+    quantity: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
     """Amazon: /s?k= search cards (robots-allowed) → first non-sponsored card
     with title match → /dp/<ASIN> (robots-allowed) → JSON-LD/price parsing.
@@ -838,8 +845,11 @@ def scrape_tira(
     purchase_url: str,
     product_name: str,
     brand: str,
+    quantity: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
-    """Tira: catalog API first, then search-page HTML. WAF 403s are recorded."""
+    """Tira: catalog API first, then search-page HTML. WAF 403s are recorded.
+    `quantity` is accepted for dispatch uniformity; offers without explicit
+    variant evidence are downgraded by the main-loop exact-variant gate."""
     direct_url: Optional[str] = None
     query = ""
     parsed = urllib.parse.urlparse(purchase_url)
@@ -914,9 +924,12 @@ def scrape_purplle(
     purchase_url: str,
     product_name: str,
     brand: str,
+    quantity: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
     """Purplle: search page HTML first. The SPA has no server-rendered data and
-    its product API requires an API key (HTTP 401) — recorded, not bypassed."""
+    its product API requires an API key (HTTP 401) — recorded, not bypassed.
+    `quantity` is accepted for dispatch uniformity; offers without explicit
+    variant evidence are downgraded by the main-loop exact-variant gate."""
     direct_url: Optional[str] = None
     blockers: List[str] = []
 
@@ -986,16 +999,57 @@ def scrape_purplle(
     return None, direct_url, note
 
 
+def _myntra_size_map(*containers: Any) -> Dict[str, Any]:
+    """Normalize Myntra PDP/search size containers into {size_label: entry}.
+
+    Myntra exposes sizes as a dict keyed by size label ({"50 ml": {"id":…,
+    "available": true}}), as a list of {name/size, available} items, or as a
+    single scalar label. Returns {} when no size information exists."""
+    out: Dict[str, Any] = {}
+    for container in containers:
+        if isinstance(container, dict):
+            for label, entry in container.items():
+                out[str(label).strip()] = entry
+        elif isinstance(container, list):
+            for item in container:
+                if isinstance(item, dict):
+                    label = str(item.get("name") or item.get("size") or "").strip()
+                    if label:
+                        out[label] = item
+        elif isinstance(container, str) and container.strip():
+            out[container.strip()] = {}
+    return {label: entry for label, entry in out.items() if label}
+
+
+def _myntra_exact_size(size_map: Dict[str, Any], quantity: str) -> Tuple[List[str], Optional[str]]:
+    """Return (exact_size_labels, blocker_note_or_None) against the catalogue quantity."""
+    if not size_map:
+        return [], None
+    if not quantity:
+        return [], "Myntra lists sizes but the catalogue has no quantity, so exact-variant evidence is impossible"
+    exact = [label for label in size_map if not variant_mismatch_note(label, quantity)]
+    if exact:
+        return exact, None
+    return [], (
+        f"Myntra lists sizes [{', '.join(sorted(size_map))}] but none matches catalogue quantity '{quantity}' "
+        "(multipacks rejected); exact-size evidence required"
+    )
+
+
 def scrape_myntra(
     client: ScraperClient,
     browser_mgr: PlaywrightBrowserManager,
     purchase_url: str,
     product_name: str = "",
     brand: str = "",
+    quantity: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
     """Myntra: window.__myx PDP parsing. Myntra PDPs are fetchable, but the SSR
     search endpoint ignores query params for this traffic, so placeholder
-    catalogue slugs cannot be resolved to real /buy URLs — recorded honestly."""
+    catalogue slugs cannot be resolved to real /buy URLs — recorded honestly.
+    When PDP data is present, price/MRP come from the PDP (Myntra shows one
+    price per product page) and stock/variant from the exact size entry when
+    the catalogue quantity matches a listed size; otherwise a blocker."""
     direct_url: Optional[str] = None
     target_url = purchase_url
     blocker_note: Optional[str] = None
@@ -1193,32 +1247,43 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _shopify_json_fallback(resp, base_url: str) -> Optional[Dict[str, Any]]:
-    """Parse a Shopify /products/<handle>.json product endpoint response."""
+def _shopify_json_fallback(resp, base_url: str, quantity: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Parse a Shopify /products/<handle>.json product endpoint response.
+
+    Selects the variant whose title/option values state the exact catalogue
+    quantity (units normalized g/kg/ml/l; multipacks rejected). Price,
+    compare_at_price (MRP) and available/stock all come from that same
+    variant — never the cheapest or the first variant. Returns
+    (evidence, note): evidence is None with an honest blocker note when no
+    variant matches the exact quantity."""
     try:
         data = resp.json()
     except Exception:
-        return None
+        return None, "Shopify product JSON was not parseable"
     product = data.get("product")
     if not isinstance(product, dict):
-        return None
+        return None, "Shopify product JSON had no product payload"
     variants = [v for v in product.get("variants", []) if isinstance(v, dict)]
-    available = [v for v in variants if v.get("available")]
-    pool = available or variants
-    if not pool:
-        return None
-    first = pool[0]
-    # Selling price: cheapest available variant is what a buyer actually pays.
-    prices = [parse_numeric_price(v.get("price")) for v in pool]
-    prices = [p for p in prices if p]
-    price = min(prices) if prices else None
-    mrp = parse_numeric_price(first.get("compare_at_price"))
-    if mrp is None:
-        compare_prices = [parse_numeric_price(v.get("compare_at_price")) for v in pool]
-        compare_prices = [p for p in compare_prices if p]
-        if compare_prices:
-            mrp = max(compare_prices)
-    in_stock = bool(available)
+    if not variants:
+        return None, "Shopify product JSON listed no variants"
+    exact = []
+    for variant in variants:
+        evidence = " ".join(dict.fromkeys(str(variant.get(key, "")) for key in ("title", "option1", "option2", "option3")))
+        if not variant_mismatch_note(evidence, quantity):
+            exact.append(variant)
+    if not exact:
+        listed = ", ".join(
+            str(v.get("title") or " ".join(str(v.get(key, "")) for key in ("option1", "option2", "option3")).strip())
+            for v in variants[:6]
+        ) or "unknown"
+        if not quantity:
+            return None, "catalogue has no quantity for this product; exact-variant evidence required, so no Shopify variant was accepted"
+        return None, f"Shopify product JSON has no variant matching catalogue quantity '{quantity}' (variants: {listed}); cheapest/first variant not substituted"
+    available_exact = [v for v in exact if v.get("available")]
+    selected = (available_exact or exact)[0]
+    price = parse_numeric_price(selected.get("price"))
+    mrp = parse_numeric_price(selected.get("compare_at_price"))
+    in_stock = bool(selected.get("available"))
     url = product.get("url")
     if url:
         if url.startswith("/"):
@@ -1226,21 +1291,24 @@ def _shopify_json_fallback(resp, base_url: str) -> Optional[Dict[str, Any]]:
             url = f"{parsed.scheme}://{parsed.netloc}{url}"
         elif not url.startswith("http"):
             url = base_url
+    variant_url = f"{url}{'&' if '?' in url else '?'}variant={urllib.parse.quote(str(selected['id']))}" if url and selected.get("id") else url
     return {
         "price": price,
         "originalPrice": mrp if (mrp and mrp >= price) else None,
         "inStock": in_stock,
         "stockStatus": availability_label(in_stock),
-        "url": url,
+        "url": variant_url,
         "title": product.get("title"),
+        "variant": selected.get("title") or " ".join(str(selected.get(key, "")) for key in ("option1", "option2", "option3")).strip(),
         "variants": len(variants),
-    }
+    }, None
 
 
 def scrape_official_store(
     client: ScraperClient,
     official_url: str,
     product_name: str = "",
+    quantity: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """Fetch the brand-owned official store page (documented public endpoints):
     HTML JSON-LD first, Shopify /products/<handle>.json as fallback.
@@ -1253,27 +1321,35 @@ def scrape_official_store(
     resp = client.get(official_url)
     status = client.last_status
     currency: Optional[str] = None
+    ld: Optional[Dict[str, Any]] = None
     if resp is not None and resp.status_code == 200 and resp.text:
         soup = BeautifulSoup(resp.text, "html.parser")
         ld = extract_schema_org_jsonld(soup)
-        if ld and ld.get("price"):
+        if ld and ld.get("price") and ld.get("variant"):
+            # JSON-LD carries explicit size/weight evidence — return it; main()
+            # still validates the size against the catalogue quantity.
             ld["url"] = official_url
             return ld, None
         currency_m = re.search(r'name="currency-content"\s+content="([A-Za-z]{3})"', resp.text)
         if currency_m:
             currency = currency_m.group(1).upper()
 
-    # 2. Shopify JSON endpoint fallback (documented public store API)
+    # 2. Shopify JSON endpoint fallback (documented public store API): exact-variant
+    #    evidence. Only reached when the JSON-LD above had no explicit size field,
+    #    because the JSON endpoint lists per-variant price/MRP/stock.
     handle_m = re.search(r"/products/([a-z0-9\-]+)$", official_url)
     if handle_m and currency == "INR":
         json_url = official_url + ".json"
         resp2 = client.get(json_url)
         if resp2 is not None and resp2.status_code == 200:
-            parsed = _shopify_json_fallback(resp2, official_url)
+            parsed, shopify_note = _shopify_json_fallback(resp2, official_url, quantity)
             if parsed and parsed.get("price"):
-                parsed["url"] = official_url
+                parsed["url"] = parsed.get("url") or official_url
                 parsed["source"] = "shopify-products-json"
                 return parsed, None
+            return None, shopify_note or "Shopify product JSON had no parseable INR price"
+        if resp2 is not None and resp2.status_code != 200:
+            return None, f"Shopify product JSON endpoint HTTP {resp2.status_code}; exact-variant evidence unavailable"
 
     if status in (401, 403):
         return None, f"official store HTTP {status} (rate-limited or WAF Access Denied)"
@@ -1285,6 +1361,11 @@ def scrape_official_store(
         return None, f"official store HTTP {resp.status_code}"
     if currency and currency != "INR":
         return None, f"official store prices are in {currency}, not INR — evidence not usable for INR comparison"
+    if ld and ld.get("price"):
+        return None, (
+            f"official store JSON-LD has an INR price but no explicit size field for catalogue quantity "
+            f"'{quantity or 'unspecified'}'; exact-variant evidence required"
+        )
     if resp is not None:
         return None, "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)"
     return None, "official store unreachable (egress rate-limited or network error)"
@@ -1386,7 +1467,7 @@ def main() -> None:
                 # Dispatch retailer-specific scraper (browser UA, robots-gated, paced)
                 if store_id in RETAILER_DISPATCH:
                     scraped_data, direct_url, note = RETAILER_DISPATCH[store_id](
-                        client, browser_mgr, purchase_url, pname, pbrand
+                        client, browser_mgr, purchase_url, pname, pbrand, prod.get("quantity", "")
                     )
                 else:
                     resp = client.get(purchase_url)
@@ -1480,7 +1561,7 @@ def main() -> None:
             official_evidence: Optional[Dict[str, Any]] = None
             if prod.get("officialUrl") and "nykaa.com" not in prod["officialUrl"]:
                 official_total += 1
-                official_data, official_note = scrape_official_store(client, prod["officialUrl"], pname)
+                official_data, official_note = scrape_official_store(client, prod["officialUrl"], pname, prod.get("quantity", ""))
                 if official_data and official_data.get("price") and official_data["price"] > 0:
                     official_title = official_data.get("title")
                     official_variant = official_data.get("variant") or official_title
