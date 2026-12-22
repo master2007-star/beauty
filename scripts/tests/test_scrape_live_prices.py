@@ -47,6 +47,30 @@ class FakeSession:
 
 
 class ScraperPolicyTests(unittest.TestCase):
+    def test_shopping_candidate_immersion_is_capped_per_product(self):
+        shopping = Mock(status_code=200)
+        shopping.json.return_value = {
+            "shopping_results": [
+                {"title": "Brand Product 30 ml", "product_id": str(i)}
+                for i in range(5)
+            ]
+        }
+        immersed = Mock(status_code=200)
+        immersed.json.return_value = {"product_results": {"stores": []}}
+        client = Mock()
+        client.session.get.side_effect = [shopping, immersed, immersed]
+
+        evidence, url, note = scrape_google_shopping(
+            client,
+            {"brand": "Brand", "name": "Product", "quantity": "30 ml"},
+            "test-key",
+            "test-key",
+        )
+
+        self.assertIsNone(evidence)
+        self.assertIsNone(url)
+        self.assertEqual(client.session.get.call_count, 3)  # search + max 2 immersions
+
     def test_mrp_requires_product_offer_binding_not_pagewide_strikethrough(self):
         cases = [
             '<script type="application/ld+json">{"@type":"Product","offers":{"price":"369","originalPrice":"595","priceCurrency":"INR"}}</script>',

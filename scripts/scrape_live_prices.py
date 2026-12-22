@@ -560,7 +560,10 @@ def scrape_google_shopping(
             reject("shopping result lacks Google product identifier")
         else:
             candidates.append(item)
-    for item in candidates:
+    # A single Shopping search can return many near-duplicate candidates. Bound
+    # immersive-product requests so one catalogue product cannot consume the
+    # remaining SerpApi quota.
+    for item in candidates[:2]:
         try:
             params: Dict[str, Any] = {
                 "engine": "google_product", "gl": "in", "hl": "en", "api_key": serpapi_key,
