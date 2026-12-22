@@ -138,7 +138,7 @@ export const AppContent: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-ivory text-espresso-900 font-sans selection:bg-rose-200 selection:text-espresso-950 flex flex-col justify-between">
+    <div className="site-shell min-h-screen text-espresso-900 font-sans selection:bg-rose-200 selection:text-espresso-950 flex flex-col justify-between">
       {/* Global Navigation Header */}
       <Navbar
         wishlistCount={wishlistCount}
@@ -157,7 +157,6 @@ export const AppContent: React.FC = () => {
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenAssistant={() => setIsAssistantOpen(true)}
       />
-      {location.pathname !== '/' && <div className="mx-auto mt-3 w-full max-w-7xl px-4">{priceFeedStatus}</div>}
       <Suspense fallback={null}>
         <PriceAlertDrawer
           open={isPriceAlertDrawerOpen}
@@ -168,6 +167,7 @@ export const AppContent: React.FC = () => {
 
       {/* Dynamic Route View */}
       <main id="main-content" tabIndex={-1} className="route-content">
+        {location.pathname !== '/' && <div className="route-feed">{priceFeedStatus}</div>}
         <Suspense fallback={RouteLoadingFallback}>
           <Routes>
             <Route

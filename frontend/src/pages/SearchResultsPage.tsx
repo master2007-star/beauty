@@ -8,6 +8,7 @@ import { searchProductsLocal } from '../lib/matching';
 import { searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
 import { getVerifiedLowestOffer, formatINR, computeVerifiedDiscount } from '../lib/validation';
 import { ProductCard } from '../components/ProductCard';
+import { Button } from '../components/ui/button';
 import type { Product } from '../types';
 
 export function SearchResultsPage() {
@@ -85,7 +86,9 @@ export function SearchResultsPage() {
         <button className="search-submit" aria-label="Run search"><ArrowRight /></button>
       </form>
       <nav aria-label="Popular searches" className="pw-popular-searches">
-        {popularSearches.map(term => <button key={term} type="button" className="pw-button" onClick={() => setParams({ q: term })}>{term}</button>)}
+        {popularSearches.map(term => (
+          <Button key={term} type="button" variant="outline" size="sm" onClick={() => setParams({ q: term })}>{term}</Button>
+        ))}
       </nav>
     </div>
     <div className="pw-filters">{facets.map(({ key, options }) => <label key={key}><span className="sr-only">{key}</span>

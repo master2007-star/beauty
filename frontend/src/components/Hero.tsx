@@ -18,6 +18,7 @@ export function Hero({ poseRef, onSceneReady }: HeroProps) {
   return (
     <section className="pw-hero" aria-labelledby="hero-title">
       <div className="velune-stage" aria-hidden="true">
+        <div className="hero-bokeh" />
         <Suspense fallback={null}>
           <VeluneBottleScene poseRef={poseRef} onReady={onSceneReady} />
         </Suspense>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 600">
+  <defs>
+    <filter id="penumbra" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <linearGradient id="shadow" x2="0.78" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#695b45" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#877851" stop-opacity=".14"/>
+    </linearGradient>
+    <path id="leaf" d="M0 0C-32-24-47-79-9-136C-15-100 43-57 0 0Z"/>
+  </defs>
+  <g filter="url(#penumbra)" fill="url(#shadow)">
+    <path d="M656 10C493 52 379 151 305 266C240 367 167 419 65 449C181 430 260 373 312 278C396 150 504 67 656 19Z"/>
+    <use href="#leaf" transform="translate(523 63) rotate(-78) scale(1.28)"/>
+    <use href="#leaf" transform="translate(459 108) rotate(-47) scale(1.32 1.44)"/>
+    <use href="#leaf" transform="translate(431 125) rotate(96) scale(1.08 1.57)"/>
+    <use href="#leaf" transform="translate(376 178) rotate(-61) scale(1.04 1.4)"/>
+    <use href="#leaf" transform="translate(350 210) rotate(122) scale(1.2 1.52)"/>
+    <use href="#leaf" transform="translate(303 272) rotate(-63) scale(.94 1.16)"/>
+    <use href="#leaf" transform="translate(280 314) rotate(114) scale(.92 1.18)"/>
+    <use href="#leaf" transform="translate(238 360) rotate(-56) scale(.85 1.02)"/>
+    <use href="#leaf" transform="translate(207 388) rotate(140) scale(.73 1.04)"/>
+    <use href="#leaf" transform="translate(159 415) rotate(-72) scale(.68 .91)"/>
+  </g>
+</svg>

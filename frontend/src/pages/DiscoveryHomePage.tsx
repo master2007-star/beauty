@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, FlaskConical, Layers, Scale, Tag } from 'lucide-react';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { getVerifiedLowestOffer } from '../lib/validation';
 import { searchProductsLocal } from '../lib/matching';
@@ -18,6 +18,13 @@ interface DiscoveryHomePageProps {
   onOpenUniversalSearch: (query: string) => void;
 }
 
+const routineTools = [
+  { label: 'Ingredient checker', to: '/ingredients', Icon: FlaskConical },
+  { label: 'Build a routine', to: '/routines', Icon: Layers },
+  { label: 'Offers & coupons', to: '/offers', Icon: Tag },
+  { label: 'Compare products', to: '/compare', Icon: Scale },
+];
+
 export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversalSearch }: DiscoveryHomePageProps) {
   const { products } = useCatalogue();
   const featured = useMemo(() => [...products].sort((a, b) =>
@@ -31,18 +38,25 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
   const saved = { toggleWishlist, isWishlisted };
   return <div className="discovery-home" ref={home}>
     <Hero poseRef={pose} onSceneReady={setSceneReady} />
-    <ShelfSearch onSearch={onOpenUniversalSearch} />
-    <ProductRail id="catalog" title="The shelf edit" label="Featured comparisons" products={featured} {...saved} />
+    <div className="shelf-light">
+      <ShelfSearch onSearch={onOpenUniversalSearch} />
+      <ProductRail id="catalog" title="The shelf edit" label="Featured comparisons" products={featured} {...saved} />
+    </div>
     <Marquee scrollDriven />
-    <CategoryGrid />
-    <ProductRail id="sunscreen" title="Sunscreen, compared" label="Daily essentials" products={sunscreen} {...saved} />
+    <div className="category-light">
+      <CategoryGrid />
+      <ProductRail id="sunscreen" title="Sunscreen, compared" label="Daily essentials" products={sunscreen} {...saved} />
+    </div>
     <section className="pw-section home-tools" aria-labelledby="beauty-tools-title">
       <h2 id="beauty-tools-title">Tools for your routine</h2>
       <div>
-        <Link to="/ingredients">Ingredient checker <ArrowUpRight size={17} aria-hidden="true" /></Link>
-        <Link to="/routines">Build a routine <ArrowUpRight size={17} aria-hidden="true" /></Link>
-        <Link to="/offers">Offers & coupons <ArrowUpRight size={17} aria-hidden="true" /></Link>
-        <Link to="/compare">Compare products <ArrowUpRight size={17} aria-hidden="true" /></Link>
+        {routineTools.map(({ label, to, Icon }) => (
+          <Link to={to} key={to}>
+            <span className="tool-icon"><Icon size={19} aria-hidden="true" /></span>
+            <span>{label}</span>
+            <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        ))}
       </div>
     </section>
     <BeautyStory />
