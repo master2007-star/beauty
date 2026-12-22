@@ -74,3 +74,44 @@ def test_allowed_frontend_origin_and_demo_prices(client):
     assert local.status_code == 200
     assert client.get('/api/health').json()['record_count'] == 23
     assert client.get('/api/compare/auto?product_id=1').status_code == 409
+
+
+def test_shopping_state_rejects_empty_malformed_and_out_of_range_payloads(client):
+    token = register(client, 'validation@example.invalid')
+    headers = {'Authorization': 'Bearer ' + token}
+
+    # An empty object is a valid request and normalizes to empty collections.
+    empty = client.put('/api/shopping-state', headers=headers, json={})
+    assert empty.status_code == 200
+    assert client.get('/api/shopping-state', headers=headers).json() == {
+        'trackedProducts': [], 'alerts': []
+    }
+
+    for payload in (
+        [],
+        {'trackedProducts': None},
+        {'trackedProducts': [{}]},
+        {'trackedProducts': [{
+            'id': 'too-high', 'productId': 'prod-01', 'targetPrice': 1000001,
+            'addedAt': '2026-11-25',
+        }]},
+        {'trackedProducts': [{
+            'id': 'bad-product', 'productId': 'not-a-product', 'targetPrice': 10,
+            'addedAt': '2026-11-25',
+        }]},
+    ):
+        response = client.put('/api/shopping-state', headers=headers, json=payload)
+        assert response.status_code == 422, (payload, response.text)
+
+    assert client.put('/api/shopping-state', headers=headers, content='').status_code == 422
+    assert client.put(
+        '/api/shopping-state',
+        content='{"trackedProducts":',
+        headers={**headers, 'Content-Type': 'application/json'}
+    ).status_code == 422
+
+
+def test_product_not_found_returns_structured_404(client):
+    response = client.get('/api/products/no-such-product')
+    assert response.status_code == 404
+    assert response.json()['detail'] == "Product 'no-such-product' not found in catalog."
