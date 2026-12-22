@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import { ProductCard } from './ProductCard';
 import type { Product } from '../types';
 
@@ -50,11 +50,8 @@ export function ProductRail({ title, label, id, products, isWishlisted, toggleWi
         onPointerUp={e => { drag.current = null; e.currentTarget.classList.remove('dragging'); }}
         onPointerCancel={e => { drag.current = null; e.currentTarget.classList.remove('dragging'); }}
         onClickCapture={e => { if (dragged.current && e.detail) { e.preventDefault(); e.stopPropagation(); dragged.current = false; } }}>
-        {products.map((product, i) =>
-          <motion.div key={product.id} initial={reduced ? false : { y: 12, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }}
-            viewport={{ once: true }} transition={{ duration: .35, delay: (i % 4) * .045 }}>
-            <ProductCard product={product} saved={isWishlisted(product.id)} onSave={toggleWishlist} />
-          </motion.div>)}
+        {products.map(product =>
+          <ProductCard key={product.id} product={product} saved={isWishlisted(product.id)} onSave={toggleWishlist} />)}
       </div>
     </section>
   );

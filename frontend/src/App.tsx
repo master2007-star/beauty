@@ -129,6 +129,14 @@ export const AppContent: React.FC = () => {
     } else navigate(`/#${sectionId}`);
   };
 
+  const priceFeedStatus = (
+    <p role="status" className="price-feed-status text-sm text-amber-900">
+      {liveFeedError ?? (isLiveLoaded
+        ? `${liveSnapshotCounts?.totalOffers ? 'Price feed checked' : 'Price feed empty'}${liveUpdatedLabel ? ` · ${liveUpdatedLabel}` : ''}: ${liveSnapshotCounts?.scrapedSuccessCount ?? 0} scraped-success, ${liveSnapshotCounts?.preservedCount ?? 0} preserved, ${liveSnapshotCounts?.fallbackCount ?? 0} catalogue fallback offers. Retailer entries: ${Object.entries(liveSnapshotCounts?.retailerCounts ?? {}).map(([retailer, count]) => `${retailer} ${count}`).join(', ') || 'none'}.`
+        : 'Checking the price feed… catalogue prices are not verified live prices.')}
+    </p>
+  );
+
   return (
     <div className="min-h-screen bg-ivory text-espresso-900 font-sans selection:bg-rose-200 selection:text-espresso-950 flex flex-col justify-between">
       {/* Global Navigation Header */}
@@ -149,11 +157,7 @@ export const AppContent: React.FC = () => {
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenAssistant={() => setIsAssistantOpen(true)}
       />
-      <p role="status" className="price-feed-status mx-auto mt-3 w-full max-w-7xl px-4 text-sm text-amber-900">
-        {liveFeedError ?? (isLiveLoaded
-          ? `${liveSnapshotCounts?.totalOffers ? 'Price feed checked' : 'Price feed empty'}${liveUpdatedLabel ? ` · ${liveUpdatedLabel}` : ''}: ${liveSnapshotCounts?.scrapedSuccessCount ?? 0} scraped-success, ${liveSnapshotCounts?.preservedCount ?? 0} preserved, ${liveSnapshotCounts?.fallbackCount ?? 0} catalogue fallback offers. Retailer entries: ${Object.entries(liveSnapshotCounts?.retailerCounts ?? {}).map(([retailer, count]) => `${retailer} ${count}`).join(', ') || 'none'}.`
-          : 'Checking the price feed… catalogue prices are not verified live prices.')}
-      </p>
+      {location.pathname !== '/' && <div className="mx-auto mt-3 w-full max-w-7xl px-4">{priceFeedStatus}</div>}
       <Suspense fallback={null}>
         <PriceAlertDrawer
           open={isPriceAlertDrawerOpen}
@@ -188,6 +192,10 @@ export const AppContent: React.FC = () => {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
+        {location.pathname === '/' && <details className="home-feed">
+          <summary>Price feed details</summary>
+          {priceFeedStatus}
+        </details>}
       </main>
 
       {/* Slide-out Wishlist & Price Alerts Drawer */}

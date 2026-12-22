@@ -16,6 +16,7 @@ import {
 
 import { useCatalogue } from '../hooks/useCatalogue';
 import { ProductImage } from '../components/ProductImage';
+import { ReferencePrice } from '../components/ReferencePrice';
 import { OfficialProductLink } from '../components/OfficialProductLink';
 import { DupeFinderSection } from '../components/DupeFinderSection';
 import { findProductBySlugOrId, generateProductSlug } from '../utils/slug';
@@ -296,7 +297,10 @@ export const ProductDetailPage: React.FC = () => {
                     )}
                   </div>
                 );
-              })() : <p className="text-sm leading-6 text-espresso-600">No verified price is available for this product yet. Open a retailer listing below to check the current price and availability.</p>}
+              })() : <>
+                <div className="product-reference-price"><ReferencePrice product={product} /></div>
+                <p className="text-sm leading-6 text-espresso-600">Open a retailer listing below to check the current price and availability.</p>
+              </>}
 
               {/* Action Buttons: Wishlist, Price Alert, Assistant, Share */}
               <div className="pt-2 flex flex-wrap gap-2.5">

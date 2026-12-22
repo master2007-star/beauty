@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { ProductCard } from '../components/ProductCard';
-import { Hero } from '../components/Hero';
 import { PRODUCTS_DATA } from '../data/products';
 import type { RetailerOffer } from '../types';
 import { App } from '../App';
@@ -29,10 +28,12 @@ it('opens an exact catalogue product from hero search and keeps its saved state 
   const save = screen.getByRole('button', { name: /Save Watermelon Cooling Sunscreen/ });
   const card = within(save.closest('article')!);
   const productName = card.getByRole('heading').textContent!;
+  const referencePrice = card.getByText(/^₹/).textContent!;
   fireEvent.click(save);
   expect(save).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(card.getByRole('link'));
   expect(await screen.findByRole('heading', { name: productName, level: 1 })).toBeInTheDocument();
+  expect(within(document.querySelector('.product-reference-price') as HTMLElement).getByText(referencePrice)).toBeVisible();
   expect(await screen.findByRole('heading', { name: 'compare store offers.' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Wishlist, 1 saved' })).toBeInTheDocument();
   expect(location.pathname).toMatch(/^\/product\//);
@@ -55,7 +56,7 @@ it('opens the catalogue from the navbar and exposes scanner, assistant and alert
   expect(location.pathname).toBe('/search');
 });
 
-it('shows prices on the shelf and shared card only for a verified exact-variant offer', () => {
+it('labels only a verified exact-variant offer as Best Price on a product card', () => {
   const product = PRODUCTS_DATA.find(p => p.id === 'prod-03')!;
   const offer: RetailerOffer = {
     storeId: 'nykaa', storeName: 'Nykaa', price: 499, originalPrice: 599,
@@ -66,12 +67,11 @@ it('shows prices on the shelf and shared card only for a verified exact-variant 
   };
   function shelf(observation: RetailerOffer) {
     const item = { ...product, storeOffers: [observation] };
-    return <MemoryRouter><Hero products={[item]} onSearch={vi.fn()} />
-      <ProductCard product={item} saved={false} onSave={vi.fn()} /></MemoryRouter>;
+    return <MemoryRouter><ProductCard product={item} saved={false} onSave={vi.fn()} /></MemoryRouter>;
   }
   const { rerender } = render(shelf(offer));
-  expect(screen.getAllByText(/Best Price/)).toHaveLength(2);
-  expect(screen.getAllByText(/₹499/)).toHaveLength(2);
+  expect(screen.getByText('Best Price')).toBeVisible();
+  expect(screen.getByText('₹499')).toBeVisible();
   expect(screen.getByText(/−17%/)).toBeInTheDocument();
   rerender(shelf({ ...offer, originalPrice: undefined }));
   expect(screen.queryByText(/−17%/)).not.toBeInTheDocument();

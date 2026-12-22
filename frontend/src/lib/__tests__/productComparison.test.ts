@@ -39,7 +39,7 @@ describe('product comparison audit', () => {
   it('never calls demo or stale observations verified/live', () => {
     expect(retailerSourceLabel(offer({
       sourceType: 'demo',
-      verificationStatus: 'sample',
+      verificationStatus: 'sample_demo',
       matchClassification: 'verified_match',
     }))).toBe('Sample catalogue baseline');
     expect(retailerSourceLabel(offer({
