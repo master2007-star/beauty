@@ -1,13 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
-import { useReducedMotion } from 'framer-motion';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
 import type { Product } from '../types';
 import { getVerifiedLowestOffer, formatINR } from '../lib/validation';
 import { ProductImage } from './ProductImage';
+import { VeluneBottleScene } from './VeluneBottleScene';
 
 function ShelfPhoto({ product }: { product?: Product }) {
   if (!product) return null;
@@ -25,42 +22,8 @@ function ShelfPhoto({ product }: { product?: Product }) {
 
 export function Hero({ products, onSearch }: { products: Product[]; onSearch: (query: string) => void }) {
   const [query, setQuery] = useState('');
-  const panel = useRef<HTMLElement>(null);
-  const bottle = useRef<HTMLDivElement>(null);
-  const dropper = useRef<HTMLDivElement>(null);
-  const fallingDrop = useRef<HTMLSpanElement>(null);
-  const reduced = useReducedMotion();
-  useEffect(() => {
-    if (reduced || typeof window.matchMedia !== 'function' || !panel.current || !bottle.current || !dropper.current || !fallingDrop.current) return;
-    gsap.registerPlugin(ScrollTrigger);
-    const lenis = new Lenis({ autoRaf: false, anchors: true });
-    const onScroll = () => ScrollTrigger.update();
-    const tick = (time: number) => lenis.raf(time * 1000);
-    lenis.on('scroll', onScroll);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-    const context = gsap.context(() => {
-      const sequence = gsap.timeline({
-        scrollTrigger: {
-          trigger: panel.current,
-          start: 'top top',
-          end: 'bottom top',
-          scrub: 0.65,
-        },
-      });
-      sequence.to(dropper.current, { y: -74, rotate: -3, ease: 'none' }, 0.12)
-        .to(fallingDrop.current, { y: 190, opacity: 1, scale: 0.76, ease: 'none' }, 0.42)
-        .to(fallingDrop.current, { opacity: 0, ease: 'none' }, 0.72)
-        .to(bottle.current, { y: 24, rotate: 2, ease: 'none' }, 0);
-    }, panel);
-    return () => {
-      context.revert();
-      gsap.ticker.remove(tick);
-      lenis.destroy();
-    };
-  }, [reduced]);
   return (
-    <section className="pw-hero velune-hero" ref={panel}>
+    <section className="pw-hero velune-hero">
       <div className="hero-inner">
         <div className="hero-copy">
           <p className="pw-eyebrow hero-kicker"><span aria-hidden="true" /> Nykaa · Amazon · Purplle · Myntra</p>
@@ -77,14 +40,7 @@ export function Hero({ products, onSearch }: { products: Product[]; onSearch: (q
           </div>
         </div>
         <div className="velune-stage" aria-hidden="true">
-          <div className="serum-bottle" ref={bottle}>
-            <div className="serum-dropper" ref={dropper}><span className="dropper-bulb" /><span className="dropper-stem" /></div>
-            <div className="serum-neck" />
-            <div className="serum-cap" />
-            <div className="serum-glass"><span className="serum-label">PRICEWISE<small>serum · 30 ml</small></span></div>
-            <span className="glass-glint" />
-          </div>
-          <span className="falling-serum-drop" ref={fallingDrop} />
+          <VeluneBottleScene />
           <span className="stage-caption">One bottle. Every store.</span>
           <div className="velune-products">
             <ShelfPhoto product={products.find(p => p.id === 'prod-03')} />
