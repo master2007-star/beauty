@@ -703,7 +703,9 @@ def _amazon_page_variant(soup: BeautifulSoup, quantity: str) -> Optional[str]:
     nodes = soup.select(
         "#feature-bullets, #productDetails_techSpec_section_1, "
         "#productDetails_detailBullets_sections1, #detailBullets_feature_div, "
-        "#inline-twister-expanded-dimension-text, #variation_size_name"
+        "#inline-twister-expanded-dimension-text, #variation_size_name, "
+        "#productDetails_db_sections, #productDetails_techSpec_section_2, "
+        "#variation_size_name .selection, #inline-twister-dimension-text"
     )
     text = " ".join(node.get_text(" ", strip=True) for node in nodes)
     # Restrict evidence to a quantity token physically present in those PDP fields.
@@ -711,6 +713,28 @@ def _amazon_page_variant(soup: BeautifulSoup, quantity: str) -> Optional[str]:
         candidate = match.group(0)
         if not variant_mismatch_note(candidate, quantity):
             return candidate
+    return None
+
+
+def _amazon_page_mrp(soup: BeautifulSoup, selling_price: Optional[float]) -> Optional[float]:
+    """Extract an explicitly struck/list price from the same Amazon PDP."""
+    selectors = (
+        "#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen",
+        "#corePriceDisplay_desktop_feature_div .basisPrice",
+        "#corePrice_desktop .basisPrice .a-offscreen",
+        "#corePrice_desktop .basisPrice",
+        "#price .basisPrice .a-offscreen",
+        "#price .basisPrice",
+        "#listPrice",
+        "#priceblock_ourprice_lbl + .a-offscreen",
+        "span.a-text-price .a-offscreen",
+        "del .a-offscreen",
+    )
+    for selector in selectors:
+        for element in soup.select(selector):
+            value = parse_numeric_price(element.get_text(" ", strip=True))
+            if value and selling_price and value >= selling_price:
+                return value
     return None
 
 
@@ -778,6 +802,7 @@ def scrape_amazon(
             if ld and ld.get("price"):
                 if page_variant:
                     ld["variant"] = page_variant
+                    ld["originalPrice"] = ld.get("originalPrice") or _amazon_page_mrp(soup2, ld.get("price"))
                 return ld, direct_url, None
 
             whole = soup2.select_one("span#priceblock_ourprice .a-offscreen, .a-price:not(.a-text-price) span.a-offscreen")
@@ -785,6 +810,7 @@ def scrape_amazon(
             avail_el = soup2.select_one("#availability span")
             price = parse_numeric_price(whole.get_text(strip=True) if whole else None)
             mrp = parse_numeric_price(orig.get_text(strip=True) if orig else None)
+            mrp = mrp or _amazon_page_mrp(soup2, price)
             stock_text = avail_el.get_text(strip=True) if avail_el else None
             in_stock = parse_availability(stock_text) if stock_text and re.search(r"in stock|only \d+ left|dispatch", stock_text, re.I) else None
             if price and price > 0:

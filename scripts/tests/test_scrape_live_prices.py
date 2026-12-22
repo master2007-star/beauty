@@ -23,6 +23,7 @@ from scrape_live_prices import (  # noqa: E402
     _myntra_size_map,
     _myntra_exact_size,
     _amazon_page_variant,
+    _amazon_page_mrp,
 )
 
 
@@ -240,6 +241,33 @@ class TestAmazonPageVariant(unittest.TestCase):
             "html.parser",
         )
         self.assertIsNone(_amazon_page_variant(soup, "50 ml"))
+
+    def test_size_in_detail_bullets_is_explicit_evidence(self):
+        soup = BeautifulSoup(
+            '<div id="detailBullets_feature_div"><li>Item Volume: 100 ml</li></div>',
+            "html.parser",
+        )
+        self.assertEqual(_amazon_page_variant(soup, "100 ml"), "100 ml")
+
+    def test_basis_price_mrp_is_read_only_from_pdp_price_elements(self):
+        soup = BeautifulSoup(
+            '<div id="corePriceDisplay_desktop_feature_div">'
+            '<span class="basisPrice"><span class="a-offscreen">M.R.P.: ₹799.00</span></span>'
+            '</div>',
+            "html.parser",
+        )
+        self.assertEqual(_amazon_page_mrp(soup, 409), 799)
+
+    def test_basis_price_below_selling_price_is_rejected(self):
+        soup = BeautifulSoup(
+            '<span class="basisPrice">₹399</span>',
+            "html.parser",
+        )
+        self.assertIsNone(_amazon_page_mrp(soup, 409))
+
+    def test_unrelated_page_text_is_not_mrp_evidence(self):
+        soup = BeautifulSoup('<p>MRP ₹799</p>', "html.parser")
+        self.assertIsNone(_amazon_page_mrp(soup, 409))
 
 
 class TestShopifyExactVariant(unittest.TestCase):
