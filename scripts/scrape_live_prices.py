@@ -423,6 +423,89 @@ def variant_mismatch_note(found: Any, catalogue: Any) -> Optional[str]:
     return None
 
 
+def _load_secret_file(path: Path, name: str) -> Optional[str]:
+    """Read one environment assignment without ever logging its value."""
+    if os.environ.get(name):
+        return os.environ[name].strip().strip("'\"") or None
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            match = re.match(rf"\s*(?:export\s+)?{re.escape(name)}\s*=\s*(.*?)\s*$", line)
+            if match:
+                return match.group(1).strip().strip("'\"") or None
+    except OSError:
+        pass
+    return None
+
+
+def scrape_google_shopping(
+    client: ScraperClient, product: Dict[str, Any], serpapi_key: str, scrapingant_key: Optional[str]
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """Use Shopping only to discover candidates; retailer HTML is authoritative."""
+    query = f"{product.get('brand', '')} {product.get('name', '')} {product.get('quantity', '')}".strip()
+    try:
+        response = client.session.get(
+            "https://serpapi.com/search.json",
+            params={"engine": "google_shopping", "q": query, "gl": "in", "hl": "en", "api_key": serpapi_key},
+            timeout=25,
+        )
+        if response.status_code != 200:
+            return None, None, f"Google Shopping HTTP {response.status_code}"
+        results = response.json().get("shopping_results", [])
+    except Exception:
+        return None, None, "Google Shopping request failed"
+
+    expected = f"{product.get('brand', '')} {product.get('name', '')}".strip()
+    candidates = [
+        item for item in results if isinstance(item, dict)
+        and product_title_matches(expected, str(item.get("title", "")), 0.8)
+        and not variant_mismatch_note(item.get("title"), product.get("quantity"))
+        and item.get("product_link", "").startswith("https://")
+    ]
+    for item in candidates:
+        candidate_url = item["product_link"]
+        if not scrapingant_key:
+            return None, None, "ScrapingAnt key unavailable; Shopping result is discovery-only"
+        try:
+            page = client.session.get(
+                "https://api.scrapingant.com/v2/general",
+                params={"x-api-key": scrapingant_key, "url": candidate_url, "browser": "true", "timeout": "30"},
+                timeout=40,
+            )
+            if page.status_code != 200:
+                continue
+            data: Dict[str, Any] = {}
+            content_type = page.headers.get("content-type", "").lower()
+            if "json" in content_type:
+                try:
+                    data = page.json()
+                except Exception:
+                    data = {}
+            html = data.get("html_content") or data.get("content") or page.text
+            soup = BeautifulSoup(html, "html.parser")
+            evidence = extract_schema_org_jsonld(soup)
+            if not evidence:
+                continue
+            canonical = soup.select_one('link[rel="canonical"][href]')
+            final_url = data.get("url") or (canonical.get("href") if canonical else None)
+            if not final_url:
+                continue
+            parsed = urllib.parse.urlsplit(final_url)
+            if parsed.hostname and ("google." in parsed.hostname or "serpapi." in parsed.hostname):
+                continue
+            title = evidence.get("title")
+            variant = evidence.get("variant") or title
+            if not title or not product_title_matches(expected, title, 0.8):
+                continue
+            if variant_mismatch_note(variant, product.get("quantity")):
+                continue
+            evidence["title"] = title
+            evidence["variant"] = variant
+            return evidence, final_url, None
+        except Exception:
+            continue
+    return None, None, "No exact-variant retailer page exposed verifiable INR price evidence"
+
+
 def format_ist_label(dt: datetime) -> str:
     """Format datetime in clean Indian Standard Time, e.g. 26 Nov 2026, 06:25 PM IST."""
     dt_ist = dt.astimezone(IST)
@@ -1236,11 +1319,16 @@ def main() -> None:
 
     # 1. Load products and baseline catalogue
     products = extract_products_from_ts(PRODUCTS_FILE)
+    product_limit = int(os.environ.get("PW_PRODUCT_LIMIT", "0") or "0")
+    if product_limit > 0:
+        products = products[:product_limit]
     prev_snapshot = load_previous_snapshot(SNAPSHOT_FILE)
     prev_products = prev_snapshot.get("products", {})
 
     client = ScraperClient(timeout=15)
     browser_mgr = PlaywrightBrowserManager(client)
+    serpapi_key = _load_secret_file(Path.home() / ".config" / "serpapi.env", "SERPAPI_KEY")
+    scrapingant_key = _load_secret_file(Path.home() / ".config" / "scrapingant.env", "SCRAPINGANT_KEY")
 
     now_utc = datetime.now(timezone.utc)
     updated_at_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -1434,6 +1522,40 @@ def main() -> None:
                     }
                     logger.info("  ⚠ [official] Blocked: %s", official_note or "unknown")
 
+            # Search-index data is never itself an offer. Keep only exact matches
+            # backed by retailer-page JSON-LD through ScrapingAnt.
+            if serpapi_key:
+                shopping_data, shopping_url, shopping_note = scrape_google_shopping(
+                    client, prod, serpapi_key, scrapingant_key
+                )
+                if shopping_data and shopping_url:
+                    shopping_evidence = {
+                        "storeId": "google_shopping",
+                        "storeName": shopping_data.get("seller") or "Google Shopping retailer",
+                        "price": shopping_data["price"],
+                        "originalPrice": shopping_data.get("originalPrice"),
+                        "inStock": shopping_data.get("inStock") is True,
+                        "stockStatus": shopping_data.get("stockStatus", "Availability unknown"),
+                        "matchedTitle": shopping_data["title"],
+                        "matchedVariant": shopping_data["variant"],
+                        "purchaseUrl": shopping_url,
+                        "resolvedUrl": shopping_url,
+                        "sourceType": "live",
+                        "status": "success",
+                        "lastChecked": updated_label_ist,
+                        "evidenceSource": "SerpApi discovery + ScrapingAnt retailer page",
+                    }
+                    prod_offers_map["google_shopping"] = shopping_evidence
+                    prod_offers_list.append(shopping_evidence)
+                    total_live_scraped += 1
+                    store_stats.setdefault("google_shopping", {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0})
+                    store_stats["google_shopping"]["total"] += 1
+                    store_stats["google_shopping"]["direct_resolved"] += 1
+                    store_stats["google_shopping"]["live_scraped"] += 1
+                    total_offers += 1
+                elif shopping_note:
+                    logger.info("Google Shopping evidence unavailable for one product")
+
             results[pid] = {
                 "productId": pid,
                 "productName": pname,
@@ -1472,6 +1594,7 @@ def main() -> None:
     print("-" * 90)
 
     store_display_names = {
+        "google_shopping": "Google Shopping IN",
         "nykaa": "Nykaa",
         "amazon": "Amazon India",
         "tira": "Tira Beauty",

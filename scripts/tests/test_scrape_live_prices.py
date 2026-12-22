@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from bs4 import BeautifulSoup
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # Unit tests must not wait on the production request pacing (5s/request).
@@ -17,6 +18,7 @@ from scrape_live_prices import (  # noqa: E402
     parse_numeric_price,
     normalized_variant,
     variant_mismatch_note,
+    scrape_google_shopping,
 )
 
 
@@ -38,6 +40,24 @@ class FakeSession:
 
 
 class ScraperPolicyTests(unittest.TestCase):
+    def test_shopping_search_is_not_accepted_without_retailer_page_evidence(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "shopping_results": [{
+                "title": "Brand Product 30 ml",
+                "product_link": "https://www.google.com/shopping/product/123",
+            }]
+        }
+        client = Mock()
+        client.session.get.return_value = response
+        product = {"brand": "Brand", "name": "Product", "quantity": "30 ml"}
+
+        evidence, url, note = scrape_google_shopping(client, product, "not-a-real-key", None)
+
+        self.assertIsNone(evidence)
+        self.assertIsNone(url)
+        self.assertIn("discovery-only", note)
+
     def test_variant_matching_normalizes_units_and_rejects_packs(self):
         self.assertEqual(normalized_variant("0.05 kg"), normalized_variant("50 g"))
         self.assertEqual(normalized_variant("30 ml"), (30.0, "ml"))
