@@ -17,6 +17,8 @@ import unittest
 from starlette.testclient import TestClient
 
 from src.api.main import app
+from src.database.catalogue import seed_frontend_catalogue
+from src.database.connection import init_db
 from src.services.auth_service import hash_password, verify_password, generate_session_token, verify_session_token
 from src.services.routine_service import detect_ingredient_conflicts
 
@@ -26,6 +28,8 @@ class TestPhase7AuthAndSecurity(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        init_db()
+        seed_frontend_catalogue()
         cls.client = TestClient(app)
         cls.unique_suffix = uuid.uuid4().hex[:8]
 
@@ -137,6 +141,8 @@ class TestPhase7ProfileAndPreferences(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        init_db()
+        seed_frontend_catalogue()
         cls.client = TestClient(app)
         cls.suffix = uuid.uuid4().hex[:8]
 
@@ -211,6 +217,8 @@ class TestPhase7RoutinesAndConflictDetection(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        init_db()
+        seed_frontend_catalogue()
         cls.client = TestClient(app)
         cls.suffix = uuid.uuid4().hex[:8]
 
@@ -321,6 +329,8 @@ class TestPhase7WatchlistAndPersonalization(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        init_db()
+        seed_frontend_catalogue()
         cls.client = TestClient(app)
         cls.suffix = uuid.uuid4().hex[:8]
 

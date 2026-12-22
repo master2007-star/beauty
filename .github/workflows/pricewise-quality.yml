@@ -3,6 +3,7 @@ name: PriceWise quality gates
 on:
   push:
     branches:
+      - main
       - feat/universal-discovery-live-scraping
   pull_request:
     branches:
@@ -40,6 +41,26 @@ jobs:
       - name: Run strict Worker type audit
         run: npx --yes --package typescript@5.8.3 tsc -p worker/tsconfig.audit.json --pretty false
 
+  backend:
+    name: Backend Python tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install backend test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run backend tests
+        run: python -m pytest
+        env:
+          PRICEWISE_DB_PATH: ${{ runner.temp }}/pricewise-tests.db
+
   frontend:
     name: Frontend tests, checks and production build
     runs-on: ubuntu-latest
@@ -73,6 +94,7 @@ jobs:
 
   visual-review:
     name: Desktop, mobile and Lighthouse evidence
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
