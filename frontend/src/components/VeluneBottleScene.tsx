@@ -1,22 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useGSAP } from '@gsap/react';
-import Lenis from 'lenis';
+import type { BottlePose } from '../hooks/useDiscoveryMotion';
 
-if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-  gsap.registerPlugin(ScrollTrigger, useGSAP);
-}
-
-export function VeluneBottleScene() {
+export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> }) {
   const host = useRef<HTMLDivElement>(null);
-  const motion = useRef({ draw: () => {} });
-  const poseRef = useRef({ lift: 0, pullback: 0, turn: 0, gather: 0, fall: 0 });
 
   useEffect(() => {
     const element = host.current;
     if (!element) return;
+    const pose = poseRef.current;
 
     const canvas = document.createElement('canvas');
     if (!window.WebGL2RenderingContext) return;
@@ -177,12 +169,11 @@ export function VeluneBottleScene() {
 
     let frame = 0;
     let contextLost = false;
-    const pose = poseRef.current;
     const render = () => {
       frame = 0;
       // Pull back as the pipette clears the neck to keep the full silhouette in frame.
       const target = .85 + pose.pullback * 2.05;
-      camera.position.set(0, target + 1.28, (13.2 + pose.pullback * 5.9) * Math.max(1, .62 / camera.aspect));
+      camera.position.set(0, target + 1.28, (13.2 + pose.pullback * 5.9 - pose.zoom * 2.2) * Math.max(1, .62 / camera.aspect));
       camera.lookAt(0, target, 0);
       bottle.rotation.y = -.12 + pose.turn * .46;
       dropper.rotation.y = pose.turn * .65;
@@ -198,7 +189,7 @@ export function VeluneBottleScene() {
     const draw = () => {
       if (!frame && !contextLost) frame = requestAnimationFrame(render);
     };
-    motion.current = { draw };
+    pose.draw = draw;
 
     const lost = (event: Event) => {
       event.preventDefault();
@@ -230,7 +221,7 @@ export function VeluneBottleScene() {
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
       delete element.dataset.ready;
-      motion.current = { draw: () => {} };
+      delete pose.draw;
       scene.traverse(object => {
         if (object instanceof THREE.Mesh) {
           if (object instanceof THREE.InstancedMesh) object.dispose();
@@ -245,46 +236,7 @@ export function VeluneBottleScene() {
       renderer.dispose();
       canvas.remove();
     };
-  }, []);
-
-  useGSAP(() => {
-    const element = host.current;
-    const section = element?.closest('.pw-hero');
-    if (!element || !section || typeof window.matchMedia !== 'function') return;
-    const pose = poseRef.current;
-    const media = gsap.matchMedia();
-    media.add('(prefers-reduced-motion: no-preference)', () => {
-      const lenis = new Lenis({ autoRaf: false, anchors: true, stopInertiaOnNavigate: true });
-      const unsubscribe = lenis.on('scroll', ScrollTrigger.update);
-      const tick = (time: number) => lenis.raf(time * 1000);
-      gsap.ticker.add(tick);
-      gsap.ticker.lagSmoothing(0);
-
-      gsap.timeline({
-        onUpdate: () => motion.current.draw(),
-        defaults: { ease: 'sine.inOut' },
-        scrollTrigger: {
-          trigger: section,
-          start: 'top top',
-          end: () => `+=${Math.round(element.clientHeight * .72)}`,
-          scrub: true,
-        },
-      })
-        .to(pose, { lift: 1, pullback: 1, turn: 1, duration: .38 })
-        .to(pose, { gather: 1, duration: .22 })
-        .to(pose, { fall: 1, duration: .16, ease: 'power2.in' })
-        .to(pose, { lift: 0, pullback: 0, turn: 0, duration: .24 });
-
-      return () => {
-        gsap.ticker.remove(tick);
-        gsap.ticker.lagSmoothing(500, 33);
-        unsubscribe();
-        lenis.destroy();
-        motion.current.draw();
-      };
-    });
-    return () => media.revert();
-  }, { scope: host });
+  }, [poseRef]);
 
   return <div className="velune-three-scene" ref={host} />;
 }
