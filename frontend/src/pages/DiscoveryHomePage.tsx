@@ -1,10 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { getVerifiedLowestOffer } from '../lib/validation';
 import { searchProductsLocal } from '../lib/matching';
-import { Hero } from '../components/Hero';
+import { Hero, ShelfSearch } from '../components/Hero';
 import { CategoryGrid } from '../components/CategoryGrid';
 import { BeautyStory } from '../components/BeautyStory';
 import { RecentlyViewed } from '../components/RecentlyViewed';
@@ -25,13 +25,15 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
   ).slice(0, 8), [products]);
   const sunscreen = useMemo(() => searchProductsLocal(products, 'sunscreen'), [products]);
   const home = useRef<HTMLDivElement>(null);
-  const pose = useRef<BottlePose>({ lift: 0, pullback: 0, turn: 0, zoom: 0, gather: 0, fall: 0 });
-  useDiscoveryMotion(home, pose, featured.length, sunscreen.length);
+  const pose = useRef<BottlePose>({ lift: 0, macro: 0, gather: 0, fall: 0, ripple: 0 });
+  const [sceneReady, setSceneReady] = useState(false);
+  useDiscoveryMotion(home, pose, sceneReady, featured.length, sunscreen.length);
   const saved = { toggleWishlist, isWishlisted };
   return <div className="discovery-home" ref={home}>
-    <Hero onSearch={onOpenUniversalSearch} poseRef={pose} />
-    <Marquee scrollDriven />
+    <Hero poseRef={pose} onSceneReady={setSceneReady} />
+    <ShelfSearch onSearch={onOpenUniversalSearch} />
     <ProductRail id="catalog" title="The shelf edit" label="Featured comparisons" products={featured} {...saved} />
+    <Marquee scrollDriven />
     <CategoryGrid />
     <ProductRail id="sunscreen" title="Sunscreen, compared" label="Daily essentials" products={sunscreen} {...saved} />
     <section className="pw-section home-tools" aria-labelledby="beauty-tools-title">

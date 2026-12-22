@@ -48,65 +48,155 @@ em { font-family: var(--accent); font-weight: 400; }
 .pw-desktop-nav a:hover, .footer-top a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .pw-hero {
-  --ink: #351f25;
-  --ink-soft: #69525a;
-  --line: #dfd0cc;
-  --surface: #fcf8f5;
+  position: relative;
+  height: 100svh;
+  isolation: isolate;
+  overflow: clip;
+  --ink: #2a1218;
+  --velune-serif: "Bodoni Moda", Didot, Georgia, serif;
   background: var(--surface);
   color: var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pw-hero { min-height: 100svh; }
-  .velune-stage .velune-poster { top: clamp(42px, 12%, 72px); }
   .discovery-home :is(.pw-section, .pw-edit):focus-within > * { opacity: 1 !important; transform: none !important; }
 }
-.velune-stage {
-  position: relative;
-  height: clamp(430px, 44vw, 645px);
-  background: radial-gradient(ellipse at 44% 34%, #f5ded8, transparent 66%),
-    linear-gradient(135deg, #e9cbc7, #c99696);
-  border-radius: 3px 3px 46px 3px;
-  overflow: clip;
-}
-.velune-art, .velune-three-scene { position: absolute; inset: 0; pointer-events: none; }
-.velune-poster svg, .velune-three-scene canvas { display: block; width: 100%; height: 100%; }
-.velune-poster { position: absolute; inset: 0; }
-.velune-poster-cap { clip-path: inset(0 0 58% 0); }
-.velune-poster-base { clip-path: inset(42% 0 0 0); }
-.velune-poster-stem, .velune-poster-drop { opacity: 0; }
-.velune-art:has([data-ready]) .velune-poster { visibility: hidden; }
-.stage-caption {
+.velune-stage, .velune-shade, .velune-art, .velune-three-scene {
   position: absolute;
-  right: 23px;
-  bottom: 13px;
-  display: inline-flex;
+  inset: 0;
+  pointer-events: none;
+}
+.velune-stage {
+  background:
+    radial-gradient(ellipse at 30% 6%, #f5ddd1, transparent 62%),
+    linear-gradient(158deg, #ecd3c9 5%, #e0bfb4 52%, #d2a99c 100%);
+}
+.velune-shade {
+  overflow: hidden;
+  background: linear-gradient(to top, #f7e0d6a6, transparent 20%);
+}
+.velune-shade i {
+  position: absolute;
+  width: max(54vw, 255px);
+  height: max(13vw, 70px);
+  border-radius: 50%;
+  background: #8c564c42;
+  filter: blur(clamp(17px, 3vw, 38px));
+  transform: rotate(41deg);
+}
+.velune-shade i:nth-child(1) { right: -16vw; top: 10%; }
+.velune-shade i:nth-child(2) { right: -6vw; top: 37%; opacity: .75; }
+.velune-shade i:nth-child(3) { right: 12vw; top: 66%; opacity: .55; }
+.velune-shade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .22;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.89' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' opacity='.32' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.velune-three-scene canvas { display: block; width: 100%; height: 100%; }
+.velune-poster {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  height: 86%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.velune-art:has([data-ready]) .velune-poster { visibility: hidden; }
+.pw-hero h1 {
+  position: absolute;
+  inset: max(75px, 12%) var(--gutter) auto;
+  margin: 0;
+  font: 500 clamp(30px, min(11vw, 6svh), 70px)/.98 var(--velune-serif);
+  letter-spacing: -.045em;
+  text-align: center;
+  text-transform: none;
+}
+.hero-controls {
+  position: absolute;
+  inset: auto var(--gutter) max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 9px;
-  min-height: 44px;
+  gap: 12px;
   font-size: 12px;
   font-weight: 600;
 }
+.hero-scroll { visibility: hidden; }
+.pw-hero:has([data-ready]) .hero-scroll { visibility: visible; }
+.hero-scroll i {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin-top: 4px;
+  background: currentColor;
+  transform-origin: left;
+}
+.stage-caption {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+}
 .stage-caption:hover, .pw-chips button:hover { text-decoration: underline; text-underline-offset: 4px; }
-.hero-inner { max-width: var(--content); margin: auto; padding: 107px var(--gutter) 30px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: center; gap: clamp(20px, 4vw, 64px); }
-.hero-kicker { display: flex; align-items: center; gap: 12px; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
-.hero-kicker::before { content: ""; width: 26px; height: 1px; background: currentColor; }
-.hero-title-frame { display: flow-root; overflow: clip; }
-.hero-copy h1 { margin: 20px 0; font: 400 clamp(56px, 7vw, 113px)/.91 var(--accent); letter-spacing: -.035em; text-transform: none; }
-.hero-line { display: block; overflow: clip; overflow-clip-margin: .08em; }
-.hero-line > span { display: inline-block; }
-.hero-intro { max-width: 35ch; color: var(--ink-soft); line-height: 1.55; }
-.pw-search { width: 100%; max-width: 440px; min-height: 58px; margin-top: 26px; display: flex; align-items: center; gap: 12px; padding: 5px 5px 5px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.shelf-search {
+  max-width: var(--content);
+  margin: auto;
+  padding: clamp(32px, 7vw, 90px) var(--gutter) 0;
+  display: grid;
+  gap: 18px;
+}
+.shelf-search h2 {
+  font: 400 clamp(37px, 5vw, 72px)/.98 var(--accent);
+  text-transform: none;
+}
+.shelf-search p { margin-top: 10px; color: var(--ink-soft); }
+.pw-search { width: 100%; max-width: 440px; min-height: 54px; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 13px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
 .pw-search > svg { flex: none; }
 .pw-search:focus-within { outline: 2px solid var(--ink-soft); outline-offset: 2px; }
 .pw-search input { flex: 1; min-width: 0; padding: 0; font-size: 16px; color: var(--ink); border: 0; background: transparent; outline: none; }
 .pw-search input::placeholder { color: var(--ink-soft); opacity: 1; }
 .search-submit, .pw-button { background: var(--ink); color: var(--surface); display: inline-flex; justify-content: center; align-items: center; border-radius: 999px; }
-.search-submit { width: 46px; height: 46px; flex: none; }
+.search-submit { width: 44px; height: 44px; flex: none; }
 .pw-button { padding: 12px 24px; min-height: 44px; }
 .pw-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; }
 .pw-chips > span { color: var(--ink-soft); margin-right: 3px; }
 .pw-chips button { padding-inline: 6px; }
 .pw-chips button + button::before { content: "/"; margin-right: 12px; color: var(--ink-soft); }
+@media (min-width: 800px) and (min-aspect-ratio: 1/1) {
+  .pw-hero h1 {
+    inset: 42% auto auto var(--gutter);
+    font-size: clamp(45px, min(6vw, 12svh), 110px);
+    line-height: .94;
+    text-align: left;
+  }
+  .velune-poster { top: 0; height: 106%; }
+  .shelf-search { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: end; gap: 32px; }
+}
+
+.pw-navbar:has(~ .route-content .discovery-home) {
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  padding: 7px var(--gutter);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+}
+.pw-navbar:has(~ .route-content .discovery-home).is-scrolled {
+  background: #ecd3c9d6;
+  backdrop-filter: blur(14px);
+}
+.pw-navbar:has(~ .route-content .discovery-home) .pw-logo {
+  font: 600 clamp(14px, 2vw, 23px)/1 "Bodoni Moda", Didot, Georgia, serif;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.pw-navbar:has(~ .route-content .discovery-home) .nav-search { background: transparent; border-color: transparent; }
 .pw-edit-image .product-media, .product-portrait .product-media { height: 100%; width: 100%; mix-blend-mode: multiply; }
 .marquee { display: flex; overflow: hidden; background: var(--blush); color: var(--ink); }
 .marquee-track, .marquee-group, .marquee-group span { display: flex; align-items: center; flex: none; }
@@ -243,14 +333,6 @@ em { font-family: var(--accent); font-weight: 400; }
   .pw-nav-actions { gap: 0; }
   .pw-nav-actions > * { flex: 0 0 44px; }
   .price-feed-status { margin: 0; padding: 72px 16px 8px; font-size: 11px; line-height: 1.35; }
-  .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 89px; padding-bottom: 0; }
-  .hero-copy h1 { font-size: clamp(49px, 13.7vw, 80px); margin: 12px 0; }
-  .hero-intro { font-size: 15px; }
-  .pw-search { margin-top: 17px; min-height: 54px; padding: 4px 4px 4px 13px; gap: 8px; }
-  .search-submit { width: 44px; height: 44px; }
-  .pw-chips { margin-top: 2px; }
-  .velune-stage { height: clamp(291px, 89vw, 460px); border-bottom-right-radius: 30px; }
-  .stage-caption { right: 15px; bottom: 4px; }
   .product-track { grid-auto-columns: min(75vw, 310px); gap: 12px; }
   .rail-arrows { gap: 4px; }
   .pw-section-heading { align-items: flex-end; }

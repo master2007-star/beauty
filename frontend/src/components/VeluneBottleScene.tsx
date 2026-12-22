@@ -2,7 +2,10 @@ import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { BottlePose } from '../hooks/useDiscoveryMotion';
 
-export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> }) {
+export function VeluneBottleScene({ poseRef, onReady }: {
+  poseRef: RefObject<BottlePose>;
+  onReady: (ready: boolean) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -20,7 +23,7 @@ export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> 
     } catch {
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
     renderer.transmissionResolutionScale = .5;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -79,17 +82,18 @@ export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> 
     ground.position.set(.4, -2.17, -.2);
     world.add(ground);
 
+    // The lathed body, ribbed collar, bulb and glass pipette use the profiles in public/velune.html.
     const bottle = new THREE.Group();
     world.add(bottle);
     const lathe = (points: number[][], segments: number) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments);
     const glass = new THREE.Mesh(
       lathe([[0,-2.15],[.62,-2.15],[.70,-2.12],[.75,-2.06],[.78,-1.96],[.79,-1.82],[.79,.62],[.785,.76],[.77,.9],[.73,1.04],[.68,1.16],[.61,1.26],[.52,1.34],[.44,1.39],[.38,1.44],[.36,1.51],[.35,1.58],[.35,1.66]], 72),
-      new THREE.MeshPhysicalMaterial({ color: 0xe9b4ab, roughness: .36, transmission: .38, thickness: .32, ior: 1.46, clearcoat: .29, clearcoatRoughness: .35 }),
+      new THREE.MeshPhysicalMaterial({ color: 0xf3d9d0, roughness: .43, transmission: .30, thickness: .32, ior: 1.46, clearcoat: .35, clearcoatRoughness: .5 }),
     );
     bottle.add(glass);
     bottle.add(new THREE.Mesh(
       lathe([[0,-2.06],[.58,-2.06],[.69,-1.94],[.71,-1.6],[.71,-.1],[0,-.1]], 56),
-      new THREE.MeshStandardMaterial({ color: 0xe1a899, roughness: .56 }),
+      new THREE.MeshStandardMaterial({ color: 0xe1b7a4, roughness: .56 }),
     ));
     const labelCanvas = document.createElement('canvas');
     labelCanvas.width = 720;
@@ -98,8 +102,8 @@ export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> 
     if (context) {
       context.textAlign = 'center';
       context.fillStyle = '#2a1218';
-      context.font = '500 90px Georgia, serif';
-      context.fillText('PriceWise', 360, 250);
+      context.font = '500 72px Georgia, serif';
+      context.fillText('P R I C E W I S E', 360, 250);
       context.fillStyle = '#5d4046';
       context.font = '600 30px sans-serif';
       context.fillText('V E L U N E', 360, 323);
@@ -161,30 +165,86 @@ export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> 
       new THREE.MeshStandardMaterial({ color: 0xf3cfae, roughness: 0.3, transparent: true, opacity: 0.85 }),
     ));
 
+    const tipOffset = -3.48;
+    const surfaceY = -2.14;
+    const dropRadius = .25;
     const drop = new THREE.Mesh(
-      new THREE.SphereGeometry(.13, 24, 16),
-      new THREE.MeshPhysicalMaterial({ color: 0xe6ad82, roughness: .09, metalness: .13, clearcoat: 1 }),
+      lathe([[0, -1], [.48, -.89], [.82, -.65], [1, -.30], [.96, .04], [.74, .41], [.38, .75], [.11, .96], [0, 1.06]], 48),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xedbc99, roughness: .09, transmission: .25, thickness: .3, ior: 1.4,
+        clearcoat: 1, transparent: true,
+      }),
     );
     world.add(drop);
+
+    const pool = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 48, 24),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xdca895, roughness: .22, clearcoat: 1, transparent: true, depthWrite: false,
+      }),
+    );
+    pool.position.y = surfaceY;
+    world.add(pool);
+
+    const rippleGeometry = new THREE.RingGeometry(.973, 1, 96);
+    const ripples = Array.from({ length: 3 }, () => {
+      const ring = new THREE.Mesh(rippleGeometry, new THREE.MeshBasicMaterial({
+        color: 0xfff0e8, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = surfaceY;
+      world.add(ring);
+      return ring;
+    });
 
     let frame = 0;
     let contextLost = false;
     const render = () => {
       frame = 0;
-      // Pull back as the pipette clears the neck to keep the full silhouette in frame.
-      const target = .85 + pose.pullback * 2.05;
-      camera.position.set(0, target + 1.28, (13.2 + pose.pullback * 5.9 - pose.zoom * 2.2) * Math.max(1, .62 / camera.aspect));
+      const { lift, macro, gather, fall, ripple } = pose;
+      const { lerp, smoothstep } = THREE.MathUtils;
+      const portrait = 1 - smoothstep(camera.aspect, .68, 1.12);
+      const narrow = Math.max(1, .42 / camera.aspect);
+      bottle.rotation.y = -.10 + lift * .52;
+      bottle.position.set(-macro * 2.1, -macro * .64, -macro * .35);
+      ground.position.x = .4 + bottle.position.x;
+      dropper.position.y = capY + lift * 4.55;
+      dropper.rotation.y = lift * .65;
+      const tip = dropper.position.y + tipOffset;
+
+      const stretch = smoothstep(gather, .6, 1) * (1 - smoothstep(fall, 0, .35));
+      const spread = smoothstep(ripple, 0, .36);
+      const size = dropRadius * gather;
+      const dropHeight = size * (1 + stretch * .54 + fall * .18) * (1 - spread * .77);
+      drop.position.y = lerp(tip - dropHeight, surfaceY + dropHeight, fall);
+      drop.visible = gather > .001 && spread < 1;
+      drop.material.opacity = 1 - spread;
+      drop.scale.set(size * (1 - stretch * .2 + spread * .75), dropHeight, size * (1 - stretch * .2 + spread * .75));
+      pool.visible = ripple > 0;
+      pool.scale.set(.18 + spread * .62, .07 - spread * .046, .18 + spread * .62);
+      pool.material.opacity = spread * (1 - ripple * .7);
+
+      ripples.forEach((ring, index) => {
+        const wave = Math.max(0, ripple - index * .12);
+        ring.visible = wave > 0;
+        ring.scale.setScalar(.23 + wave * 3.2);
+        ring.material.opacity = .84 * (1 - wave) * smoothstep(wave, 0, .09);
+      });
+
+      // Fit the full pipette during the lift, then track the drop down to the lit surface.
+      const wideTarget = lerp(.65 + portrait * .96, 3.04, lift);
+      const followDrop = lerp(tip - .26, surfaceY, fall) + Math.sin(fall * Math.PI) * 1.36;
+      const target = lerp(wideTarget, followDrop, macro);
+      const distance = lerp(12.3 + portrait * 2.7, 19.7, lift);
+      const macroDistance = lerp(6.3 + portrait * 1.15, 5.5 + portrait, fall);
+      const elevation = lerp(.94, lerp(.28, 3.55, fall), macro);
+      camera.position.set(0, target + elevation, lerp(distance, macroDistance, macro) * narrow);
       camera.lookAt(0, target, 0);
-      bottle.rotation.y = -.12 + pose.turn * .46;
-      dropper.rotation.y = pose.turn * .65;
-      dropper.position.y = capY + pose.lift * 4.18;
-      const tip = dropper.position.y - 3.48;
-      drop.position.y = THREE.MathUtils.lerp(tip - .13 * pose.gather, 1.56, pose.fall);
-      const size = pose.gather * (1 - THREE.MathUtils.smoothstep(pose.fall, .8, 1));
-      drop.visible = size > .001;
-      drop.scale.set(size * .84, size * (1 + pose.fall * .48), size * .84);
       renderer.render(scene, camera);
-      element.dataset.ready = 'true';
+      if (!element.dataset.ready) {
+        element.dataset.ready = 'true';
+        onReady(true);
+      }
     };
     const draw = () => {
       if (!frame && !contextLost) frame = requestAnimationFrame(render);
@@ -197,6 +257,7 @@ export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> 
       cancelAnimationFrame(frame);
       frame = 0;
       delete element.dataset.ready;
+      onReady(false);
     };
     const restored = () => {
       contextLost = false;
@@ -222,6 +283,7 @@ export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> 
       canvas.removeEventListener('webglcontextrestored', restored);
       delete element.dataset.ready;
       delete pose.draw;
+      onReady(false);
       scene.traverse(object => {
         if (object instanceof THREE.Mesh) {
           if (object instanceof THREE.InstancedMesh) object.dispose();
@@ -236,7 +298,7 @@ export function VeluneBottleScene({ poseRef }: { poseRef: RefObject<BottlePose> 
       renderer.dispose();
       canvas.remove();
     };
-  }, [poseRef]);
+  }, [poseRef, onReady]);
 
   return <div className="velune-three-scene" ref={host} />;
 }
