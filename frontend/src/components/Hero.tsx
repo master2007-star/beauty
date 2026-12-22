@@ -24,10 +24,12 @@ export function Hero({ onSearch, poseRef }: { onSearch: (query: string) => void;
       <div className="hero-inner">
         <div className="hero-copy">
           <p className="hero-kicker">The beauty price guide</p>
-          <h1 id="hero-title">
-            <span className="hero-line"><span>Beauty,</span>{' '}<span>priced</span></span>{' '}
-            <span className="hero-line"><span>drop</span>{' '}<span>by</span>{' '}<span>drop.</span></span>
-          </h1>
+          <div className="hero-title-frame">
+            <h1 id="hero-title">
+              <span className="hero-line"><span>Beauty,</span>{' '}<span>priced</span></span>{' '}
+              <span className="hero-line"><span>drop</span>{' '}<span>by</span>{' '}<span>drop.</span></span>
+            </h1>
+          </div>
           <p className="hero-intro">Find your exact shade or size and compare prices across Nykaa, Amazon, Purplle and Myntra.</p>
           <form className="pw-search" role="search" onSubmit={event => { event.preventDefault(); onSearch(query.trim()); }}>
             <Search size={20} aria-hidden="true" />

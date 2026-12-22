@@ -43,15 +43,12 @@ export function useDiscoveryMotion(
       gsap.ticker.add(tick, false, true);
       gsap.ticker.lagSmoothing(0);
 
-      const headline = hero.querySelectorAll('.hero-line > span');
-      gsap.from(headline, { yPercent: 75, opacity: 0, duration: .66, stagger: .085, ease: 'power3.out' });
-
-      const bottle = hero.querySelector('.velune-poster-bottle');
+      const headline = hero.querySelector('#hero-title');
+      // Transform the artwork shared by both the SVG poster and the WebGL scene.
+      const bottle = hero.querySelector('.velune-art');
       const pipette = hero.querySelector('.velune-poster-pipette');
       const stem = hero.querySelector('.velune-poster-stem');
       const drop = hero.querySelector('.velune-poster-drop');
-      const stage = hero.querySelector<HTMLElement>('.velune-stage')!;
-      gsap.set(bottle, { svgOrigin: '240 350' });
       gsap.set(drop, { svgOrigin: '240 216' });
       // On short screens, let the visitor reach the artwork before holding it in view.
       gsap.timeline({
@@ -60,15 +57,17 @@ export function useDiscoveryMotion(
         scrollTrigger: {
           trigger: hero,
           start: () => hero.offsetHeight > window.innerHeight ? 'bottom bottom' : 'top top',
-          end: () => `+=${Math.round(Math.max(420, stage.offsetHeight * 1.22))}`,
+          end: '+=150%',
           pin: true,
           scrub: true,
         },
       })
+        .fromTo(bottle, { scale: 1, rotation: 0, y: 0 }, {
+          scale: 1.15, rotation: -4, y: -48, duration: 1, ease: 'none',
+        }, 0)
+        .to(headline, { opacity: .15, y: -64, duration: .8, ease: 'none' }, 0)
         .to(pose, { zoom: 1, turn: -1, duration: .18 }, 0)
-        .to(bottle, { scale: 1.16, rotation: -13, duration: .18 }, 0)
         .to(pose, { lift: 1, pullback: 1, turn: 1, zoom: 0, duration: .25 }, .18)
-        .to(bottle, { scale: .94, rotation: 0, duration: .25 }, .18)
         .to(pipette, { y: -100, duration: .25 }, .18)
         .to(stem, { opacity: 1, duration: .09 }, .23)
         .to(pose, { gather: 1, duration: .14 }, .43)
@@ -77,7 +76,6 @@ export function useDiscoveryMotion(
         .to(drop, { y: 37, scaleX: .72, scaleY: 1.25, duration: .19, ease: 'power2.in' }, .57)
         .to(drop, { opacity: 0, duration: .06 }, .72)
         .to(pose, { lift: 0, pullback: 0, turn: 0, duration: .22 }, .78)
-        .to(bottle, { scale: 1, duration: .22 }, .78)
         .to(stem, { opacity: 0, duration: .09 }, .89)
         .to(pipette, { y: 0, duration: .22 }, .78);
 
@@ -85,7 +83,7 @@ export function useDiscoveryMotion(
       const kickMarquee = gsap.quickTo(marquee, 'x', { duration: .28, ease: 'power2.out' });
       const settleMarquee = () => kickMarquee(0);
       ScrollTrigger.addEventListener('scrollEnd', settleMarquee);
-      root.querySelectorAll<HTMLElement>('[data-scroll-marquee], [data-scroll-reveal], .product-track').forEach(element => {
+      root.querySelectorAll<HTMLElement>('[data-scroll-marquee], .pw-section, .pw-edit, .product-track').forEach(element => {
         if (element.matches('[data-scroll-marquee]')) {
           gsap.fromTo(marquee, { xPercent: -12 }, {
             xPercent: -36,
@@ -105,12 +103,19 @@ export function useDiscoveryMotion(
             scrollTrigger: { trigger: element, start: 'top bottom', end: 'bottom top', scrub: true },
           });
         } else {
-          gsap.from(element, {
-            y: 34,
-            opacity: .35,
-            duration: .6,
+          // Keep the section itself stationary so hash links land below the fixed header.
+          gsap.fromTo(element.children, { y: 60, opacity: 0 }, {
+            y: 0,
+            opacity: 1,
+            clearProps: 'opacity,transform',
+            duration: .7,
             ease: 'power2.out',
-            scrollTrigger: { trigger: element, start: 'top 92%', once: true },
+            scrollTrigger: {
+              trigger: element,
+              start: 'top 90%',
+              toggleActions: 'play none none none',
+              once: true,
+            },
           });
         }
       });

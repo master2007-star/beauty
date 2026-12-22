@@ -26,7 +26,7 @@ export function ProductRail({ title, label, id, products, isWishlisted, toggleWi
   if (!products.length) return null;
   return (
     <section className="pw-section" id={id} aria-labelledby={id + '-title'}>
-      <div className="pw-section-heading" data-scroll-reveal><div><p className="pw-eyebrow">{label}</p><h2 id={id + '-title'}>{title}</h2></div>
+      <div className="pw-section-heading"><div><p className="pw-eyebrow">{label}</p><h2 id={id + '-title'}>{title}</h2></div>
         <div className="rail-arrows">
           <button onClick={() => scroll(-1)} aria-label={'Scroll ' + title + ' left'}><ArrowLeft size={19} /></button>
           <button onClick={() => scroll(1)} aria-label={'Scroll ' + title + ' right'}><ArrowRight size={19} /></button>

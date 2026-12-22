@@ -35,8 +35,8 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
     <CategoryGrid />
     <ProductRail id="sunscreen" title="Sunscreen, compared" label="Daily essentials" products={sunscreen} {...saved} />
     <section className="pw-section home-tools" aria-labelledby="beauty-tools-title">
-      <h2 id="beauty-tools-title" data-scroll-reveal>Tools for your routine</h2>
-      <div data-scroll-reveal>
+      <h2 id="beauty-tools-title">Tools for your routine</h2>
+      <div>
         <Link to="/ingredients">Ingredient checker <ArrowUpRight size={17} aria-hidden="true" /></Link>
         <Link to="/routines">Build a routine <ArrowUpRight size={17} aria-hidden="true" /></Link>
         <Link to="/offers">Offers & coupons <ArrowUpRight size={17} aria-hidden="true" /></Link>
@@ -44,7 +44,7 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
       </div>
     </section>
     <BeautyStory />
-    <section className="brand-directory pw-section" id="brands"><h2 data-scroll-reveal>The brand index</h2><div data-scroll-reveal>
+    <section className="brand-directory pw-section" id="brands"><h2>The brand index</h2><div>
       {Array.from(new Set(products.map(p => p.brand))).sort().map(brand => <Link key={brand} to={`/search?q=${encodeURIComponent(brand)}`}>{brand}<ArrowUpRight size={15} /></Link>)}
     </div></section>
     <RecentlyViewed />

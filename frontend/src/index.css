@@ -55,6 +55,11 @@ em { font-family: var(--accent); font-weight: 400; }
   background: var(--surface);
   color: var(--ink);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .pw-hero { min-height: 100svh; }
+  .velune-stage .velune-poster { top: clamp(42px, 12%, 72px); }
+  .discovery-home :is(.pw-section, .pw-edit):focus-within > * { opacity: 1 !important; transform: none !important; }
+}
 .velune-stage {
   position: relative;
   height: clamp(430px, 44vw, 645px);
@@ -85,6 +90,7 @@ em { font-family: var(--accent); font-weight: 400; }
 .hero-inner { max-width: var(--content); margin: auto; padding: 107px var(--gutter) 30px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: center; gap: clamp(20px, 4vw, 64px); }
 .hero-kicker { display: flex; align-items: center; gap: 12px; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
 .hero-kicker::before { content: ""; width: 26px; height: 1px; background: currentColor; }
+.hero-title-frame { display: flow-root; overflow: clip; }
 .hero-copy h1 { margin: 20px 0; font: 400 clamp(56px, 7vw, 113px)/.91 var(--accent); letter-spacing: -.035em; text-transform: none; }
 .hero-line { display: block; overflow: clip; overflow-clip-margin: .08em; }
 .hero-line > span { display: inline-block; }
