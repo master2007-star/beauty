@@ -469,6 +469,12 @@ em { font-family: var(--accent); font-weight: 400; }
   .velune-proof { position: relative; inset: auto; margin: 0 18px; padding: 13px 0 20px; font-size: 10px; }
   .velune-proof span { max-width: 33%; }
 }
+@media (max-width: 360px) {
+  .pw-navbar { padding-left: 12px; }
+  .pw-logo { font-size: 27px; }
+  .pw-nav-actions { gap: 0; }
+  .pw-nav-actions .nav-search { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .velune-hero .serum-bottle, .velune-hero .falling-serum-drop { transform: none !important; }
 }
