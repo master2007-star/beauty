@@ -26,4 +26,20 @@ describe('routine builder', () => {
   it('PM excludes sunscreen even when catalogue sunscreen exists', () => {
     expect(buildRoutine([product('spf', 'Sunscreen')], { ...options, phase: 'PM' }).steps.some((step) => step.product?.subcategory === 'Sunscreen')).toBe(false);
   });
+
+  it('does not select zero-priced items and returns an explicit empty routine for empty input', () => {
+    const result = buildRoutine([product('free-wash', 'Face Wash', [], 0)], options);
+    expect(result.estimatedTotal).toBe(0);
+    expect(result.steps.every(step => !step.product && step.emptyReason)).toBe(true);
+    expect(buildRoutine([], options).steps.every(step => !step.product)).toBe(true);
+  });
+
+  it('warns when selected treatment and acid coexist in the same routine', () => {
+    const result = buildRoutine([
+      product('retinol', 'Serums', ['Retinol'], 100),
+      product('acid-cleanser', 'Face Wash', ['Glycolic Acid'], 100),
+    ], options);
+    expect(result.steps.map(step => step.product?.id)).toContain('retinol');
+    expect(result.warnings.join(' ')).toMatch(/retinol and exfoliating acids/i);
+  });
 });

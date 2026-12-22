@@ -35,4 +35,25 @@ describe('product comparison audit', () => {
     expect(retailerSourceLabel(offer({ sourceType: 'demo' }))).toBe('Sample catalogue baseline');
     expect(retailerSourceLabel(offer({ sourceType: 'verified_live' }))).toBe('Retailer listing · not verified');
   });
+
+  it('never calls demo or stale observations verified/live', () => {
+    expect(retailerSourceLabel(offer({
+      sourceType: 'demo',
+      verificationStatus: 'sample',
+      matchClassification: 'verified_match',
+    }))).toBe('Sample catalogue baseline');
+    expect(retailerSourceLabel(offer({
+      sourceType: 'verified_live',
+      verificationStatus: 'verified_live',
+      matchClassification: 'verified_match',
+      evidence: 'retailer_api',
+      lastUpdated: '2020-01-01T00:00:00Z',
+    }))).toBe('Retailer listing · not verified');
+  });
+
+  it('treats empty requested variants as comparable only for verified matches', () => {
+    expect(isComparableVariant(offer({ variant: '50 ml' }), '')).toBe(false);
+    expect(isComparableVariant(offer({ variant: '' }), '50 ml')).toBe(true);
+    expect(isComparableVariant(offer({ matchClassification: 'incompatible_mismatch' }), '')).toBe(false);
+  });
 });

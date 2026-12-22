@@ -27,4 +27,16 @@ describe('detectFakeDiscount', () => {
     expect(detectFakeDiscount([offer('A', 500, 2000)])).toBeNull();
     expect(detectFakeDiscount([offer('A', 500, 2000), offer('B', 510, 600)])).toBeNull();
   });
+
+  it('ignores zero MRP, non-discounts, and offers priced above their MRP', () => {
+    expect(detectFakeDiscount([offer('A', 0, 0), offer('B', 950, 1000), offer('C', 980, 1050)])).toBeNull();
+    expect(detectFakeDiscount([offer('A', 1100, 1000), offer('B', 950, 1000), offer('C', 980, 1050)])).toBeNull();
+    expect(detectFakeDiscount([offer('A', 900, 0), offer('B', 950, 1000), offer('C', 980, 1050)])).toBeNull();
+  });
+
+  it('uses unrounded peer math for classification while rounding only displayed currency', () => {
+    const result = detectFakeDiscount([offer('A', 900.2, 2000), offer('B', 950.2), offer('C', 980.2)]);
+    expect(result?.peerPrice).toBeCloseTo(965.2);
+    expect(result?.explanation).toContain('₹900');
+  });
 });

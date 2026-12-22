@@ -20,4 +20,25 @@ describe('coupon aggregation helpers', () => {
     expect(offer.code).toBeUndefined();
     expect(offer.terms).toContain('₹50');
   });
+
+  it('keeps synthetic/unverified codes labelled as catalogue data, not guaranteed offers', () => {
+    const sample = offers[0];
+    expect(sample.code).toBe('FROM_DATA');
+    expect(sample.source).toContain('demo');
+    expect(filterCouponOffers([sample], { now: new Date('2026-12-22') })).toEqual([sample]);
+    expect(filterCouponOffers([sample], { query: 'guaranteed', now: new Date('2026-12-22') })).toEqual([]);
+  });
+
+  it('does not reject an undated or malformed expiry as a confirmed expired offer', () => {
+    const undated: CouponOffer = { ...offers[0], id: 'undated', expiry: undefined };
+    const malformed: CouponOffer = { ...offers[0], id: 'malformed', expiry: 'not-a-date' };
+    expect(filterCouponOffers([undated, malformed], { now: new Date('2026-12-22') }).map(o => o.id))
+      .toEqual(['undated', 'malformed']);
+  });
+
+  it('rejects invalid effective-price inputs and caps percentage discounts', () => {
+    expect(calculateEffectivePrice(0, { kind: 'flat', value: 5 })).toBe(0);
+    expect(calculateEffectivePrice(-1, { kind: 'flat', value: 5 })).toBeNull();
+    expect(calculateEffectivePrice(200, { kind: 'percent', value: 150 })).toBe(0);
+  });
 });

@@ -25,4 +25,17 @@ describe('ingredient checker', () => {
     const product = { keyIngredients: ['Hyaluronic Acid'] } as Product;
     expect(findProductsContaining('Sodium Hyaluronate', [product])).toEqual([product]);
   });
+
+  it('does not match unrelated unknown ingredient names and handles empty queries', () => {
+    const product = { keyIngredients: ['Madeupylate'] } as Product;
+    expect(findProductsContaining('Othermadeupylate', [product])).toEqual([]);
+    expect(findProductsContaining('', [product])).toEqual([]);
+    expect(parseIngredientList(' , ; \n')).toEqual([]);
+  });
+
+  it('keeps unknown ingredient claims explicitly limited in list summaries', () => {
+    const [unknown] = checkIngredientList('Madeupylate');
+    expect(unknown.known).toBe(false);
+    expect(unknown.notes).toContain('no safety or comedogenicity claim');
+  });
 });

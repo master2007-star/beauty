@@ -34,4 +34,17 @@ describe('findDupes', () => {
     expect(findDupes(original, [candidate])).toEqual([]);
     expect(findDupes({ ...original, keyIngredients: [] }, [candidate])).toEqual([]);
   });
+
+  it('normalizes ingredient punctuation and whitespace, but never matches unknown names by guesswork', () => {
+    const normalized = product({ id: 'normalized', brand: 'Brand B', price: 300, category: 'skincare', keyIngredients: ['  hyaluronic   acid! '] });
+    const unknown = product({ id: 'unknown', brand: 'Brand C', price: 200, category: 'skincare', keyIngredients: ['Madeupylate'] });
+    expect(findDupes(original, [normalized]).map(match => match.sharedIngredients)).toEqual([['hyaluronic acid']]);
+    expect(findDupes(original, [unknown])).toEqual([]);
+  });
+
+  it('returns no matches for invalid or non-positive source prices', () => {
+    const candidate = product({ id: 'candidate', brand: 'Brand B', price: 10, category: 'skincare', keyIngredients: ['Niacinamide'] });
+    expect(findDupes({ ...original, price: 0 }, [candidate])).toEqual([]);
+    expect(findDupes({ ...original, price: Number.NaN }, [candidate])).toEqual([]);
+  });
 });
