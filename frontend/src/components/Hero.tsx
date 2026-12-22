@@ -26,6 +26,7 @@ function ShelfPhoto({ product }: { product?: Product }) {
 
 export function Hero({ products, onSearch }: { products: Product[]; onSearch: (query: string) => void }) {
   const [query, setQuery] = useState('');
+  const [isBottleSceneEnabled, setIsBottleSceneEnabled] = useState(false);
   return (
     <section className="pw-hero velune-hero">
       <div className="hero-inner">
@@ -43,10 +44,34 @@ export function Hero({ products, onSearch }: { products: Product[]; onSearch: (q
             {['sunscreen', 'serum', 'moisturiser'].map(term => <button key={term} onClick={() => onSearch(term)}>{term}<ArrowUpRight size={13} /></button>)}
           </div>
         </div>
-        <div className="velune-stage" aria-hidden="true">
-          <Suspense fallback={<div className="velune-three-scene" />}>
-            <VeluneBottleScene />
-          </Suspense>
+        <div className="velune-stage">
+          {isBottleSceneEnabled ? (
+            <Suspense fallback={<div className="velune-three-scene" aria-hidden="true" />}>
+              <VeluneBottleScene />
+            </Suspense>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsBottleSceneEnabled(true)}
+              aria-label="Load interactive 3D bottle"
+              style={{
+                position: 'absolute',
+                zIndex: 2,
+                left: '50%',
+                top: '50%',
+                transform: 'translate(-50%, -50%)',
+                cursor: 'pointer',
+                border: '1px solid rgb(50 25 31 / .24)',
+                borderRadius: '999px',
+                background: 'rgb(255 248 243 / .88)',
+                color: '#32191f',
+                padding: '10px 16px',
+                fontSize: '12px',
+              }}
+            >
+              View 3D bottle
+            </button>
+          )}
           <span className="stage-caption">One bottle. Every store.</span>
           <div className="velune-products">
             <ShelfPhoto product={products.find(p => p.id === 'prod-03')} />
