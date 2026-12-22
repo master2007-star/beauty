@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
 import type { Product } from '../types';
 import { getVerifiedLowestOffer, catalogueBaselineOffer, formatINR } from '../lib/validation';
 import { ProductImage } from './ProductImage';
-import { VeluneBottleScene } from './VeluneBottleScene';
+
+const VeluneBottleScene = lazy(() =>
+  import('./VeluneBottleScene').then((module) => ({ default: module.VeluneBottleScene }))
+);
 
 function ShelfPhoto({ product }: { product?: Product }) {
   if (!product) return null;
@@ -41,7 +44,9 @@ export function Hero({ products, onSearch }: { products: Product[]; onSearch: (q
           </div>
         </div>
         <div className="velune-stage" aria-hidden="true">
-          <VeluneBottleScene />
+          <Suspense fallback={<div className="velune-three-scene" />}>
+            <VeluneBottleScene />
+          </Suspense>
           <span className="stage-caption">One bottle. Every store.</span>
           <div className="velune-products">
             <ShelfPhoto product={products.find(p => p.id === 'prod-03')} />

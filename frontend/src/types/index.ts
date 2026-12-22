@@ -161,6 +161,7 @@ export interface Product {
   subcategory: Subcategory;
   quantity: string; // e.g. "50 ml", "30 ml", "3.8 g"
   price: number; // Lowest current price in INR
+  cataloguePrice?: number; // Unverified catalogue baseline, kept separate from current price
   originalPrice?: number; // MRP
   rating?: number;
   reviewCount?: number;

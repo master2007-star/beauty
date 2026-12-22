@@ -64,7 +64,7 @@ em { font-family: var(--accent); font-weight: 400; }
   --blush-deep: #c99589;
   --line: rgb(50 25 31 / .18);
   position: relative;
-  min-height: min(1050px, 100svh);
+  min-height: min(900px, 92svh);
   overflow: clip;
   background:
     radial-gradient(ellipse 34% 13% at 91% 17%, rgb(112 66 60 / .15), transparent 70%),
@@ -76,10 +76,10 @@ em { font-family: var(--accent); font-weight: 400; }
   color: var(--ink);
 }
 .velune-hero .hero-inner {
-  min-height: min(900px, 92svh);
+  min-height: min(790px, 84svh);
   grid-template-columns: minmax(0, .95fr) minmax(360px, 1.05fr);
   padding-top: clamp(130px, 14vw, 205px);
-  padding-bottom: 120px;
+  padding-bottom: 56px;
 }
 .velune-hero .hero-copy h1 {
   max-width: 700px;
@@ -98,7 +98,7 @@ em { font-family: var(--accent); font-weight: 400; }
 .velune-stage {
   position: relative;
   display: grid;
-  min-height: 590px;
+  min-height: 480px;
   place-items: center;
   perspective: 1100px;
   isolation: isolate;
@@ -477,13 +477,13 @@ em { font-family: var(--accent); font-weight: 400; }
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding-top: 112px;
+    padding-top: 100px;
     padding-bottom: 25px;
   }
   .velune-hero .hero-copy h1 { font-size: clamp(48px, 13.8vw, 76px); line-height: .92; letter-spacing: -.015em; }
   .velune-hero .hero-intro { max-width: 340px; }
-  .velune-stage { min-height: 290px; height: 290px; margin-top: 0; }
-  .velune-stage .serum-bottle { height: 280px; }
+  .velune-stage { min-height: 250px; height: 250px; margin-top: 0; }
+  .velune-stage .serum-bottle { height: 245px; }
   .stage-caption { right: 1%; bottom: 8%; }
   .falling-serum-drop { top: 16%; left: 49%; }
   .velune-products .shelf-photo-image { min-height: 68px; }

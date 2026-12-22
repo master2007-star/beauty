@@ -47,7 +47,7 @@ export function ProductCard({ product, saved, onSave, searchQuery, onOpen }: Pro
             <div>{best ? <>
               <span className="pw-best">Best Price</span>
               <p><strong>{formatINR(best.price)}</strong> · {best.storeName} {discount && <small className="discount">−{discount.percent}%</small>}</p>
-            </> : cached ? <><span>{historicalLabel(cached)}</span><p>{formatINR(cached.price)} · {cached.storeName}</p></> : baseline ? <><span>Catalogue baseline · demo</span><p><strong>{formatINR(baseline.price)}</strong> · {baseline.storeName}</p></> : product.price > 0 ? <><span>Catalogue baseline</span><p><strong>{formatINR(product.price)}</strong></p></> : <><span>Price unavailable</span><p>No usable catalogue price</p></>}</div>
+            </> : cached ? <><span>{historicalLabel(cached)}</span><p>{formatINR(cached.price)} · {cached.storeName}</p></> : baseline ? <><span>Catalogue baseline · demo</span><p><strong>{formatINR(baseline.price)}</strong> · {baseline.storeName}</p></> : (product.cataloguePrice ?? product.price) > 0 ? <><span>Catalogue baseline</span><p><strong>{formatINR(product.cataloguePrice ?? product.price)}</strong></p></> : <><span>Price unavailable</span><p>No usable catalogue price</p></>}</div>
             <span className="card-arrow" aria-label="View offers"><ArrowUpRight size={19} /></span>
           </div>
           {discountWarning && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-4 text-amber-950" title={discountWarning.explanation}>

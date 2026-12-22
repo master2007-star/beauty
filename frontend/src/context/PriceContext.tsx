@@ -66,6 +66,7 @@ function normalizeCatalogProducts(baseProducts: Product[]): Product[] {
       ...product,
       barcode: extractGtinFromProduct(product),
       price: validPrice,
+      cataloguePrice: sanitizePrice(product.cataloguePrice) ?? sanitizePrice(product.price) ?? undefined,
       originalPrice: verifiedOffer?.originalPrice,
       costPerUnit: unitCalc?.formatted,
       dealTag,
