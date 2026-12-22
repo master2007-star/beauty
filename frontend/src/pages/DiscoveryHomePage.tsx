@@ -10,6 +10,8 @@ import { BeautyStory } from '../components/BeautyStory';
 import { RecentlyViewed } from '../components/RecentlyViewed';
 import { ProductRail } from '../components/ProductRail';
 import { Marquee } from '../components/Marquee';
+import { CatalogueStats } from '../components/CatalogueStats';
+import MagneticButton from '../components/smoothui/magnetic-button';
 import { useDiscoveryMotion, type BottlePose } from '../hooks/useDiscoveryMotion';
 
 interface DiscoveryHomePageProps {
@@ -41,6 +43,7 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
     <div className="shelf-light">
       <ShelfSearch onSearch={onOpenUniversalSearch} />
       <ProductRail id="catalog" title="The shelf edit" label="Featured comparisons" products={featured} {...saved} />
+    <CatalogueStats />
     </div>
     <Marquee scrollDriven />
     <div className="category-light">
@@ -51,11 +54,13 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
       <h2 id="beauty-tools-title">Tools for your routine</h2>
       <div>
         {routineTools.map(({ label, to, Icon }) => (
-          <Link to={to} key={to}>
-            <span className="tool-icon"><Icon size={19} aria-hidden="true" /></span>
-            <span>{label}</span>
-            <ArrowUpRight size={17} aria-hidden="true" />
-          </Link>
+          <MagneticButton key={to} asChild variant="ghost" radius={24} strength={0.2}>
+            <Link to={to}>
+              <span className="tool-icon"><Icon size={19} aria-hidden="true" /></span>
+              <span>{label}</span>
+              <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+          </MagneticButton>
         ))}
       </div>
     </section>

@@ -479,3 +479,68 @@ em { font-family: var(--accent); font-weight: 400; }
 
 html, body { overflow-x: clip; max-width: 100%; }
 img, video { max-width: 100%; }
+
+/* --- Registry components (shadcn registries: @aceternity @cult @spell @smoothui) ---
+   Registry code is copy-to-project; these rules adapt it to the house style. */
+
+/* SmoothUI magnetic-button wraps each tool link in a role=presentation div with a
+   negative-margin interaction field. Keep the link row spanning its grid cell. */
+.home-tools > div > div[role="presentation"] {
+  display: block;
+}
+.home-tools [role="presentation"] > div {
+  display: block;
+  width: 100%;
+}
+.home-tools [role="presentation"] a {
+  width: 100%;
+}
+.home-tools > div > div[role="presentation"]:nth-child(n + 3) a {
+  border-top: 1px solid var(--line);
+}
+
+/* Catalogue proof strip: Cult UI rolling-number counters (data-driven, no fabricated figures). */
+.catalogue-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 3vw, 40px);
+  margin-top: clamp(26px, 3.6vw, 48px);
+  padding: 20px clamp(14px, 3vw, 42px) 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.catalogue-stats > div {
+  min-width: 0;
+}
+.catalogue-stats strong {
+  display: block;
+  font: 400 clamp(30px, 3.4vw, 46px)/1 var(--accent);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.catalogue-stats span {
+  display: block;
+  margin-top: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+@media (max-width: 700px) {
+  .catalogue-stats { grid-template-columns: 1fr; }
+}
+
+/* Aceternity liquid-glass panel around the "Best Price" story. */
+.how-it-works .how-glass {
+  box-shadow: var(--shadow);
+}
+.how-glass-body {
+  padding: clamp(26px, 3.8vw, 54px);
+}
+
+@media (max-width: 700px) {
+  .home-tools [role="presentation"] a { width: 100%; }
+}
+

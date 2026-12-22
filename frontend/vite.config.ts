@@ -1,9 +1,16 @@
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      // shadcn registry components import via the @/ alias (see components.json)
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   base: process.env.GITHUB_PAGES === 'true' ? '/beauty/' : '/',
   build: {
     rolldownOptions: {

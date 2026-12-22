@@ -10,6 +10,12 @@
     "cssVariables": false
   },
   "iconLibrary": "lucide",
+  "registries": {
+    "@aceternity": "https://ui.aceternity.com/registry/{name}.json",
+    "@cult": "https://www.cult-ui.com/r/{name}.json",
+    "@spell": "https://spell.sh/r/{name}.json",
+    "@smoothui": "https://smoothui.dev/r/{name}.json"
+  },
   "aliases": {
     "components": "@/components",
     "utils": "@/lib/utils",
