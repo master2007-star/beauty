@@ -53,7 +53,8 @@ export function SearchResultsPage() {
       && (!retailer || p.storeOffers.some(o => o.storeName === retailer)) && (!budget || Boolean(best && best.price <= budget));
   }).sort((a, b) => {
     const first = getVerifiedLowestOffer(a.storeOffers), second = getVerifiedLowestOffer(b.storeOffers);
-    if (sort === 'price') return (first?.price ?? Infinity) - (second?.price ?? Infinity);
+    if (sort === 'price-asc') return (first?.price ?? Infinity) - (second?.price ?? Infinity);
+    if (sort === 'price-desc') return (second?.price ?? -Infinity) - (first?.price ?? -Infinity);
     if (sort === 'rating') return (b.rating ?? -1) - (a.rating ?? -1);
     if (sort === 'discount') return (computeVerifiedDiscount(second?.price, second?.originalPrice)?.percent ?? -1)
       - (computeVerifiedDiscount(first?.price, first?.originalPrice)?.percent ?? -1);
@@ -95,18 +96,20 @@ export function SearchResultsPage() {
         <option value="">any price</option>{[500, 1000, 2500].map(limit => <option key={limit} value={limit}>up to {formatINR(limit)}</option>)}
       </select></label>
       <label><span className="sr-only">Sort</span><select value={sort || ''} onChange={e => filter('sort', e.target.value)}>
-        <option value="">recommended</option><option value="price">lowest price</option><option value="rating">highest rated</option><option value="discount">highest discount</option>
+        <option value="">relevance</option><option value="price-asc">lowest price</option><option value="price-desc">highest price</option><option value="rating">highest rated</option><option value="discount">highest discount</option>
       </select></label>
     </div>
     <p className="pw-result-status" role="status">{rows.length} products · {new Set(rows.map(p => p.brand)).size} brands
       {loading && ' · checking more retailers…'}{error && ' · live search unavailable, showing catalogue results.'}</p>
+    {(brand || category || retailer || budget > 0 || sort) && <button className="pw-button" type="button" onClick={() => setParams(query ? { q: query } : {})}>clear filters</button>}
     <div className="pw-results-grid">{rows.map(p =>
       <ProductCard key={p.id} product={p} saved={isWishlisted(p.id)} onSave={toggleWishlist} searchQuery={query} onOpen={remember} />
     )}{loading && !rows.length && Array.from({ length: 4 }, (_, i) => <div className="pw-skeleton" key={i} aria-hidden="true" />)}</div>
     {!loading && !rows.length && <>
-      <SearchFallback query={query} products={products} />
-      <p>Try a popular search: {popularSearches.map((term, index) => <span key={term}>{index > 0 && ' · '}<button type="button" className="underline" onClick={() => setParams({ q: term })}>{term}</button></span>)}</p>
-      {(brand || category || retailer || budget > 0) && <button className="pw-button" onClick={() => setParams({ q: query })}>clear filters</button>}
+      {(brand || category || retailer || budget > 0) && pool.length > 0
+        ? <p role="status">No products match these filters. Adjust or clear filters to see results.</p>
+        : <><SearchFallback query={query} products={products} />
+          <p>Try a popular search: {popularSearches.map((term, index) => <span key={term}>{index > 0 && ' · '}<button type="button" className="underline" onClick={() => setParams({ q: term })}>{term}</button></span>)}</p></>}
     </>}
   </section>;
 }
