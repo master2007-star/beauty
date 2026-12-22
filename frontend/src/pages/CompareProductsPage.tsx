@@ -22,6 +22,12 @@ export function CompareProductsPage() {
 
   const productA = products.find((p) => p.id === productAId) ?? products[0];
   const productB = products.find((p) => p.id === productBId) ?? products[1] ?? products[0];
+  const baselineA = sanitizePrice(productA?.price);
+  const baselineB = sanitizePrice(productB?.price);
+  const cheapestId =
+    baselineA !== null && baselineB !== null && baselineA !== baselineB
+      ? baselineA < baselineB ? productA?.id : productB?.id
+      : null;
 
   const comparison = useMemo(() => {
     if (!productA || !productB) return null;
@@ -36,10 +42,20 @@ export function CompareProductsPage() {
     return { compat, unitA, unitB, discountA, discountB, sharedIngredients };
   }, [productA, productB]);
 
-  if (!productA || !productB || !comparison) {
+  if (products.length < 2 || !productA || !productB || !comparison) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-16 text-center">
-        <h1 className="font-editorial text-3xl text-olive-950">No products available to compare</h1>
+        <h1 className="font-editorial text-3xl text-olive-950">
+          {products.length === 0 ? 'No products available to compare' : 'Choose another product to compare'}
+        </h1>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-olive-700">
+          {products.length === 0
+            ? 'The catalogue is empty right now. Browse search to find products when they become available.'
+            : 'A side-by-side comparison needs at least two distinct catalogue products.'}
+        </p>
+        <Link to="/search" className="mt-5 inline-flex rounded-xl bg-olive-800 px-4 py-2.5 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive-800">
+          Browse products
+        </Link>
       </div>
     );
   }
@@ -62,16 +78,16 @@ export function CompareProductsPage() {
       {/* Product Selectors */}
       <div className="grid grid-cols-1 items-center gap-4 rounded-3xl border border-olive-200 bg-white p-5 shadow-luxury-card md:grid-cols-11">
         <div className="min-w-0 md:col-span-5">
-          <label className="mb-1.5 block text-xs font-bold text-olive-700 uppercase">
+          <label htmlFor="compare-product-a" className="mb-1.5 block text-xs font-bold text-olive-700 uppercase">
             Product A
           </label>
-          <select aria-label="Product A"
+          <select id="compare-product-a" aria-label="Product A"
             value={productA.id}
             onChange={(e) => setProductAId(e.target.value)}
             className="w-full rounded-xl border border-olive-200 bg-ivory-100 px-3.5 py-2.5 text-sm font-medium text-olive-950"
           >
             {products.map((p) => (
-              <option key={p.id} value={p.id}>
+              <option key={p.id} value={p.id} disabled={p.id === productB.id}>
                 {p.brand} — {p.name} ({p.quantity})
               </option>
             ))}
@@ -86,29 +102,32 @@ export function CompareProductsPage() {
               setProductBId(productA.id);
             }}
             aria-label="Swap compared products"
-            className="grid h-10 w-10 place-items-center rounded-full border border-olive-200 bg-ivory-200 text-olive-800 hover:bg-olive-800 hover:text-ivory"
+            className="grid h-10 w-10 place-items-center rounded-full border border-olive-200 bg-ivory-200 text-olive-800 hover:bg-olive-800 hover:text-ivory focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive-800"
           >
             <ArrowLeftRight className="h-4 w-4" />
           </button>
         </div>
 
         <div className="min-w-0 md:col-span-5">
-          <label className="mb-1.5 block text-xs font-bold text-olive-700 uppercase">
+          <label htmlFor="compare-product-b" className="mb-1.5 block text-xs font-bold text-olive-700 uppercase">
             Product B
           </label>
-          <select aria-label="Product B"
+          <select id="compare-product-b" aria-label="Product B"
             value={productB.id}
             onChange={(e) => setProductBId(e.target.value)}
             className="w-full rounded-xl border border-olive-200 bg-ivory-100 px-3.5 py-2.5 text-sm font-medium text-olive-950"
           >
             {products.map((p) => (
-              <option key={p.id} value={p.id}>
+              <option key={p.id} value={p.id} disabled={p.id === productA.id}>
                 {p.brand} — {p.name} ({p.quantity})
               </option>
             ))}
           </select>
         </div>
       </div>
+      <p className="rounded-xl border border-olive-200 bg-ivory-100 px-4 py-3 text-xs text-olive-800">
+        Prices shown are catalogue baseline/demo values, not live or verified retailer prices. Any “cheapest” highlight compares only these baseline values.
+      </p>
 
       {/* Size & Variant Compatibility Banner */}
       {comparison.compat.warnings.length > 0 ? (
@@ -127,7 +146,7 @@ export function CompareProductsPage() {
       )}
 
       {/* Comparison Matrix */}
-      <div className="compare-matrix overflow-hidden rounded-3xl border border-olive-200 bg-white shadow-luxury-card">
+      <div className="compare-matrix overflow-x-auto rounded-3xl border border-olive-200 bg-white shadow-luxury-card">
         <div className="grid grid-cols-1 divide-y divide-olive-100 md:grid-cols-3 md:divide-x md:divide-y-0">
           <div className="bg-ivory-100/70 p-5 text-xs font-bold tracking-wider text-olive-700 uppercase">
             Comparison Dimension
@@ -154,7 +173,7 @@ export function CompareProductsPage() {
 
         {[
           {
-            label: 'Verified Live Price',
+            label: `Catalogue Baseline Price${cheapestId ? ' (cheapest baseline)' : ''}`,
             valA: formatINR(productA.price),
             valB: formatINR(productB.price),
             mono: true,
@@ -166,7 +185,7 @@ export function CompareProductsPage() {
             mono: true,
           },
           {
-            label: 'MRP & Verified Discount',
+            label: 'Catalogue MRP & Estimated Discount',
             valA: comparison.discountA
               ? `${formatINR(productA.originalPrice)} (-${comparison.discountA.percent}%)`
               : productA.originalPrice
@@ -233,11 +252,11 @@ export function CompareProductsPage() {
             <div className="bg-ivory-100/50 p-4 text-xs font-semibold text-olive-800">
               {row.label}
             </div>
-            <div className={`p-4 text-sm text-olive-950 ${row.mono ? 'price-numeric font-semibold' : ''}`}>
-              {row.valA}
-            </div>
-            <div className={`p-4 text-sm text-olive-950 ${row.mono ? 'price-numeric font-semibold' : ''}`}>
-              {row.valB}
+              <div className={`break-words p-4 text-sm text-olive-950 ${cheapestId === productA.id && row.label.startsWith('Catalogue Baseline Price') ? 'bg-olive-50 font-bold ring-2 ring-inset ring-olive-500' : ''} ${row.mono ? 'price-numeric font-semibold' : ''}`}>
+                {row.valA}
+              </div>
+              <div className={`break-words p-4 text-sm text-olive-950 ${cheapestId === productB.id && row.label.startsWith('Catalogue Baseline Price') ? 'bg-olive-50 font-bold ring-2 ring-inset ring-olive-500' : ''} ${row.mono ? 'price-numeric font-semibold' : ''}`}>
+                {row.valB}
             </div>
           </div>
         ))}
