@@ -1,7 +1,9 @@
 """API Response and Request Schemas for PriceWise AI Beauty (Phase 6A)."""
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
-from pydantic import BaseModel, Field
+from urllib.parse import urlsplit
+from pydantic import BaseModel, Field, model_validator
 
 
 class HealthResponse(BaseModel):
@@ -68,16 +70,48 @@ class LiveRetailerOfferSchema(BaseModel):
     coupon_code: Optional[str] = None
     coupon_discount: float = 0.0
     total_cost: Optional[float] = None
-    stock_status: str = "In Stock"
-    in_stock: bool = True
+    stock_status: Optional[str] = None
+    in_stock: Optional[bool] = None
     purchase_url: str = ""
     variant_detected: Optional[str] = None
-    match_classification: str = "verified_match"
+    match_classification: str = "unverified"
     is_lowest_listed: bool = False
     is_lowest_total: bool = False
-    source_type: str = "verified_live"
+    source_type: str = "catalogue"
     retrieved_at: str
     validation_notes: Optional[str] = None
+
+    @model_validator(mode="after")
+    def downgrade_unsubstantiated_live_claim(self):
+        """Only preserve verified_live when a fresh, complete retailer observation exists."""
+        if self.source_type != "verified_live":
+            return self
+        reasons = []
+        if self.listed_price is None or self.listed_price <= 0:
+            reasons.append("missing valid selling price")
+        parsed_url = urlsplit(self.purchase_url)
+        if parsed_url.scheme not in {"https", "http"} or not parsed_url.netloc:
+            reasons.append("missing direct product link")
+        if not self.variant_detected or not self.variant_detected.strip():
+            reasons.append("missing exact variant")
+        if self.in_stock is None or not self.stock_status or not self.stock_status.strip():
+            reasons.append("missing stock evidence")
+        try:
+            checked_at = datetime.fromisoformat(self.retrieved_at.replace("Z", "+00:00"))
+            if checked_at.tzinfo is None:
+                checked_at = checked_at.replace(tzinfo=timezone.utc)
+            age = datetime.now(timezone.utc) - checked_at.astimezone(timezone.utc)
+            if age < timedelta(seconds=0) or age > timedelta(minutes=15):
+                reasons.append("retailer evidence is stale or has an invalid timestamp")
+        except (ValueError, TypeError):
+            reasons.append("missing or invalid checked timestamp")
+        if self.match_classification != "verified_match":
+            reasons.append("exact product match not established")
+        if reasons:
+            self.source_type = "unverified"
+            self.match_classification = "unverified"
+            self.validation_notes = "; ".join(filter(None, [self.validation_notes, *reasons]))
+        return self
 
 
 class LiveComparisonSummarySchema(BaseModel):
@@ -120,11 +154,23 @@ class ManualUrlCheckResponse(BaseModel):
     shipping_fee: Optional[float] = None
     is_shipping_disclosed: bool = True
     total_cost: Optional[float] = None
-    in_stock: bool = True
-    stock_status: str = "In Stock"
+    in_stock: Optional[bool] = None
+    stock_status: Optional[str] = None
     product_name: Optional[str] = None
     retrieved_at: str
     validation_notes: Optional[str] = None
+
+    @model_validator(mode="after")
+    def downgrade_unsubstantiated_verification(self):
+        """Manual checks cannot be verified without an explicit exact variant."""
+        if self.verification_status.lower() not in {"verified", "verified_live", "live"}:
+            return self
+        self.verification_status = "unverified"
+        self.validation_notes = "; ".join(filter(None, [
+            self.validation_notes,
+            "exact variant evidence is not represented by this response",
+        ]))
+        return self
 
 
 # =====================================================================
