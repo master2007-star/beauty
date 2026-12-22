@@ -28,6 +28,7 @@ import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
 import { computePricePerUnit, computeVerifiedDiscount, formatINR, getVerifiedLowestOffer, preferRetailerObservation } from '../lib/validation';
 import type { Product, RetailerOffer } from '../types';
+import { removePriceAlert, savePriceAlert } from '../utils/priceAlerts';
 
 const BeautyAssistantDrawer = lazy(() =>
   import('../components/BeautyAssistantDrawer').then((m) => ({
@@ -434,8 +435,11 @@ export const ProductDetailPage: React.FC = () => {
         onClose={() => setIsTrackerModalOpen(false)}
         product={product}
         existingRecord={trackingRecord}
-        onSaveTarget={(target, note) => startTracking(product.id, target, note)}
-        onRemoveTracking={() => stopTracking(product.id)}
+        onSaveTarget={(target, note) => {
+          startTracking(product.id, target, note);
+          savePriceAlert({ id: product.id, productId: product.id, productName: product.name, brand: product.brand, image: product.image, targetPrice: Math.round(target), lastPrice: product.price, updatedAt: new Date().toISOString() });
+        }}
+        onRemoveTracking={() => { stopTracking(product.id); removePriceAlert(product.id); }}
       />
 
       {/* Phase 6: Local Rule-Based Beauty Assistant Drawer */}

@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { Bell, Trash2, X } from 'lucide-react';
 import { PRICE_ALERTS_EVENT, readPriceAlerts, writePriceAlerts, type LocalPriceAlert } from '../utils/priceAlerts';
 
-interface PriceAlertDrawerProps { open: boolean; onClose: () => void; }
+interface PriceAlertDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  onRemoveAlert?: (productId: string) => void;
+}
 
-export function PriceAlertDrawer({ open, onClose }: PriceAlertDrawerProps) {
+export function PriceAlertDrawer({ open, onClose, onRemoveAlert }: PriceAlertDrawerProps) {
   const [alerts, setAlerts] = useState<LocalPriceAlert[]>(readPriceAlerts);
   useEffect(() => {
     const refresh = () => setAlerts(readPriceAlerts());
@@ -19,6 +23,8 @@ export function PriceAlertDrawer({ open, onClose }: PriceAlertDrawerProps) {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [open, onClose]);
   const remove = (id: string) => {
+    const alert = alerts.find((item) => item.id === id);
+    if (alert) onRemoveAlert?.(alert.productId);
     const next = alerts.filter((alert) => alert.id !== id);
     setAlerts(next);
     writePriceAlerts(next);
@@ -39,7 +45,7 @@ export function PriceAlertDrawer({ open, onClose }: PriceAlertDrawerProps) {
               <div className="h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-champagne">
                 {alert.image && <img src={alert.image.startsWith('/images/') ? `${import.meta.env.BASE_URL}${alert.image.slice(1)}` : alert.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
               </div>
-              <div className="min-w-0 flex-1"><p className="truncate text-[10px] font-bold uppercase tracking-[.12em] text-rose">{alert.brand}</p><h3 className="mt-1 line-clamp-2 text-xs font-semibold leading-5 text-espresso">{alert.productName}</h3><p className="mt-2 text-[11px] text-taupe">Notify me at <strong className="tabular-nums text-emerald">₹{alert.targetPrice.toLocaleString('en-IN')}</strong></p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-[10px] font-bold uppercase tracking-[.12em] text-rose">{alert.brand}</p><h3 className="mt-1 line-clamp-2 text-xs font-semibold leading-5 text-espresso">{alert.productName}</h3><p className="mt-2 text-[11px] text-taupe">Target price <strong className="tabular-nums text-emerald">₹{alert.targetPrice.toLocaleString('en-IN')}</strong></p><p className="mt-1 text-[10px] text-taupe">Catalogue reference at save: {alert.lastPrice ? `₹${alert.lastPrice.toLocaleString('en-IN')}` : 'not available'} · not live-verified</p></div>
               <button type="button" onClick={() => remove(alert.id)} aria-label={`Remove alert for ${alert.productName}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-taupe hover:bg-rose/10 hover:text-rose"><Trash2 className="h-4 w-4" /></button>
             </article>
           )) : (

@@ -23,6 +23,7 @@ import { formatINR,
   getVerifiedLowestOffer, formatObservationDate, sanitizePrice } from '../lib/validation';
 import { getRetailerProductUrl } from '../utils/productLinks';
 import type { Product } from '../types';
+import { removePriceAlert, savePriceAlert } from '../utils/priceAlerts';
 
 export const WatchlistPage: React.FC = () => {
   const { products: PRODUCTS_DATA } = useCatalogue();
@@ -217,7 +218,7 @@ export const WatchlistPage: React.FC = () => {
 
                             <div className="mt-2 flex items-baseline space-x-3">
                               <div>
-                                <span className="text-[10px] text-espresso-400 block">Verified live price</span>
+                                <span className="text-[10px] text-espresso-400 block">Catalogue price · verify at store</span>
                                 <span className="text-base font-extrabold text-espresso-950 price-numeric">
                                   {formatINR(currentPrice)}
                                 </span>
@@ -240,7 +241,7 @@ export const WatchlistPage: React.FC = () => {
                             <div className="flex items-center space-x-1.5 text-emerald-900 bg-emerald-100/80 px-3 py-1.5 rounded-xl border border-emerald-300">
                               <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
                               <span className="font-bold">
-                                🎯 Target Met! Verified price is ₹{Math.abs(diff)} below target.
+                                🎯 Catalogue target met · verify the exact retailer offer before buying.
                               </span>
                             </div>
                           ) : (
@@ -508,14 +509,17 @@ export const WatchlistPage: React.FC = () => {
       </div>
 
       {/* Target Price Modal */}
-      {selectedProductForModal && (
+        {selectedProductForModal && (
         <PriceTrackingModal
           isOpen={Boolean(selectedProductForModal)}
           onClose={() => setSelectedProductForModal(null)}
           product={selectedProductForModal}
           existingRecord={trackedProducts.find((t) => t.productId === selectedProductForModal.id)}
-          onSaveTarget={(target, note) => startTracking(selectedProductForModal.id, target, note)}
-          onRemoveTracking={() => stopTracking(selectedProductForModal.id)}
+          onSaveTarget={(target, note) => {
+            startTracking(selectedProductForModal.id, target, note);
+            savePriceAlert({ id: selectedProductForModal.id, productId: selectedProductForModal.id, productName: selectedProductForModal.name, brand: selectedProductForModal.brand, image: selectedProductForModal.image, targetPrice: Math.round(target), lastPrice: selectedProductForModal.price, updatedAt: new Date().toISOString() });
+          }}
+          onRemoveTracking={() => { stopTracking(selectedProductForModal.id); removePriceAlert(selectedProductForModal.id); }}
         />
       )}
     </div>

@@ -92,7 +92,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
                 {product.name}
               </h4>
               <div className="flex items-baseline space-x-2 mt-0.5">
-                <span className="text-xs text-espresso-400">Current Lowest:</span>
+                <span className="text-xs text-espresso-400">Catalogue reference:</span>
                 <span className="text-sm font-extrabold text-espresso-950 font-sans price-numeric">
                   {formatINR(currentPrice)}
                 </span>
@@ -155,7 +155,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
                   <div className="flex items-center space-x-1.5 text-sage-700 font-semibold">
                     <CheckCircle2 className="w-4 h-4 text-sage-600" />
                     <span>
-                      Target will trigger immediately! Current price is already below target (Save ₹{Math.abs(diff)}).
+                      The catalogue reference is already below target by ₹{Math.abs(diff)}. Verify the exact variant and offer at the retailer.
                     </span>
                   </div>
                 ) : (
@@ -187,7 +187,7 @@ const PriceTrackingModalForm: React.FC<Omit<PriceTrackingModalProps, 'isOpen'>> 
             <div className="flex items-start space-x-2 p-3 rounded-xl bg-champagne-50/60 border border-champagne-200/80 text-[11px] text-espresso-600">
               <ShieldAlert className="w-4 h-4 text-champagne-700 shrink-0 mt-0.5" />
               <span>
-                <strong>In-App Alert Policy:</strong> Alerts are evaluated in real-time when shopping on the platform. External background automated email delivery is currently unconfigured.
+                <strong>Price check note:</strong> The catalogue reference is not a live-verified offer. Verify exact variant, selling price, stock and retailer link before buying; background delivery is not configured.
               </span>
             </div>
 

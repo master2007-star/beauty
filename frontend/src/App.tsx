@@ -5,6 +5,7 @@ import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { PriceProvider } from './context/PriceContext';
 import { useCatalogue } from './hooks/useCatalogue';
 import type { Product } from './types';
+import { removePriceAlert, savePriceAlert } from './utils/priceAlerts';
 
 // Context & Hooks
 import { AuthProvider } from './context/AuthContext';
@@ -59,6 +60,9 @@ const BarcodeScannerModal = lazy(() =>
 const BeautyAssistantDrawer = lazy(() =>
   import('./components/BeautyAssistantDrawer').then((m) => ({ default: m.BeautyAssistantDrawer }))
 );
+const PriceAlertDrawer = lazy(() =>
+  import('./components/PriceAlertDrawer').then((m) => ({ default: m.PriceAlertDrawer }))
+);
 
 const RouteLoadingFallback = (
   <div className="min-h-[50vh] flex items-center justify-center p-12 text-xs text-olive-700">
@@ -75,6 +79,7 @@ export const AppContent: React.FC = () => {
   // Modal & Drawer State
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
+  const [isPriceAlertDrawerOpen, setIsPriceAlertDrawerOpen] = useState(false);
   const [wishlistDrawerTab, setWishlistDrawerTab] = useState<'watchlist' | 'alerts'>('watchlist');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchInitialQuery, setSearchInitialQuery] = useState('');
@@ -130,8 +135,7 @@ export const AppContent: React.FC = () => {
           setIsWishlistOpen(true);
         }}
         onOpenPriceAlerts={() => {
-          setWishlistDrawerTab('alerts');
-          setIsWishlistOpen(true);
+          setIsPriceAlertDrawerOpen(true);
         }}
         onOpenSearch={() => {
           setSearchInitialQuery('');
@@ -140,6 +144,13 @@ export const AppContent: React.FC = () => {
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenAssistant={() => setIsAssistantOpen(true)}
       />
+      <Suspense fallback={null}>
+        <PriceAlertDrawer
+          open={isPriceAlertDrawerOpen}
+          onClose={() => setIsPriceAlertDrawerOpen(false)}
+          onRemoveAlert={stopTracking}
+        />
+      </Suspense>
 
       {/* Dynamic Route View */}
       <main id="main-content" tabIndex={-1} className="route-content">
@@ -225,9 +236,20 @@ export const AppContent: React.FC = () => {
               existingRecord={getTrackedRecord(trackingProductForModal.id)}
               onSaveTarget={(target, note) => {
                 startTracking(trackingProductForModal.id, target, note);
+                savePriceAlert({
+                  id: trackingProductForModal.id,
+                  productId: trackingProductForModal.id,
+                  productName: trackingProductForModal.name,
+                  brand: trackingProductForModal.brand,
+                  image: trackingProductForModal.image,
+                  targetPrice: Math.round(target),
+                  lastPrice: trackingProductForModal.price,
+                  updatedAt: new Date().toISOString(),
+                });
               }}
               onRemoveTracking={() => {
                 stopTracking(trackingProductForModal.id);
+                removePriceAlert(trackingProductForModal.id);
               }}
             />
           </Suspense>
