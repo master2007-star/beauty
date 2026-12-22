@@ -56,6 +56,31 @@ it('opens the catalogue from the navbar and exposes scanner, assistant and alert
   expect(location.pathname).toBe('/search');
 });
 
+it('keeps the rebuilt homepage feature destinations reachable from its tools and navigation', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ products: [], results: [] })));
+  vi.stubGlobal('scrollTo', vi.fn());
+  render(<App />);
+
+  const tools = await screen.findByRole('heading', { name: 'Tools for your routine' });
+  const home = within(tools.closest('.home-tools') as HTMLElement);
+  for (const [name, destination] of [
+    ['Ingredient checker', '/ingredients'],
+    ['Build a routine', '/routines'],
+    ['Offers & coupons', '/offers'],
+    ['Compare products', '/compare'],
+  ]) {
+    expect(home.getByRole('link', { name: new RegExp(name, 'i') })).toHaveAttribute('href', destination);
+  }
+
+  const nav = within(screen.getByRole('banner'));
+  expect(nav.getByRole('button', { name: 'Search products' })).toBeInTheDocument();
+  expect(nav.getByRole('button', { name: 'Scan a barcode' })).toBeInTheDocument();
+  fireEvent.click(nav.getByRole('button', { name: 'Open menu' }));
+  const menu = within(nav.getByRole('navigation', { name: 'More navigation' }));
+  expect(menu.getByRole('button', { name: /price alerts/i })).toBeInTheDocument();
+  expect(menu.getByRole('link', { name: 'watchlist' })).toHaveAttribute('href', '/watchlist');
+});
+
 it('labels only a verified exact-variant offer as Best Price on a product card', () => {
   const product = PRODUCTS_DATA.find(p => p.id === 'prod-03')!;
   const offer: RetailerOffer = {
