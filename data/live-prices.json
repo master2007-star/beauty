@@ -2,10 +2,10 @@
   "updatedAt": "2026-12-22T18:54:57.416687Z",
   "updatedLabel": "23 Dec 2026, 12:24 AM IST",
   "totalProducts": 31,
-  "totalOffers": 3,
-  "scrapedSuccessCount": 3,
+  "totalOffers": 2,
+  "scrapedSuccessCount": 2,
   "preservedCount": 0,
-  "fallbackCount": 28,
+  "fallbackCount": 29,
   "officialStoreTotal": 0,
   "officialStoreSuccessCount": 0,
   "providerPolicy": [
@@ -13,47 +13,6 @@
     "ScrapingAnt API"
   ],
   "products": {
-    "prod-01": {
-      "productId": "prod-01",
-      "productName": "Watermelon Cooling Sunscreen SPF 50+ PA++++",
-      "brand": "Dot & Key",
-      "offers": [
-        {
-          "storeId": "google_shopping",
-          "storeName": "Looknstyle",
-          "price": 369.0,
-          "originalPrice": 1349.0,
-          "inStock": true,
-          "stockStatus": "In Stock",
-          "matchedTitle": "Dot &amp; Key Watermelon Cooling Sunscreen SPF 50+ PA++++ | With Hyaluronic Acid 50g",
-          "matchedVariant": "Dot & Key Watermelon Cooling Sunscreen SPF 50+ PA++++ | With Hyaluronic Acid 50g",
-          "purchaseUrl": "https://www.looknstyle.in/products/dot-key-watermelon-cooling-sunscreen-spf-50-pa-with-hyaluronic-acid-50g",
-          "resolvedUrl": "https://www.looknstyle.in/products/dot-key-watermelon-cooling-sunscreen-spf-50-pa-with-hyaluronic-acid-50g",
-          "sourceType": "live",
-          "status": "success",
-          "lastChecked": "23 Dec 2026, 12:24 AM IST",
-          "lastCheckedAt": "2026-12-22T18:54:57.416687Z",
-          "evidenceSource": "SerpApi Google Shopping + ScrapingAnt API"
-        }
-      ],
-      "google_shopping": {
-        "storeId": "google_shopping",
-        "storeName": "Looknstyle",
-        "price": 369.0,
-        "originalPrice": 1349.0,
-        "inStock": true,
-        "stockStatus": "In Stock",
-        "matchedTitle": "Dot &amp; Key Watermelon Cooling Sunscreen SPF 50+ PA++++ | With Hyaluronic Acid 50g",
-        "matchedVariant": "Dot & Key Watermelon Cooling Sunscreen SPF 50+ PA++++ | With Hyaluronic Acid 50g",
-        "purchaseUrl": "https://www.looknstyle.in/products/dot-key-watermelon-cooling-sunscreen-spf-50-pa-with-hyaluronic-acid-50g",
-        "resolvedUrl": "https://www.looknstyle.in/products/dot-key-watermelon-cooling-sunscreen-spf-50-pa-with-hyaluronic-acid-50g",
-        "sourceType": "live",
-        "status": "success",
-        "lastChecked": "23 Dec 2026, 12:24 AM IST",
-        "lastCheckedAt": "2026-12-22T18:54:57.416687Z",
-        "evidenceSource": "SerpApi Google Shopping + ScrapingAnt API"
-      }
-    },
     "prod-02": {
       "productId": "prod-02",
       "productName": "1% Hyaluronic Sunscreen Aqua Gel SPF 50 PA++++",
