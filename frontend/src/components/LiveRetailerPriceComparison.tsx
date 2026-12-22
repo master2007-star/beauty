@@ -21,7 +21,6 @@ import {
 import {
   acceptedPriceRows,
   historicalOffer,
-  classifySourceType,
   computePricePerUnit,
   computeVerifiedDiscount,
   formatINR,
@@ -36,6 +35,7 @@ import {
   sanitizePrice,
 } from '../lib/validation';
 import type { LocalPriceObservation, Product, RetailerOffer } from '../types';
+import { isComparableVariant, retailerSourceLabel, sortOffersCheapestFirst } from '../lib/productComparison';
 
 
 interface LiveRetailerPriceComparisonProps {
@@ -251,18 +251,9 @@ export function LiveRetailerPriceComparison({
     }
 
     const list = acceptedPriceRows([...chosen.values()]);
-    const eligible = isVerifiedLiveOffer;
-    return list.sort((a, b) => {
-      const aEligible = eligible(a);
-      const bEligible = eligible(b);
-      if (aEligible !== bEligible) return aEligible ? -1 : 1;
-      const aValid = sanitizePrice(a.price) !== null && a.inStock;
-      const bValid = sanitizePrice(b.price) !== null && b.inStock;
-      if (aValid !== bValid) return aValid ? -1 : 1;
-      const aP = sanitizePrice(a.price) ?? Infinity;
-      const bP = sanitizePrice(b.price) ?? Infinity;
-      return sortOrder === 'price-asc' ? aP - bP : bP - aP;
-    });
+    return sortOrder === 'price-asc'
+      ? sortOffersCheapestFirst(list)
+      : sortOffersCheapestFirst(list).reverse();
   }, [fallbackOffers, historicalOnly, storedObservations, workerOffers, sortOrder, productName]);
 
   const allRetailerOptions = useMemo(() => {
@@ -475,7 +466,8 @@ export function LiveRetailerPriceComparison({
         {visibleOffers.map((offer) => {
           const cleanPrice = isVerifiedLiveOffer(offer) || historicalOffer([offer]) ? sanitizePrice(offer.price) : null;
           const discount = computeVerifiedDiscount(isVerifiedLiveOffer(offer) ? cleanPrice : null, offer.originalPrice);
-          const unitCost = computePricePerUnit(cleanPrice, targetVariant);
+          const offerVariant = offer.variant || targetVariant;
+          const unitCost = computePricePerUnit(cleanPrice, offerVariant);
           const safeHref = sanitizeExternalUrl(
             offer.purchaseUrl
           );
@@ -485,12 +477,8 @@ export function LiveRetailerPriceComparison({
             storeKey(best!.storeName) === storeKey(offer.storeName) &&
             offer.inStock &&
             cleanPrice !== null &&
-            offer.matchClassification === 'verified_match' &&
+            isComparableVariant(offer, targetVariant) &&
             isDirect;
-
-          const sourceInfo = classifySourceType(
-            offer.sourceType === 'manually_curated' ? 'user_entered' : offer.sourceType
-          );
           const availability = normalizeAvailability(
             offer.inStock,
             offer.stockStatus || (offer.inStock === true ? 'In Stock' : offer.inStock === false ? 'Out of Stock' : undefined)
@@ -520,10 +508,10 @@ export function LiveRetailerPriceComparison({
                     </span>
                   )}
                   <span className="rounded-full border border-watermelon-200/80 bg-cream px-2.5 py-0.5 text-[10px] font-semibold text-forest-800">
-                    {sourceInfo.label}
+                    {retailerSourceLabel(offer)}
                   </span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${offer.matchClassification === 'verified_match' && isDirect ? 'bg-lime-100 text-forest-800' : 'bg-watermelon-50 text-watermelon-700'}`}>
-                    {verifiedObservation && isDirect ? 'Exact variant match' : 'Possible match — check variant'}
+                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${isComparableVariant(offer, targetVariant) && isDirect ? 'bg-lime-100 text-forest-800' : 'bg-watermelon-50 text-watermelon-700'}`}>
+                    {verifiedObservation && isDirect && isComparableVariant(offer, targetVariant) ? 'Exact variant match' : 'Possible match — check variant'}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
@@ -538,7 +526,7 @@ export function LiveRetailerPriceComparison({
                   </span>
                 </div>
 
-                <p className="offer-variant">{offer.variant || `Requested variant · ${targetVariant}`}{offer.verificationStatus && <> · {verificationLabel}</>}</p>
+                <p className="offer-variant">{offer.variant ? `${offer.variant}${isComparableVariant(offer, targetVariant) ? '' : ' · size differs; compare unit price'}` : `Requested variant · ${targetVariant}`}{offer.verificationStatus && <> · {verificationLabel}</>}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-forest-700">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 text-watermelon-500" />
