@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState, type RefObject } from 'react';
 import { ArrowDown, ArrowRight, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BottlePose } from '../hooks/useDiscoveryMotion';
+import { Button } from './ui/button';
+import { AnimatedShinyText } from './ui/animated-shiny-text';
 
 const VeluneBottleScene = lazy(() =>
   import('./VeluneBottleScene').then((module) => ({ default: module.VeluneBottleScene }))
@@ -22,14 +24,17 @@ export function Hero({ poseRef, onSceneReady }: HeroProps) {
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
-  const poster = `${import.meta.env.BASE_URL}images/velune-bottle.webp`;
+  const poster = `${import.meta.env.BASE_URL}images/first-light`;
 
   return (
     <section className="pw-hero" aria-labelledby="hero-title">
       <div className="velune-stage" aria-hidden="true">
-        <div className="velune-shade"><i /><i /><i /></div>
+        <div className="velune-shade" />
         <div className="velune-art">
-          <img className="velune-poster" src={poster} width="480" height="600" alt="" />
+          <picture>
+            <source media="(min-aspect-ratio: 1/1)" srcSet={`${poster}-landscape.webp`} width="1264" height="1215" />
+            <img className="velune-poster" src={`${poster}-portrait.webp`} width="506" height="1096" alt="" />
+          </picture>
           {showScene && <Suspense fallback={null}>
             <VeluneBottleScene poseRef={poseRef} onReady={onSceneReady} />
           </Suspense>}
@@ -37,10 +42,13 @@ export function Hero({ poseRef, onSceneReady }: HeroProps) {
       </div>
       <h1 id="hero-title">Beauty, priced<br />drop by drop.</h1>
       <div className="hero-controls">
-        <span className="hero-scroll" aria-hidden="true">Scroll to follow the drop <i /></span>
-        <Link className="stage-caption" to="/#shelf-search">
-          Discover the shelf <ArrowDown size={15} aria-hidden="true" />
-        </Link>
+        <span className="hero-scroll" aria-hidden="true">
+          <AnimatedShinyText shimmerWidth={70}>Scroll to follow the drop</AnimatedShinyText>
+          <i />
+        </span>
+        <Button asChild variant="outline" size="sm" className="ml-auto">
+          <Link to="/#shelf-search">Discover the shelf <ArrowDown data-icon="inline-end" aria-hidden="true" /></Link>
+        </Button>
       </div>
     </section>
   );
@@ -59,7 +67,9 @@ export function ShelfSearch({ onSearch }: { onSearch: (query: string) => void })
           <Search size={20} aria-hidden="true" />
           <label className="sr-only" htmlFor="hero-search">Search products, brands or ingredients</label>
           <input id="hero-search" name="q" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products or brands" />
-          <button className="search-submit" aria-label="Search products"><ArrowRight size={21} /></button>
+          <Button type="submit" size="icon" className="shrink-0" aria-label="Search products">
+            <ArrowRight aria-hidden="true" />
+          </Button>
         </form>
         <div className="pw-chips" aria-label="Quick searches">
           <span>Try</span>
