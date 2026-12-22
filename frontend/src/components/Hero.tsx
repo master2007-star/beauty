@@ -1,13 +1,10 @@
-import { lazy, Suspense, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { ArrowDown, ArrowRight, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BottlePose } from '../hooks/useDiscoveryMotion';
+import { VeluneBottleScene } from './VeluneBottleScene';
 import { Button } from './ui/button';
 import { AnimatedShinyText } from './ui/animated-shiny-text';
-
-const VeluneBottleScene = lazy(() =>
-  import('./VeluneBottleScene').then((module) => ({ default: module.VeluneBottleScene }))
-);
 
 interface HeroProps {
   poseRef: RefObject<BottlePose>;
@@ -19,9 +16,7 @@ export function Hero({ poseRef, onSceneReady }: HeroProps) {
     <section className="pw-hero" aria-labelledby="hero-title">
       <div className="velune-stage" aria-hidden="true">
         <div className="hero-bokeh" />
-        <Suspense fallback={null}>
-          <VeluneBottleScene poseRef={poseRef} onReady={onSceneReady} />
-        </Suspense>
+        <VeluneBottleScene poseRef={poseRef} onReady={onSceneReady} />
       </div>
       <h1 id="hero-title">Beauty, priced<br />drop by drop.</h1>
       <div className="hero-controls">
