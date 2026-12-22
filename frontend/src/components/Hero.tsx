@@ -80,6 +80,7 @@ export function Hero({ products, onSearch }: { products: Product[]; onSearch: (q
           <div className="serum-bottle" ref={bottle}>
             <div className="serum-dropper" ref={dropper}><span className="dropper-bulb" /><span className="dropper-stem" /></div>
             <div className="serum-neck" />
+            <div className="serum-cap" />
             <div className="serum-glass"><span className="serum-label">PRICEWISE<small>serum · 30 ml</small></span></div>
             <span className="glass-glint" />
           </div>

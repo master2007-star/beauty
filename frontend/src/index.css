@@ -67,6 +67,9 @@ em { font-family: var(--accent); font-weight: 400; }
   min-height: min(1050px, 100svh);
   overflow: clip;
   background:
+    radial-gradient(ellipse 34% 13% at 91% 17%, rgb(112 66 60 / .15), transparent 70%),
+    radial-gradient(ellipse 28% 10% at 88% 42%, rgb(112 66 60 / .12), transparent 72%),
+    radial-gradient(ellipse 23% 9% at 73% 69%, rgb(112 66 60 / .1), transparent 72%),
     radial-gradient(ellipse at 78% 30%, rgb(255 246 240 / .88), transparent 32%),
     radial-gradient(ellipse at 80% 90%, rgb(181 123 113 / .42), transparent 42%),
     linear-gradient(125deg, #ecd5cb 0%, #dfbeb3 56%, #d1a89d 100%);
@@ -80,7 +83,7 @@ em { font-family: var(--accent); font-weight: 400; }
 }
 .velune-hero .hero-copy h1 {
   max-width: 700px;
-  font-family: "Instrument Serif", Georgia, serif;
+  font-family: "Bodoni Moda", "Instrument Serif", Georgia, serif;
   font-size: clamp(68px, 9.3vw, 145px);
   font-weight: 400;
   line-height: .82;
@@ -111,18 +114,18 @@ em { font-family: var(--accent); font-weight: 400; }
 }
 .serum-bottle {
   position: relative;
-  width: clamp(165px, 20vw, 270px);
-  height: clamp(330px, 39vw, 515px);
-  transform: rotateY(-15deg) rotateZ(-3deg);
+  width: clamp(160px, 17vw, 230px);
+  height: clamp(365px, 43vw, 570px);
+  transform: rotateY(-12deg) rotateZ(-1deg);
   transform-style: preserve-3d;
   filter: drop-shadow(24px 36px 24px rgb(70 35 35 / .24));
 }
 .serum-glass {
   position: absolute;
-  inset: 23% 0 0;
+  inset: 27% 12% 0;
   overflow: hidden;
   border: 1px solid rgb(255 255 255 / .84);
-  border-radius: 33% 33% 26% 26% / 15% 15% 9% 9%;
+  border-radius: 25% 25% 20% 20% / 12% 12% 7% 7%;
   background: linear-gradient(105deg, rgb(255 255 255 / .72), rgb(238 213 206 / .36) 22%, rgb(255 248 244 / .68) 49%, rgb(187 139 131 / .28) 76%, rgb(255 255 255 / .76));
   box-shadow: inset 14px 0 18px rgb(255 255 255 / .48), inset -13px 0 20px rgb(117 68 64 / .12), inset 0 -22px 30px rgb(185 133 123 / .18);
   backdrop-filter: blur(5px);
@@ -151,14 +154,26 @@ em { font-family: var(--accent); font-weight: 400; }
 .serum-neck {
   position: absolute;
   z-index: 1;
-  top: 18%;
+  top: 21%;
   left: 30%;
-  width: 40%;
-  height: 10%;
+  width: 46%;
+  height: 7%;
   border: 1px solid rgb(255 255 255 / .76);
   border-radius: 12px 12px 2px 2px;
   background: linear-gradient(90deg, #bc9188, #f8e8e1 25%, #d6b0a7 56%, #fff8f4 85%, #bd928a);
   box-shadow: inset 0 4px 7px rgb(255 255 255 / .68), 0 6px 10px rgb(73 39 41 / .12);
+}
+.serum-cap {
+  position: absolute;
+  z-index: 3;
+  top: 15%;
+  left: 29%;
+  width: 42%;
+  height: 9%;
+  border: 1px solid rgb(111 78 39 / .55);
+  border-radius: 5px 5px 3px 3px;
+  background: repeating-linear-gradient(90deg, #d8bc85 0 2px, #a98043 2px 4px, #ead7ac 4px 5px);
+  box-shadow: inset 8px 0 9px rgb(255 255 255 / .28), inset -7px 0 8px rgb(87 57 29 / .18), 0 5px 8px rgb(73 39 41 / .16);
 }
 .serum-dropper {
   position: absolute;
@@ -176,8 +191,8 @@ em { font-family: var(--accent); font-weight: 400; }
   width: 86%;
   height: 43%;
   border: 1px solid rgb(255 255 255 / .7);
-  border-radius: 45% 45% 20% 20%;
-  background: linear-gradient(100deg, #eee0db, #fffaf6 38%, #c59b92 100%);
+  border-radius: 48% 48% 42% 42% / 56% 56% 44% 44%;
+  background: linear-gradient(100deg, #e8e1dd, #fffefa 38%, #d3c8c3 100%);
   box-shadow: inset 8px 3px 9px rgb(255 255 255 / .65);
 }
 .dropper-stem {
@@ -221,13 +236,7 @@ em { font-family: var(--accent); font-weight: 400; }
   font-style: italic;
 }
 .velune-products {
-  position: absolute;
-  z-index: 3;
-  right: 0;
-  bottom: 1%;
-  display: flex;
-  width: min(360px, 74%);
-  gap: 10px;
+  display: none;
 }
 .velune-products .shelf-photo {
   position: relative;
@@ -459,12 +468,11 @@ em { font-family: var(--accent); font-weight: 400; }
   }
   .velune-hero .hero-copy h1 { font-size: clamp(65px, 17vw, 106px); }
   .velune-hero .hero-intro { max-width: 340px; }
-  .velune-stage { min-height: 390px; margin-top: -6px; }
-  .serum-bottle { width: 165px; height: 330px; }
+  .velune-stage { min-height: 400px; margin-top: 4px; }
+  .serum-bottle { width: 145px; height: 310px; }
   .serum-label { font-size: 12px; }
   .stage-caption { right: 1%; bottom: 8%; }
   .falling-serum-drop { top: 16%; left: 49%; }
-  .velune-products { bottom: -2%; width: 90%; }
   .velune-products .shelf-photo-image { min-height: 68px; }
   .velune-proof { position: relative; inset: auto; margin: 0 18px; padding: 13px 0 20px; font-size: 10px; }
   .velune-proof span { max-width: 33%; }
