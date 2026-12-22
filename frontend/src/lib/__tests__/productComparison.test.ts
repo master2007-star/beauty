@@ -23,6 +23,7 @@ describe('product comparison audit', () => {
 
   it('allows a best-deal comparison only for matching exact variants', () => {
     expect(isComparableVariant(offer({ variant: '50 ml' }), '50ml')).toBe(true);
+    expect(isComparableVariant(offer({ variant: 'Sebamed Clear Face Cleansing Foam 150 Ml' }), '150 ml')).toBe(true);
     expect(isComparableVariant(offer({ variant: '30 ml' }), '50 ml')).toBe(false);
     expect(isComparableVariant(offer({ matchClassification: 'possible_match' }), '50 ml')).toBe(false);
   });

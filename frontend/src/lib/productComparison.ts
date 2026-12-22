@@ -1,9 +1,12 @@
 import type { RetailerOffer } from '../types';
-import { classifySourceType, isVerifiedRetailerObservation } from './validation';
+import { classifySourceType, isVerifiedRetailerObservation, parseQuantityUnit } from './validation';
 
 export function isComparableVariant(offer: RetailerOffer, requestedVariant: string): boolean {
   if (offer.matchClassification !== 'verified_match') return false;
   if (!offer.variant) return true;
+  const offeredSize = parseQuantityUnit(offer.variant);
+  const requestedSize = parseQuantityUnit(requestedVariant);
+  if (offeredSize && requestedSize) return offeredSize.amount === requestedSize.amount && offeredSize.unit === requestedSize.unit;
   return normalizeVariant(offer.variant) === normalizeVariant(requestedVariant);
 }
 

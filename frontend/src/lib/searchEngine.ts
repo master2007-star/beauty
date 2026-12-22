@@ -11,6 +11,7 @@ import {
   getVerifiedLowestOffer,
   acceptedPriceRows,
   isDirectProductUrl,
+  isVerifiedRetailerObservation,
   parseQuantityUnit,
   sanitizeExternalUrl,
   sanitizePrice,
@@ -52,8 +53,11 @@ export interface WorkerSearchProduct {
 }
 
 export function cachedObservations(offers: RetailerOffer[]): RetailerOffer[] {
-  return acceptedPriceRows(offers).filter(o => o.lastUpdated && (o.sourceType === 'cached' || o.sourceType === 'verified_live')).map(o => ({ ...o, sourceType: 'cached',
-    verificationStatus: o.verificationStatus === 'imported_historical' ? 'imported_historical' : 'cached_live' }));
+  return acceptedPriceRows(offers).filter(o => o.lastUpdated && (o.sourceType === 'cached' || o.sourceType === 'verified_live')).map(o => {
+    if (o.inStock && isVerifiedRetailerObservation(o)) return o;
+    return { ...o, sourceType: 'cached',
+      verificationStatus: o.verificationStatus === 'imported_historical' ? 'imported_historical' : 'cached_live' };
+  });
 }
 
 function verifiedEvidence(evidence: unknown, url: string): RetailerOffer['evidence'] {

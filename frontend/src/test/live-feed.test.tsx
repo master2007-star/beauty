@@ -33,7 +33,7 @@ it('filters the audit outliers from both search cards and older Worker compare r
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ results: [] })));
   const cached = await fetchLiveRetailerOffers({ query: title, product: search, forceRefresh: true });
   expect(cached.offers[0].lastUpdated).toBe(checked);
-  expect(getVerifiedLowestOffer(cached.offers)).toBeUndefined();
+  expect(getVerifiedLowestOffer(cached.offers)?.storeName).toBe('b');
 });
 
 it('shows a dated snapshot price, removes a search-link offer and leaves Best Price empty', () => {
