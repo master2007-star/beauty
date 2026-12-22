@@ -25,6 +25,7 @@ from scrape_live_prices import (  # noqa: E402
     _myntra_exact_size,
     _amazon_page_variant,
     _amazon_page_mrp,
+    extract_page_mrp,
 )
 
 
@@ -46,6 +47,18 @@ class FakeSession:
 
 
 class ScraperPolicyTests(unittest.TestCase):
+    def test_direct_pdp_mrp_sources_are_explicit_and_price_bounded(self):
+        cases = [
+            '<script type="application/ld+json">{"@type":"Product","offers":{"price":"369","highPrice":"595","priceCurrency":"INR"}}</script>',
+            '<script>window.ShopifyAnalytics = {};</script><del>₹595</del>',
+            '<meta property="product:price:amount" content="369"><span class="mrp">MRP ₹595</span>',
+            '<del class="woocommerce-Price-amount">₹595</del>',
+        ]
+        for html in cases:
+            with self.subTest(html=html):
+                self.assertEqual(extract_page_mrp(BeautifulSoup(html, "html.parser"), 369), 595)
+        self.assertIsNone(extract_page_mrp(BeautifulSoup("<p>MRP ₹299</p>", "html.parser"), 369))
+
     def test_shopping_search_is_not_accepted_without_retailer_page_evidence(self):
         response = Mock(status_code=200)
         response.json.return_value = {

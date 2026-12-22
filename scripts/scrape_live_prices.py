@@ -435,6 +435,63 @@ def exact_variant_text(value: Any, quantity: Any) -> bool:
     return len(found) == 1 and normalized_variant(text) == normalized_variant(quantity)
 
 
+def extract_page_mrp(soup: BeautifulSoup, selling_price: Optional[float]) -> Optional[float]:
+    """Extract only an explicit original/list price from the same retailer PDP."""
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(script.string or script.get_text())
+        except (TypeError, ValueError):
+            continue
+        stack = data if isinstance(data, list) else [data]
+        while stack:
+            item = stack.pop()
+            if not isinstance(item, dict):
+                continue
+            if isinstance(item.get("@graph"), list):
+                stack.extend(item["@graph"])
+            offers = item.get("offers")
+            offer_list = offers if isinstance(offers, list) else [offers]
+            for offer in offer_list:
+                if not isinstance(offer, dict):
+                    continue
+                spec = offer.get("priceSpecification")
+                values = [
+                    offer.get("highPrice"), offer.get("originalPrice"),
+                    offer.get("listPrice"), offer.get("compare_at_price"),
+                    spec.get("price") if isinstance(spec, dict) and
+                    str(spec.get("priceType", "")).lower().find("list") >= 0 else None,
+                ]
+                for raw in values:
+                    mrp = parse_numeric_price(raw)
+                    if mrp and selling_price and mrp >= selling_price:
+                        return mrp
+    for selector in (
+        '[itemprop="highPrice"]', '[data-compare-at-price]', '.price--compare',
+        '.product__price--compare', '.woocommerce-Price del', 'del .amount',
+        'del', 's', '.mrp', '[class*="mrp"]', '[class*="strike"]',
+    ):
+        for element in soup.select(selector):
+            raw = element.get("content") or element.get("data-compare-at-price") or element.get_text(" ", strip=True)
+            mrp = parse_numeric_price(raw)
+            if mrp and selling_price and mrp >= selling_price:
+                return mrp
+    return None
+
+
+def extract_page_stock(soup: BeautifulSoup) -> Optional[bool]:
+    for node in soup.select('[itemprop="availability"], [data-stock], [data-available]'):
+        value = node.get("href") or node.get("content") or node.get("data-stock") or node.get("data-available")
+        parsed = parse_availability(value)
+        if parsed is not None:
+            return parsed
+    text = soup.get_text(" ", strip=True)
+    if re.search(r"\b(out of stock|sold out|unavailable)\b", text, re.I):
+        return False
+    if re.search(r"\b(in stock|add to cart|buy now)\b", text, re.I):
+        return True
+    return None
+
+
 def variant_mismatch_note(found: Any, catalogue: Any) -> Optional[str]:
     expected = normalized_variant(catalogue)
     actual = normalized_variant(found)
@@ -475,12 +532,21 @@ def scrape_google_shopping(
         return None, None, "Google Shopping request failed"
 
     expected = f"{product.get('brand', '')} {product.get('name', '')}".strip()
-    candidates = [
-        item for item in results if isinstance(item, dict)
-        and product_title_matches(expected, str(item.get("title", "")), 0.8)
-        and not variant_mismatch_note(item.get("title"), product.get("quantity"))
-        and (item.get("product_id") or item.get("immersive_product_page_token"))
-    ]
+    candidates = []
+    rejection_reasons: Dict[str, int] = {}
+    def reject(reason: str) -> None:
+        rejection_reasons[reason] = rejection_reasons.get(reason, 0) + 1
+    for item in results:
+        if not isinstance(item, dict):
+            reject("malformed shopping result")
+        elif not product_title_matches(expected, str(item.get("title", "")), 0.8):
+            reject("shopping title mismatch")
+        elif not exact_variant_text(item.get("title"), product.get("quantity")):
+            reject(variant_mismatch_note(item.get("title"), product.get("quantity")) or "shopping variant mismatch")
+        elif not (item.get("product_id") or item.get("immersive_product_page_token")):
+            reject("shopping result lacks Google product identifier")
+        else:
+            candidates.append(item)
     for item in candidates:
         try:
             params: Dict[str, Any] = {
@@ -554,11 +620,13 @@ def scrape_google_shopping(
                     continue
                 page_title = (page_evidence or {}).get("title")
                 if page_title and not product_title_matches(expected, page_title, 0.8):
+                    reject("retailer PDP title mismatch")
                     continue
                 page_variant = (page_evidence or {}).get("variant") or page_title
                 page_size = normalized_variant(page_variant)
                 expected_size = normalized_variant(product.get("quantity"))
                 if page_size is not None and page_size != expected_size:
+                    reject(f"retailer PDP size mismatch ({page_variant})")
                     continue
                 if page_title and re.search(
                     r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+(?:g|gm|ml)\s*[*x×]\s*\d+",
@@ -571,34 +639,88 @@ def scrape_google_shopping(
                     page_title,
                     re.I,
                 ) and not exact_variant_text(page_title, product.get("quantity")):
+                    reject(f"retailer PDP title has non-exact size ({page_title})")
                     continue
+                pdp_price = (page_evidence or {}).get("price") or price
+                pdp_mrp = (page_evidence or {}).get("originalPrice") or extract_page_mrp(soup, pdp_price)
+                serp_mrp = parse_numeric_price(store.get("extracted_old_price") or store.get("old_price"))
+                if not pdp_mrp and serp_mrp and pdp_price and serp_mrp >= pdp_price:
+                    pdp_mrp = serp_mrp
+                pdp_stock = (page_evidence or {}).get("inStock")
+                pdp_stock_status = (page_evidence or {}).get("stockStatus")
+                if not page_title:
+                    reject("retailer PDP has no parseable product title")
+                if not pdp_mrp:
+                    # Shopify's documented public product JSON is a read-only PDP data source.
+                    parsed_url = urllib.parse.urlsplit(final_url)
+                    handle = re.search(r"/products/([a-zA-Z0-9-]+)", parsed_url.path)
+                    if handle:
+                        shopify_url = f"{parsed_url.scheme}://{parsed_url.netloc}/products/{handle.group(1)}.json"
+                        shopify_response = client.session.get(
+                            "https://api.scrapingant.com/v2/general",
+                            params={"x-api-key": scrapingant_key, "url": shopify_url, "browser": "true", "timeout": "20"},
+                            timeout=30,
+                        )
+                        if shopify_response.status_code == 200:
+                            shopify_html = shopify_response.text
+                            try:
+                                payload = shopify_response.json()
+                                shopify_html = payload.get("content") or payload.get("html_content") or shopify_html
+                            except Exception:
+                                pass
+                            try:
+                                shopify_data = json.loads(shopify_html)
+                                shopify_product = shopify_data.get("product", {})
+                                for variant_row in shopify_product.get("variants", []):
+                                    variant_text = " ".join(str(variant_row.get(k, "")) for k in ("title", "option1", "option2", "option3"))
+                                    if not exact_variant_text(variant_text, product.get("quantity")):
+                                        continue
+                                    candidate_mrp = parse_numeric_price(variant_row.get("compare_at_price"))
+                                    candidate_price = parse_numeric_price(variant_row.get("price"))
+                                    if candidate_price == pdp_price and candidate_mrp and candidate_mrp >= pdp_price:
+                                        pdp_mrp = candidate_mrp
+                                        break
+                            except (TypeError, ValueError):
+                                reject("Shopify product JSON was not parseable")
+                if pdp_stock is None:
+                    pdp_stock = extract_page_stock(soup)
+                    pdp_stock_status = availability_label(pdp_stock)
                 mrp = parse_numeric_price(store.get("extracted_old_price") or store.get("old_price"))
                 stock_status_text = " ".join(str(x) for x in store.get("details_and_offers", []))
                 in_stock = parse_availability(stock_status_text)
                 evidence = {
-                    "price": (page_evidence or {}).get("price") or price,
+                    "price": pdp_price,
                     "originalPrice": (
-                        (page_evidence or {}).get("originalPrice")
-                        or (mrp if mrp and mrp >= price else None)
+                        pdp_mrp
+                        or (serp_mrp if serp_mrp and serp_mrp >= price else None)
                     ),
                     "inStock": (
-                        (page_evidence or {}).get("inStock") is True
-                        if (page_evidence or {}).get("stockStatus") != "Availability unknown"
+                        pdp_stock is True
+                        if pdp_stock_status != "Availability unknown"
                         else in_stock is True
                     ),
-                    "stockStatus": (
-                        (page_evidence or {}).get("stockStatus")
-                        if (page_evidence or {}).get("stockStatus") != "Availability unknown"
-                        else availability_label(in_stock)
-                    ),
+                    "stockStatus": pdp_stock_status if pdp_stock is not None else availability_label(in_stock),
                     "title": page_title or title,
                     "variant": (page_evidence or {}).get("variant") or title,
                     "seller": store.get("name"),
                 }
+                if not evidence["originalPrice"]:
+                    reject("direct PDP has no explicit MRP/original price")
+                    continue
+                if evidence["stockStatus"] == "Availability unknown":
+                    reject("direct PDP and Shopping offer have no explicit stock status")
+                    continue
+                if not exact_variant_text(evidence["variant"], product.get("quantity")):
+                    reject("final matched variant is not exact")
+                    continue
                 return evidence, final_url, None
-        except Exception:
+        except Exception as exc:
+            reject(f"candidate processing error: {type(exc).__name__}")
             continue
-    return None, None, "No exact-variant direct product offer verified by SerpApi and ScrapingAnt"
+    details = "; ".join(f"{reason} ({count})" for reason, count in rejection_reasons.items())
+    if results and not candidates:
+        return None, None, f"No exact-variant shopping candidates: {details}"
+    return None, None, "No exact-variant direct product offer verified by SerpApi and ScrapingAnt" + (f": {details}" if details else "")
 
 
 def format_ist_label(dt: datetime) -> str:
@@ -1656,10 +1778,11 @@ def api_only_main() -> None:
         "providerPolicy": ["SerpApi Google Shopping India", "ScrapingAnt API"],
         "products": output,
     }
-    SNAPSHOT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temp = SNAPSHOT_FILE.with_suffix(".tmp")
+    snapshot_path = Path(os.environ.get("PW_SNAPSHOT_OUTPUT", str(SNAPSHOT_FILE)))
+    snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+    temp = snapshot_path.with_suffix(".tmp")
     temp.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
-    temp.replace(SNAPSHOT_FILE)
+    temp.replace(snapshot_path)
     print(f"Snapshot: {len(products)} products; live={live_count}, cached={cached_count}, unavailable={miss_count}")
 
 
