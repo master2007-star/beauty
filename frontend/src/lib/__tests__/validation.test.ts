@@ -7,6 +7,7 @@ import {
   normalizeAvailability,
   parseValidDate,
   getVerifiedLowestOffer,
+  isVerifiedRetailerObservation,
   sanitizeExternalUrl,
   sanitizePrice,
 } from '../validation';
@@ -71,6 +72,21 @@ describe('validation.ts — Price, Discount, Date & Integrity Guards', () => {
     ];
     expect(getVerifiedLowestOffer(offers)?.storeName).toBe('Myntra');
     expect(getVerifiedLowestOffer(offers.slice(1))).toBeUndefined();
+  });
+
+  it('requires fresh checked-at evidence, a direct link, and an exact variant for verified labels', () => {
+    const fresh: RetailerOffer = {
+      storeId: 'myntra', storeName: 'Myntra', price: 387, originalPrice: 499, shippingFee: null,
+      deliveryDays: 'Check retailer', inStock: true,
+      purchaseUrl: 'https://www.myntra.com/face-sunscreen/dot--key/21404558/buy',
+      sourceType: 'verified_live', evidence: 'product_page', verificationStatus: 'verified_live',
+      matchClassification: 'verified_match', lastUpdated: new Date().toISOString(),
+    };
+    expect(isVerifiedRetailerObservation(fresh)).toBe(true);
+    expect(isVerifiedRetailerObservation({ ...fresh, lastUpdated: '2020-01-01T00:00:00Z' })).toBe(false);
+    expect(isVerifiedRetailerObservation({ ...fresh, purchaseUrl: 'https://www.myntra.com/search?q=sunscreen' })).toBe(false);
+    expect(isVerifiedRetailerObservation({ ...fresh, matchClassification: 'possible_match' })).toBe(false);
+    expect(isVerifiedRetailerObservation({ ...fresh, price: undefined } as unknown as RetailerOffer)).toBe(false);
   });
 
   it('enforces explicit unknown availability and sanitizes URLs safely', () => {

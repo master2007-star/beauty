@@ -79,6 +79,9 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
     const verified = coversProductName(item.title, [offer.title, offer.variantDetected].join(' ')) && evidence && offer.source === 'live' && offer.verificationStatus === 'verified_live'
       && offer.matchClassification === 'verified_match' && intent.category !== 'makeup'
       && size && variant && size.amount === variant.amount && size.unit === variant.unit
+      && isDirectProductUrl(offer.url) && toIsoOrNull(offer.updatedAt)
+      && Date.parse(toIsoOrNull(offer.updatedAt)!) <= Date.now() + 60_000
+      && Date.now() - Date.parse(toIsoOrNull(offer.updatedAt)!) <= 24 * 60 * 60 * 1000
       && typeof offer.inStock === 'boolean';
     return {
       storeId: reg?.id || offer.retailer.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
@@ -402,8 +405,11 @@ export async function fetchLiveRetailerOffers(params: {
         const observedSize = parseQuantityUnit(row.variantDetected || row.title);
         const sameSize = expectedSize && observedSize && expectedSize.amount === observedSize.amount && expectedSize.unit === observedSize.unit;
         const nameMatches = coversProductName(trimmed, [row.brand, row.title, row.variantDetected].join(' '));
+        const checkedAt = toIsoOrNull(row.updatedAt);
+        const checkedMs = checkedAt ? Date.parse(checkedAt) : NaN;
+        const fresh = Boolean(checkedAt && checkedMs <= Date.now() + 60_000 && Date.now() - checkedMs <= 24 * 60 * 60 * 1000);
         if (row.source === 'snapshot' && !nameMatches) { rejectedCount++; continue; }
-        const isVerifiedLive = nameMatches && sameSize && evidence && row.source === 'live' && row.verificationStatus === 'verified_live'
+        const isVerifiedLive = nameMatches && sameSize && fresh && evidence && row.source === 'live' && row.verificationStatus === 'verified_live'
           && matchClassification === 'verified_match' && direct && typeof row.inStock === 'boolean';
 
         const cleanTitle = decodeHtmlEntities(String(row.title || params.product?.name || trimmed));

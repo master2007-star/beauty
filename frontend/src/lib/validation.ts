@@ -340,6 +340,7 @@ export function isOfferSearchFallback(offer: RetailerOffer): boolean {
 
 export function isVerifiedRetailerObservation(offer: RetailerOffer): boolean {
   const checked = parseValidDate(offer.lastUpdated)?.getTime();
+  // A verified quote is fresh for at most 24 hours; timestamps over one minute ahead are rejected.
   const fresh = checked !== undefined && checked <= Date.now() + 60000 && Date.now() - checked <= 24 * 60 * 60 * 1000;
   return Boolean(
     fresh &&
