@@ -1,0 +1,9 @@
+{
+  "name": "PriceWise",
+  "short_name": "PriceWise",
+  "start_url": "/beauty/",
+  "scope": "/beauty/",
+  "display": "standalone",
+  "background_color": "#fbf5f1",
+  "theme_color": "#d7b4a9"
+}
