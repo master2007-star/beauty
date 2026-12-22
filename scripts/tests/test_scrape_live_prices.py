@@ -22,6 +22,7 @@ from scrape_live_prices import (  # noqa: E402
     _shopify_json_fallback,
     _myntra_size_map,
     _myntra_exact_size,
+    _amazon_page_variant,
 )
 
 
@@ -206,6 +207,39 @@ class TestMyntraExactSize(unittest.TestCase):
         exact, note = _myntra_exact_size({}, "50 ml")
         self.assertEqual(exact, [])
         self.assertIsNone(note)  # No sizes listed → nothing to compare against; main loop handles
+
+    def test_size_entry_price_is_bound_to_exact_size(self):
+        size_map = {
+            "15 ml": {"price": {"discounted": "199"}, "available": True},
+            "50 ml": {"price": {"discounted": "499", "mrp": "699"}, "available": False},
+        }
+        exact, _ = _myntra_exact_size(size_map, "50 ml")
+        selected = size_map[exact[0]]
+        self.assertEqual(selected["price"]["discounted"], "499")
+        self.assertFalse(selected["available"])
+
+
+class TestAmazonPageVariant(unittest.TestCase):
+    def test_size_in_product_information_is_explicit_evidence(self):
+        soup = BeautifulSoup(
+            '<table id="productDetails_techSpec_section_1"><tr><th>Size</th><td>50 ml</td></tr></table>',
+            "html.parser",
+        )
+        self.assertEqual(_amazon_page_variant(soup, "0.05 l"), "50 ml")
+
+    def test_name_or_search_text_is_not_size_evidence(self):
+        soup = BeautifulSoup(
+            '<title>Brand Serum 50 ml</title><div id="feature-bullets">Hydrating formula</div>',
+            "html.parser",
+        )
+        self.assertIsNone(_amazon_page_variant(soup, "50 ml"))
+
+    def test_mismatch_is_not_accepted(self):
+        soup = BeautifulSoup(
+            '<div id="feature-bullets">Net Quantity: 30 ml</div>',
+            "html.parser",
+        )
+        self.assertIsNone(_amazon_page_variant(soup, "50 ml"))
 
 
 class TestShopifyExactVariant(unittest.TestCase):

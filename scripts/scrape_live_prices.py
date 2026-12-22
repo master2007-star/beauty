@@ -696,6 +696,24 @@ def _amazon_challenge_note(status: Optional[int]) -> str:
     return f"Amazon HTTP {status}"
 
 
+def _amazon_page_variant(soup: BeautifulSoup, quantity: str) -> Optional[str]:
+    """Return catalogue quantity only when it is explicitly stated in PDP size fields."""
+    if not quantity or not normalized_variant(quantity):
+        return None
+    nodes = soup.select(
+        "#feature-bullets, #productDetails_techSpec_section_1, "
+        "#productDetails_detailBullets_sections1, #detailBullets_feature_div, "
+        "#inline-twister-expanded-dimension-text, #variation_size_name"
+    )
+    text = " ".join(node.get_text(" ", strip=True) for node in nodes)
+    # Restrict evidence to a quantity token physically present in those PDP fields.
+    for match in re.finditer(r"(?<![\w.])\d+(?:\.\d+)?\s*(?:kg|g|ml|l)\b", text, re.I):
+        candidate = match.group(0)
+        if not variant_mismatch_note(candidate, quantity):
+            return candidate
+    return None
+
+
 def scrape_amazon(
     client: ScraperClient,
     browser_mgr: PlaywrightBrowserManager,
@@ -756,7 +774,10 @@ def scrape_amazon(
 
             soup2 = BeautifulSoup(resp2.text, "html.parser")
             ld = extract_schema_org_jsonld(soup2)
+            page_variant = _amazon_page_variant(soup2, quantity)
             if ld and ld.get("price"):
+                if page_variant:
+                    ld["variant"] = page_variant
                 return ld, direct_url, None
 
             whole = soup2.select_one("span#priceblock_ourprice .a-offscreen, .a-price:not(.a-text-price) span.a-offscreen")
@@ -772,6 +793,7 @@ def scrape_amazon(
                     "originalPrice": mrp if (mrp and mrp >= price) else None,
                     "inStock": in_stock is True,
                     "stockStatus": availability_label(in_stock),
+                    "variant": page_variant,
                 }, direct_url, None
             return None, direct_url, "Amazon /dp/ page had no parseable price (layout mismatch or block)"
 
@@ -1013,7 +1035,7 @@ def _myntra_size_map(*containers: Any) -> Dict[str, Any]:
         elif isinstance(container, list):
             for item in container:
                 if isinstance(item, dict):
-                    label = str(item.get("name") or item.get("size") or "").strip()
+                    label = str(item.get("name") or item.get("size") or item.get("label") or "").strip()
                     if label:
                         out[label] = item
         elif isinstance(container, str) and container.strip():
@@ -1074,24 +1096,30 @@ def scrape_myntra(
                 if "pdpData" in data and isinstance(data["pdpData"], dict):
                     pdp = data["pdpData"]
                     direct_url = target_url
-                    p_info = pdp.get("price", {})
-                    discounted = parse_numeric_price(p_info.get("discounted") or p_info.get("price"))
-                    mrp = parse_numeric_price(p_info.get("mrp"))
                     sizes = pdp.get("sizes", [])
-                    if sizes:
-                        stock_values = [parse_availability(size.get("available")) for size in sizes if isinstance(size, dict)]
-                        in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
-                    else:
-                        in_stock = parse_availability(pdp.get("inStock"))
+                    size_map = _myntra_size_map(sizes)
+                    exact_sizes, size_note = _myntra_exact_size(size_map, quantity)
+                    selected = size_map.get(exact_sizes[0]) if exact_sizes else None
+                    if size_map and not selected:
+                        blocker_note = size_note
+                        selected = None
+                    p_info = selected.get("price") if isinstance(selected, dict) else None
+                    if not isinstance(p_info, dict):
+                        p_info = selected if isinstance(selected, dict) else {}
+                    discounted = parse_numeric_price(
+                        p_info.get("discounted") or p_info.get("discountedPrice") or p_info.get("price")
+                    )
+                    mrp = parse_numeric_price(p_info.get("mrp") or p_info.get("mrpPrice"))
+                    in_stock = parse_availability(selected.get("available")) if isinstance(selected, dict) else parse_availability(pdp.get("inStock"))
 
-                    if discounted and discounted > 0:
+                    if exact_sizes and discounted and discounted > 0:
                         return {
                             "price": discounted,
                             "originalPrice": mrp if (mrp and mrp >= discounted) else None,
                             "inStock": in_stock is True,
                             "stockStatus": availability_label(in_stock),
                             "title": pdp.get("name") or pdp.get("productName"),
-                            "variant": pdp.get("size") or pdp.get("productName"),
+                            "variant": exact_sizes[0],
                         }, direct_url, None
 
                 if "searchData" in data and isinstance(data["searchData"], dict):

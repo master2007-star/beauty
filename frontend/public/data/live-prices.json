@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-22T15:07:37.118232Z",
-  "updatedLabel": "22 Dec 2026, 08:37 PM IST",
+  "updatedAt": "2026-12-22T16:06:59.761622Z",
+  "updatedLabel": "22 Dec 2026, 09:36 PM IST",
   "totalProducts": 31,
   "totalOffers": 63,
-  "scrapedSuccessCount": 0,
+  "scrapedSuccessCount": 2,
   "preservedCount": 0,
-  "fallbackCount": 63,
+  "fallbackCount": 61,
   "officialStoreTotal": 29,
   "officialStoreSuccessCount": 0,
   "blockers": {
@@ -14,7 +14,7 @@
         "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)": 23
       },
       "affectedOffers": 23,
-      "lastChecked": "22 Dec 2026, 08:37 PM IST",
+      "lastChecked": "22 Dec 2026, 09:36 PM IST",
       "sampleUrl": "https://www.nykaa.com/chemist-at-play-exfoliating-body-wash/p/5597634?productId=5597634&pps=1"
     },
     "tira": {
@@ -22,7 +22,7 @@
         "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)": 12
       },
       "affectedOffers": 12,
-      "lastChecked": "22 Dec 2026, 08:37 PM IST",
+      "lastChecked": "22 Dec 2026, 09:36 PM IST",
       "sampleUrl": "https://www.tirabeauty.com/search?q=Huda%20Beauty%20Nude%20Obsessions%20Eyeshadow%20Palette%20-%20Medium"
     },
     "purplle": {
@@ -30,23 +30,21 @@
         "search page request skipped (robots.txt disallow or egress block)": 10
       },
       "affectedOffers": 10,
-      "lastChecked": "22 Dec 2026, 08:37 PM IST",
+      "lastChecked": "22 Dec 2026, 09:36 PM IST",
       "sampleUrl": "https://www.purplle.com/search?q=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides"
     },
     "amazon": {
       "reasons": {
         "variant mismatch: found no explicit size, catalogue 50 g": 2,
         "variant mismatch: found no explicit size, catalogue 30 ml": 1,
-        "variant mismatch: found no explicit size, catalogue 100 ml": 1,
-        "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title": 4,
-        "variant mismatch: found no explicit size, catalogue 125 ml": 1,
+        "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title": 3,
         "Amazon /dp/ page had no parseable price (layout mismatch or block)": 1,
         "variant mismatch: found no explicit size, catalogue 200 ml": 2,
-        "variant mismatch: found no explicit size, catalogue 16 g": 1,
-        "variant mismatch: found no explicit size, catalogue 250 ml": 1
+        "Amazon search returned HTTP 200 with 60 cards but no non-sponsored card matched the product title": 2,
+        "variant mismatch: found no explicit size, catalogue 16 g": 1
       },
-      "affectedOffers": 14,
-      "lastChecked": "22 Dec 2026, 08:37 PM IST",
+      "affectedOffers": 12,
+      "lastChecked": "22 Dec 2026, 09:36 PM IST",
       "sampleUrl": "https://www.amazon.in/s?k=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides"
     },
     "myntra": {
@@ -57,7 +55,7 @@
         "variant mismatch: found no explicit size, catalogue 6 ml": 1
       },
       "affectedOffers": 4,
-      "lastChecked": "22 Dec 2026, 08:37 PM IST",
+      "lastChecked": "22 Dec 2026, 09:36 PM IST",
       "sampleUrl": "https://www.myntra.com/maybelline-new-york-instant-age-rewind-eraser-multi-use-concealer"
     }
   },
@@ -78,7 +76,7 @@
           "resolvedUrl": "https://www.nykaa.com/dot-key-watermelon-hyaluronic-cooling-sunscreen-spf-50-pa/p/14072071?productId=14072071&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -92,7 +90,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -106,7 +104,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -120,7 +118,7 @@
           "resolvedUrl": "https://www.amazon.in/dp/B0HGM8FCLH",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 50 g"
         },
         {
@@ -134,7 +132,7 @@
           "resolvedUrl": "https://www.myntra.com/face-sunscreen/dot+%26+key/dot--keywatermelon-cooling-sunscreen-in-vivo-tested-spf-50-pa-with-hyaluronic--80g/26812646/buy",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 50 g"
         }
       ],
@@ -144,7 +142,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -157,7 +155,7 @@
         "resolvedUrl": "https://www.nykaa.com/dot-key-watermelon-hyaluronic-cooling-sunscreen-spf-50-pa/p/14072071?productId=14072071&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -171,7 +169,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "purplle": {
@@ -185,7 +183,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       },
       "amazon": {
@@ -199,7 +197,7 @@
         "resolvedUrl": "https://www.amazon.in/dp/B0HGM8FCLH",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 50 g"
       },
       "myntra": {
@@ -213,7 +211,7 @@
         "resolvedUrl": "https://www.myntra.com/face-sunscreen/dot+%26+key/dot--keywatermelon-cooling-sunscreen-in-vivo-tested-spf-50-pa-with-hyaluronic--80g/26812646/buy",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 50 g"
       }
     },
@@ -233,7 +231,7 @@
           "resolvedUrl": "https://www.nykaa.com/the-derma-co-1percent-hyaluronic-sunscreen-spf-50-aqua-gel-pa-broad-spectrum/p/15901861?productId=15901861&pps=3",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -247,7 +245,7 @@
           "resolvedUrl": "https://www.amazon.in/dp/B0CS6N189G",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 50 g"
         },
         {
@@ -261,7 +259,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -271,7 +269,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -284,7 +282,7 @@
         "resolvedUrl": "https://www.nykaa.com/the-derma-co-1percent-hyaluronic-sunscreen-spf-50-aqua-gel-pa-broad-spectrum/p/15901861?productId=15901861&pps=3",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "amazon": {
@@ -298,7 +296,7 @@
         "resolvedUrl": "https://www.amazon.in/dp/B0CS6N189G",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 50 g"
       },
       "purplle": {
@@ -312,7 +310,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -327,7 +325,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-25": {
@@ -341,7 +339,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-26": {
@@ -355,7 +353,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-27": {
@@ -369,7 +367,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-28": {
@@ -383,7 +381,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-29": {
@@ -397,7 +395,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-30": {
@@ -411,7 +409,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-31": {
@@ -425,7 +423,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       }
     },
     "prod-03": {
@@ -444,7 +442,7 @@
           "resolvedUrl": "https://www.nykaa.com/minimalist-10percent-niacinamide-face-serum-with-matmarine-zinc-for-reducing-oil-blemishes/p/15022069?productId=15022069&pps=1&skuId=1067995",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -458,7 +456,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -472,7 +470,7 @@
           "resolvedUrl": "https://www.amazon.in/dp/B0HP7VYR5H",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 30 ml"
         }
       ],
@@ -481,8 +479,8 @@
         "url": "https://beminimalist.co/products/niacinamide-10-with-matmarine",
         "sourceType": "demo",
         "status": "blocked",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
-        "blocker": "variant mismatch: found no explicit size, catalogue 30 ml"
+        "blocker": "official store JSON-LD has an INR price but no explicit size field for catalogue quantity '30 ml'; exact-variant evidence required",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -495,7 +493,7 @@
         "resolvedUrl": "https://www.nykaa.com/minimalist-10percent-niacinamide-face-serum-with-matmarine-zinc-for-reducing-oil-blemishes/p/15022069?productId=15022069&pps=1&skuId=1067995",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -509,7 +507,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "amazon": {
@@ -523,7 +521,7 @@
         "resolvedUrl": "https://www.amazon.in/dp/B0HP7VYR5H",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 30 ml"
       }
     },
@@ -543,7 +541,7 @@
           "resolvedUrl": "https://www.nykaa.com/cosrx-advanced-snail-96-mucin-power-essence/p/757628?productId=757628&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -557,22 +555,23 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
           "storeId": "amazon",
           "storeName": "Amazon India",
-          "price": 1320.0,
-          "originalPrice": 1450.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
+          "price": 409.0,
+          "originalPrice": null,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "matchedTitle": null,
+          "matchedVariant": "100ml",
           "purchaseUrl": "https://www.amazon.in/dp/B0HMNF958T",
           "resolvedUrl": "https://www.amazon.in/dp/B0HMNF958T",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
-          "blocker": "variant mismatch: found no explicit size, catalogue 100 ml"
+          "sourceType": "live",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
+          "status": "success"
         }
       ],
       "officialStore": {
@@ -581,7 +580,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -594,7 +593,7 @@
         "resolvedUrl": "https://www.nykaa.com/cosrx-advanced-snail-96-mucin-power-essence/p/757628?productId=757628&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -608,22 +607,23 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "amazon": {
         "storeId": "amazon",
         "storeName": "Amazon India",
-        "price": 1320.0,
-        "originalPrice": 1450.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
+        "price": 409.0,
+        "originalPrice": null,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "matchedTitle": null,
+        "matchedVariant": "100ml",
         "purchaseUrl": "https://www.amazon.in/dp/B0HMNF958T",
         "resolvedUrl": "https://www.amazon.in/dp/B0HMNF958T",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
-        "blocker": "variant mismatch: found no explicit size, catalogue 100 ml"
+        "sourceType": "live",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
+        "status": "success"
       }
     },
     "prod-05": {
@@ -642,7 +642,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -656,7 +656,7 @@
           "resolvedUrl": "https://www.nykaa.com/kama-ayurveda-kumkumadi-miraculous-beauty-fluid-ayurvedic-night-serum/p/1262946?productId=1262946&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         }
       ],
@@ -665,8 +665,8 @@
         "url": "https://www.kamaayurveda.in/in/kumkumadi-youth-revitalising-facial-oil.html",
         "sourceType": "demo",
         "status": "blocked",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
-        "blocker": "variant mismatch: found no explicit size, catalogue 12 ml"
+        "blocker": "official store JSON-LD has an INR price but no explicit size field for catalogue quantity '12 ml'; exact-variant evidence required",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "tira": {
         "storeId": "tira",
@@ -679,7 +679,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "nykaa": {
@@ -693,7 +693,7 @@
         "resolvedUrl": "https://www.nykaa.com/kama-ayurveda-kumkumadi-miraculous-beauty-fluid-ayurvedic-night-serum/p/1262946?productId=1262946&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       }
     },
@@ -713,7 +713,7 @@
           "resolvedUrl": "https://www.nykaa.com/dot-key-ceramides-hyaluronic-barrier-repair-moisturizer/p/15692441?productId=15692441&skuId=7355208&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -727,7 +727,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -741,7 +741,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
         }
       ],
@@ -751,7 +751,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -764,7 +764,7 @@
         "resolvedUrl": "https://www.nykaa.com/dot-key-ceramides-hyaluronic-barrier-repair-moisturizer/p/15692441?productId=15692441&skuId=7355208&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "purplle": {
@@ -778,7 +778,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       },
       "amazon": {
@@ -792,7 +792,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
       }
     },
@@ -812,7 +812,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -826,7 +826,7 @@
           "resolvedUrl": "https://www.nykaa.com/forest-essentials-soundarya-radiance-cream-with-24k-gold-and-spf25-config/p/255105?productId=255105&skuId=34182&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         }
       ],
@@ -842,7 +842,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "nykaa": {
@@ -856,7 +856,7 @@
         "resolvedUrl": "https://www.nykaa.com/forest-essentials-soundarya-radiance-cream-with-24k-gold-and-spf25-config/p/255105?productId=255105&skuId=34182&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       }
     },
@@ -876,7 +876,7 @@
           "resolvedUrl": "https://www.nykaa.com/clinique-moisture-surge-100h-auto-replenishing-hydrator/p/1129289?productId=1129289&pps=1&skuId=1129287",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -890,7 +890,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -904,7 +904,7 @@
           "resolvedUrl": "https://www.myntra.com/day-cream/clinique/clinique-moisture-surge-100h-auto-replenishing-hydrator-moisturiser---50-ml/13378338/buy",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 50 ml"
         }
       ],
@@ -914,7 +914,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -927,7 +927,7 @@
         "resolvedUrl": "https://www.nykaa.com/clinique-moisture-surge-100h-auto-replenishing-hydrator/p/1129289?productId=1129289&pps=1&skuId=1129287",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -941,7 +941,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "myntra": {
@@ -955,7 +955,7 @@
         "resolvedUrl": "https://www.myntra.com/day-cream/clinique/clinique-moisture-surge-100h-auto-replenishing-hydrator-moisturiser---50-ml/13378338/buy",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 50 ml"
       }
     },
@@ -975,22 +975,23 @@
           "resolvedUrl": "https://www.nykaa.com/cetaphil-cleansing-lotion/p/22032?productId=22032&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
           "storeId": "amazon",
           "storeName": "Amazon India",
-          "price": 335.0,
-          "originalPrice": 399.0,
-          "inStock": false,
-          "stockStatus": "Availability unknown",
+          "price": 162.0,
+          "originalPrice": null,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "matchedTitle": null,
+          "matchedVariant": "125ml",
           "purchaseUrl": "https://www.amazon.in/dp/B0H2YBD4D1",
           "resolvedUrl": "https://www.amazon.in/dp/B0H2YBD4D1",
-          "sourceType": "demo",
-          "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
-          "blocker": "variant mismatch: found no explicit size, catalogue 125 ml"
+          "sourceType": "live",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
+          "status": "success"
         },
         {
           "storeId": "purplle",
@@ -1003,7 +1004,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -1013,7 +1014,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1026,22 +1027,23 @@
         "resolvedUrl": "https://www.nykaa.com/cetaphil-cleansing-lotion/p/22032?productId=22032&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "amazon": {
         "storeId": "amazon",
         "storeName": "Amazon India",
-        "price": 335.0,
-        "originalPrice": 399.0,
-        "inStock": false,
-        "stockStatus": "Availability unknown",
+        "price": 162.0,
+        "originalPrice": null,
+        "inStock": true,
+        "stockStatus": "In Stock",
+        "matchedTitle": null,
+        "matchedVariant": "125ml",
         "purchaseUrl": "https://www.amazon.in/dp/B0H2YBD4D1",
         "resolvedUrl": "https://www.amazon.in/dp/B0H2YBD4D1",
-        "sourceType": "demo",
-        "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
-        "blocker": "variant mismatch: found no explicit size, catalogue 125 ml"
+        "sourceType": "live",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
+        "status": "success"
       },
       "purplle": {
         "storeId": "purplle",
@@ -1054,7 +1056,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -1074,7 +1076,7 @@
           "resolvedUrl": "https://www.amazon.in/dp/B0GK161MQD",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "Amazon /dp/ page had no parseable price (layout mismatch or block)"
         },
         {
@@ -1088,7 +1090,7 @@
           "resolvedUrl": "https://www.nykaa.com/sebamed-clear-face-cleansing-foam/p/4725?productId=4725&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         }
       ],
@@ -1098,7 +1100,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "amazon": {
         "storeId": "amazon",
@@ -1111,7 +1113,7 @@
         "resolvedUrl": "https://www.amazon.in/dp/B0GK161MQD",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "Amazon /dp/ page had no parseable price (layout mismatch or block)"
       },
       "nykaa": {
@@ -1125,7 +1127,7 @@
         "resolvedUrl": "https://www.nykaa.com/sebamed-clear-face-cleansing-foam/p/4725?productId=4725&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       }
     },
@@ -1145,7 +1147,7 @@
           "resolvedUrl": "https://www.nykaa.com/plum-green-tea-toner-with-glycolic-acid-tightens-pores-fights-pimples-controls-oil-alcohol-free/p/17848586?productId=17848586&pps=1&skuId=23990",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -1159,7 +1161,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -1173,7 +1175,7 @@
           "resolvedUrl": "https://www.amazon.in/dp/B00OCJ5M6C",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 200 ml"
         }
       ],
@@ -1183,7 +1185,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1196,7 +1198,7 @@
         "resolvedUrl": "https://www.nykaa.com/plum-green-tea-toner-with-glycolic-acid-tightens-pores-fights-pimples-controls-oil-alcohol-free/p/17848586?productId=17848586&pps=1&skuId=23990",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "purplle": {
@@ -1210,7 +1212,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       },
       "amazon": {
@@ -1224,7 +1226,7 @@
         "resolvedUrl": "https://www.amazon.in/dp/B00OCJ5M6C",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 200 ml"
       }
     },
@@ -1244,7 +1246,7 @@
           "resolvedUrl": "https://www.nykaa.com/laneige-lip-sleeping-mask-berry/p/15227410?productId=15227410&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -1258,7 +1260,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -1268,7 +1270,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1281,7 +1283,7 @@
         "resolvedUrl": "https://www.nykaa.com/laneige-lip-sleeping-mask-berry/p/15227410?productId=15227410&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -1295,7 +1297,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -1315,7 +1317,7 @@
           "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-fit-me-matte-poreless-foundation/p/31074?productId=31074&pps=2&skuId=520720",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -1329,8 +1331,8 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
-          "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
+          "blocker": "Amazon search returned HTTP 200 with 60 cards but no non-sponsored card matched the product title"
         },
         {
           "storeId": "myntra",
@@ -1343,7 +1345,7 @@
           "resolvedUrl": "https://www.myntra.com/foundation/maybelline/maybelline-new-york-fit-me-matteporeless-liquid-foundation-30-ml---natural-beige-220/10251873/buy",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 30 ml"
         },
         {
@@ -1357,7 +1359,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -1367,7 +1369,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1380,7 +1382,7 @@
         "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-fit-me-matte-poreless-foundation/p/31074?productId=31074&pps=2&skuId=520720",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "amazon": {
@@ -1394,8 +1396,8 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
-        "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
+        "blocker": "Amazon search returned HTTP 200 with 60 cards but no non-sponsored card matched the product title"
       },
       "myntra": {
         "storeId": "myntra",
@@ -1408,7 +1410,7 @@
         "resolvedUrl": "https://www.myntra.com/foundation/maybelline/maybelline-new-york-fit-me-matteporeless-liquid-foundation-30-ml---natural-beige-220/10251873/buy",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 30 ml"
       },
       "purplle": {
@@ -1422,7 +1424,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -1442,7 +1444,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -1456,7 +1458,7 @@
           "resolvedUrl": "https://www.nykaa.com/m-a-cstudio-fix-fluid-spf-15-foundation/p/14327558?productId=14327558&pps=2&skuId=14327504",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         }
       ],
@@ -1465,8 +1467,8 @@
         "url": "https://www.maccosmetics.com/products/studio-fix-fluid-spf-15-24hr-matte-foundation-oil-control",
         "sourceType": "demo",
         "status": "blocked",
-        "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "tira": {
         "storeId": "tira",
@@ -1479,7 +1481,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "nykaa": {
@@ -1493,7 +1495,7 @@
         "resolvedUrl": "https://www.nykaa.com/m-a-cstudio-fix-fluid-spf-15-foundation/p/14327558?productId=14327558&pps=2&skuId=14327504",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       }
     },
@@ -1513,7 +1515,7 @@
           "resolvedUrl": "https://www.nykaa.com/charlotte-tilbury-hollywood-filter/p/985214?productId=985214&skuId=959726&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -1527,7 +1529,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -1537,7 +1539,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 202",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1550,7 +1552,7 @@
         "resolvedUrl": "https://www.nykaa.com/charlotte-tilbury-hollywood-filter/p/985214?productId=985214&skuId=959726&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -1564,7 +1566,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -1584,7 +1586,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
         },
         {
@@ -1598,7 +1600,7 @@
           "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-instant-age-rewind-concealer/p/189967?productId=189967&pps=1&skuId=328470",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -1608,11 +1610,11 @@
           "originalPrice": 799.0,
           "inStock": false,
           "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-dark-circles-concealer---142-butterscotch---6ml/10602776/buy",
-          "resolvedUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-dark-circles-concealer---142-butterscotch---6ml/10602776/buy",
+          "purchaseUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-concealer---144-caramel---6ml/6870109/buy",
+          "resolvedUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-concealer---144-caramel---6ml/6870109/buy",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 6 ml"
         }
       ],
@@ -1622,7 +1624,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "amazon": {
         "storeId": "amazon",
@@ -1635,7 +1637,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
       },
       "nykaa": {
@@ -1649,7 +1651,7 @@
         "resolvedUrl": "https://www.nykaa.com/maybelline-new-york-instant-age-rewind-concealer/p/189967?productId=189967&pps=1&skuId=328470",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "myntra": {
@@ -1659,11 +1661,11 @@
         "originalPrice": 799.0,
         "inStock": false,
         "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-dark-circles-concealer---142-butterscotch---6ml/10602776/buy",
-        "resolvedUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-dark-circles-concealer---142-butterscotch---6ml/10602776/buy",
+        "purchaseUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-concealer---144-caramel---6ml/6870109/buy",
+        "resolvedUrl": "https://www.myntra.com/concealer/maybelline/maybelline-new-york-instant-age-rewind-concealer---144-caramel---6ml/6870109/buy",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 6 ml"
       }
     },
@@ -1683,7 +1685,7 @@
           "resolvedUrl": "https://www.nykaa.com/kay-matteinee-lip-crayon/p/573181?productId=573181&pps=2",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -1697,7 +1699,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -1713,7 +1715,7 @@
         "resolvedUrl": "https://www.nykaa.com/kay-matteinee-lip-crayon/p/573181?productId=573181&pps=2",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -1727,7 +1729,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -1747,7 +1749,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -1761,7 +1763,7 @@
           "resolvedUrl": "https://www.nykaa.com/rare-beauty-soft-pinch-dewy-liquid-blush/p/26114771?productId=26114771&pps=2",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         }
       ],
@@ -1771,7 +1773,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "tira": {
         "storeId": "tira",
@@ -1784,7 +1786,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       },
       "nykaa": {
@@ -1798,7 +1800,7 @@
         "resolvedUrl": "https://www.nykaa.com/rare-beauty-soft-pinch-dewy-liquid-blush/p/26114771?productId=26114771&pps=2",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       }
     },
@@ -1818,7 +1820,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         },
         {
@@ -1832,7 +1834,7 @@
           "resolvedUrl": "https://www.amazon.in/dp/B00TFQASF2",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 16 g"
         },
         {
@@ -1846,7 +1848,7 @@
           "resolvedUrl": "https://www.nykaa.com/swiss-beauty-ultra-blush-palette/p/8423344?productId=8423344&skuId=832320&pps=2",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         }
       ],
@@ -1856,7 +1858,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "purplle": {
         "storeId": "purplle",
@@ -1869,7 +1871,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       },
       "amazon": {
@@ -1883,7 +1885,7 @@
         "resolvedUrl": "https://www.amazon.in/dp/B00TFQASF2",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 16 g"
       },
       "nykaa": {
@@ -1897,7 +1899,7 @@
         "resolvedUrl": "https://www.nykaa.com/swiss-beauty-ultra-blush-palette/p/8423344?productId=8423344&skuId=832320&pps=2",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       }
     },
@@ -1917,7 +1919,7 @@
           "resolvedUrl": "https://www.nykaa.com/huda-beauty-nude-obsessions-mini-eyeshadow-palette/p/692792?productId=692792&pps=1&skuId=692790",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -1931,7 +1933,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -1941,7 +1943,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -1954,7 +1956,7 @@
         "resolvedUrl": "https://www.nykaa.com/huda-beauty-nude-obsessions-mini-eyeshadow-palette/p/692792?productId=692792&pps=1&skuId=692790",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "tira": {
@@ -1968,7 +1970,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "catalog API request skipped (robots.txt disallow or egress block); search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -1988,7 +1990,7 @@
           "resolvedUrl": "https://www.nykaa.com/simple-kind-to-skin-micellar-cleansing-water/p/947978?productId=947978&pps=1&skuId=390986",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -2002,7 +2004,7 @@
           "resolvedUrl": "https://www.amazon.in/dp/B0HBCQ4L38",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "variant mismatch: found no explicit size, catalogue 200 ml"
         },
         {
@@ -2016,7 +2018,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -2026,7 +2028,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -2039,7 +2041,7 @@
         "resolvedUrl": "https://www.nykaa.com/simple-kind-to-skin-micellar-cleansing-water/p/947978?productId=947978&pps=1&skuId=390986",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "amazon": {
@@ -2053,7 +2055,7 @@
         "resolvedUrl": "https://www.amazon.in/dp/B0HBCQ4L38",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "variant mismatch: found no explicit size, catalogue 200 ml"
       },
       "purplle": {
@@ -2067,7 +2069,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -2087,7 +2089,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
         },
         {
@@ -2101,7 +2103,7 @@
           "resolvedUrl": "https://www.nykaa.com/minimalist-hair-repair-complex-5percent-serum/p/10039736?productId=10039736&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -2115,7 +2117,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -2125,7 +2127,7 @@
         "sourceType": "demo",
         "status": "blocked",
         "blocker": "official store HTTP 429 (egress/local rate limit)",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "amazon": {
         "storeId": "amazon",
@@ -2138,7 +2140,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "Amazon search returned HTTP 200 with 48 cards but no non-sponsored card matched the product title"
       },
       "nykaa": {
@@ -2152,7 +2154,7 @@
         "resolvedUrl": "https://www.nykaa.com/minimalist-hair-repair-complex-5percent-serum/p/10039736?productId=10039736&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "purplle": {
@@ -2166,7 +2168,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       }
     },
@@ -2186,7 +2188,7 @@
           "resolvedUrl": "https://www.nykaa.com/chemist-at-play-exfoliating-body-wash/p/5597634?productId=5597634&pps=1",
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
         },
         {
@@ -2196,12 +2198,12 @@
           "originalPrice": 499.0,
           "inStock": false,
           "stockStatus": "Availability unknown",
-          "purchaseUrl": "https://www.amazon.in/dp/B0HPB5T5KT",
-          "resolvedUrl": "https://www.amazon.in/dp/B0HPB5T5KT",
+          "purchaseUrl": "https://www.amazon.in/s?k=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides",
+          "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
-          "blocker": "variant mismatch: found no explicit size, catalogue 250 ml"
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
+          "blocker": "Amazon search returned HTTP 200 with 60 cards but no non-sponsored card matched the product title"
         },
         {
           "storeId": "purplle",
@@ -2214,7 +2216,7 @@
           "resolvedUrl": null,
           "sourceType": "demo",
           "status": "catalog_baseline",
-          "lastChecked": "22 Dec 2026, 08:37 PM IST",
+          "lastChecked": "22 Dec 2026, 09:36 PM IST",
           "blocker": "search page request skipped (robots.txt disallow or egress block)"
         }
       ],
@@ -2223,8 +2225,8 @@
         "url": "https://innovist.com/products/lactic-acid-zemea-vitamin-e-exfoliating-body-wash",
         "sourceType": "demo",
         "status": "blocked",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
-        "blocker": "variant mismatch: found 236 ml, catalogue 250 ml"
+        "blocker": "variant mismatch: found 236 ml, catalogue 250 ml",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST"
       },
       "nykaa": {
         "storeId": "nykaa",
@@ -2237,7 +2239,7 @@
         "resolvedUrl": "https://www.nykaa.com/chemist-at-play-exfoliating-body-wash/p/5597634?productId=5597634&pps=1",
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "app API HTTP 403 (WAF Access Denied); product page HTTP 403 (WAF Access Denied)"
       },
       "amazon": {
@@ -2247,12 +2249,12 @@
         "originalPrice": 499.0,
         "inStock": false,
         "stockStatus": "Availability unknown",
-        "purchaseUrl": "https://www.amazon.in/dp/B0HPB5T5KT",
-        "resolvedUrl": "https://www.amazon.in/dp/B0HPB5T5KT",
+        "purchaseUrl": "https://www.amazon.in/s?k=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides",
+        "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
-        "blocker": "variant mismatch: found no explicit size, catalogue 250 ml"
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
+        "blocker": "Amazon search returned HTTP 200 with 60 cards but no non-sponsored card matched the product title"
       },
       "purplle": {
         "storeId": "purplle",
@@ -2265,7 +2267,7 @@
         "resolvedUrl": null,
         "sourceType": "demo",
         "status": "catalog_baseline",
-        "lastChecked": "22 Dec 2026, 08:37 PM IST",
+        "lastChecked": "22 Dec 2026, 09:36 PM IST",
         "blocker": "search page request skipped (robots.txt disallow or egress block)"
       }
     }
