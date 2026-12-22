@@ -128,9 +128,18 @@ export function PriceProvider({ children }: { children: ReactNode }) {
 
           if (Object.keys(liveOffersMap).length === 0) return product;
 
-          const updatedOffers: RetailerOffer[] = product.storeOffers.map((existingOffer) => {
-            const match = liveOffersMap[existingOffer.storeId.toLowerCase()];
-            if (!match) return existingOffer;
+          const updatedOffers: RetailerOffer[] = [...product.storeOffers];
+          for (const [snapshotStoreId, match] of Object.entries(liveOffersMap)) {
+            const existingOffer = updatedOffers.find(o => o.storeId.toLowerCase() === snapshotStoreId) ?? {
+              storeId: snapshotStoreId,
+              storeName: String(match.storeName || 'Retailer'),
+              price: 0,
+              shippingFee: null,
+              deliveryDays: 'Check retailer',
+              inStock: false,
+              purchaseUrl: '',
+              sourceType: 'demo' as const,
+            };
 
             const matchPrice = sanitizePrice(match.price);
             const rawUrl =
@@ -148,33 +157,22 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             });
 
             if (!matchResult.compatible || matchPrice === null || !coversProductName(product.name, [liveEntry.brand, match.productTitle || liveEntry.productName].join(' '))) {
-              return {
-                ...existingOffer,
-                sourceType: 'demo' as const,
-                matchClassification: !matchResult.compatible
-                  ? ('incompatible_mismatch' as const)
-                  : existingOffer.matchClassification,
-                lastUpdated: undefined,
-              };
+              continue;
             }
 
             const isRecorded = freshSnapshot && (match.sourceType === 'live' || match.sourceType === 'cached')
               && (!match.status || match.status === 'success') && isDirectProductUrl(rawUrl);
 
             if (!isRecorded) {
-              return {
-                ...existingOffer,
-                sourceType: 'demo' as const,
-                matchClassification: matchResult.verdict === 'possible_match' ? ('possible_match' as const) : existingOffer.matchClassification,
-                lastUpdated: undefined,
-              };
+              continue;
             }
 
             const mrp = sanitizePrice(match.originalPrice) ?? undefined;
             const inStock =
               match.inStock === true;
-            return {
+            const importedOffer: RetailerOffer = {
               ...existingOffer,
+              storeName: String(match.storeName || existingOffer.storeName),
               price: matchPrice,
               title: typeof match.matchedTitle === 'string' ? match.matchedTitle : existingOffer.title,
               variant: typeof match.matchedVariant === 'string' ? match.matchedVariant : existingOffer.variant,
@@ -192,7 +190,10 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               totalCost: null,
               isLowestPrice: false,
             };
-          });
+            const currentIndex = updatedOffers.findIndex(o => o.storeId.toLowerCase() === snapshotStoreId);
+            if (currentIndex >= 0) updatedOffers[currentIndex] = importedOffer;
+            else updatedOffers.push(importedOffer);
+          }
 
           const accepted = acceptedPriceRows(updatedOffers);
           for (const o of accepted.filter(o => o.verificationStatus === 'imported_historical' && o.lastUpdated)) {

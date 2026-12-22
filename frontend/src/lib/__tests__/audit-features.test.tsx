@@ -8,6 +8,7 @@ import { PriceHistoryPanel } from '../../components/PriceHistoryPanel';
 import { ProductDetailModal } from '../../components/ProductDetailModal';
 import { AuthProvider } from '../../context/AuthContext';
 import { PriceProvider } from '../../context/PriceContext';
+import { useCatalogue } from '../../hooks/useCatalogue';
 import { DISCOVERY_PRODUCTS } from '../../data/discoveryProducts';
 import { PRODUCTS_DATA } from '../../data/products';
 import { PriceTrackerProvider, usePriceTracker } from '../../hooks/usePriceTracker';
@@ -46,12 +47,37 @@ function PriceTrackerHarness() {
   );
 }
 
+function SnapshotOfferHarness() {
+  const { products } = useCatalogue();
+  const offer = products.find(product => product.id === 'prod-01')?.storeOffers
+    .find(item => item.storeId === 'google_shopping');
+  return <output data-testid="snapshot-offer">{offer ? `${offer.price}|${offer.originalPrice}|${offer.stockStatus}|${offer.purchaseUrl}` : 'missing'}</output>;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
 });
 
 describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest UI', () => {
+  it('imports a google_shopping snapshot offer into product-page catalogue data', async () => {
+    const product = PRODUCTS_DATA.find(p => p.id === 'prod-01')!;
+    const directUrl = 'https://www.looknstyle.in/products/dot-key-watermelon-cooling-sunscreen-spf-50-pa-with-hyaluronic-acid-50g';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        updatedAt: new Date().toISOString(),
+        products: { 'prod-01': { productId: 'prod-01', brand: product.brand, productName: product.name, offers: [{
+          storeId: 'google_shopping', storeName: 'Looknstyle', price: 369, originalPrice: 1080,
+          inStock: true, sourceType: 'live', status: 'success', matchedTitle: `${product.brand} ${product.name} 50 g`,
+          matchedVariant: `${product.brand} ${product.name} 50 g`, purchaseUrl: directUrl, resolvedUrl: directUrl,
+        }] } },
+      }),
+    } as Response);
+    render(<AppTestProviders><SnapshotOfferHarness /></AppTestProviders>);
+    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent(`369|1080|In Stock|${directUrl}`));
+  });
+
   it('keeps user observations out of verified history claims on LiveRetailerPriceComparison', async () => {
     const product = PRODUCTS_DATA.find((p) => p.id === 'prod-02')!;
 

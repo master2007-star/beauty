@@ -436,7 +436,10 @@ def exact_variant_text(value: Any, quantity: Any) -> bool:
 
 
 def extract_page_mrp(soup: BeautifulSoup, selling_price: Optional[float]) -> Optional[float]:
-    """Extract only an explicit original/list price from the same retailer PDP."""
+    """Extract an explicit original/list price attached to a product offer.
+
+    Page-wide strike-through text and aggregate highPrice are not variant-bound.
+    """
     for script in soup.find_all("script", type="application/ld+json"):
         try:
             data = json.loads(script.string or script.get_text())
@@ -454,10 +457,12 @@ def extract_page_mrp(soup: BeautifulSoup, selling_price: Optional[float]) -> Opt
             for offer in offer_list:
                 if not isinstance(offer, dict):
                     continue
+                offer_price = parse_numeric_price(offer.get("price"))
+                if not selling_price or offer_price != selling_price:
+                    continue
                 spec = offer.get("priceSpecification")
                 values = [
-                    offer.get("highPrice"), offer.get("originalPrice"),
-                    offer.get("listPrice"), offer.get("compare_at_price"),
+                    offer.get("originalPrice"), offer.get("listPrice"), offer.get("compare_at_price"),
                     spec.get("price") if isinstance(spec, dict) and
                     str(spec.get("priceType", "")).lower().find("list") >= 0 else None,
                 ]
@@ -465,16 +470,6 @@ def extract_page_mrp(soup: BeautifulSoup, selling_price: Optional[float]) -> Opt
                     mrp = parse_numeric_price(raw)
                     if mrp and selling_price and mrp >= selling_price:
                         return mrp
-    for selector in (
-        '[itemprop="highPrice"]', '[data-compare-at-price]', '.price--compare',
-        '.product__price--compare', '.woocommerce-Price del', 'del .amount',
-        'del', 's', '.mrp', '[class*="mrp"]', '[class*="strike"]',
-    ):
-        for element in soup.select(selector):
-            raw = element.get("content") or element.get("data-compare-at-price") or element.get_text(" ", strip=True)
-            mrp = parse_numeric_price(raw)
-            if mrp and selling_price and mrp >= selling_price:
-                return mrp
     return None
 
 
@@ -643,9 +638,6 @@ def scrape_google_shopping(
                     continue
                 pdp_price = (page_evidence or {}).get("price") or price
                 pdp_mrp = (page_evidence or {}).get("originalPrice") or extract_page_mrp(soup, pdp_price)
-                serp_mrp = parse_numeric_price(store.get("extracted_old_price") or store.get("old_price"))
-                if not pdp_mrp and serp_mrp and pdp_price and serp_mrp >= pdp_price:
-                    pdp_mrp = serp_mrp
                 pdp_stock = (page_evidence or {}).get("inStock")
                 pdp_stock_status = (page_evidence or {}).get("stockStatus")
                 if not page_title:
@@ -685,15 +677,11 @@ def scrape_google_shopping(
                 if pdp_stock is None:
                     pdp_stock = extract_page_stock(soup)
                     pdp_stock_status = availability_label(pdp_stock)
-                mrp = parse_numeric_price(store.get("extracted_old_price") or store.get("old_price"))
                 stock_status_text = " ".join(str(x) for x in store.get("details_and_offers", []))
                 in_stock = parse_availability(stock_status_text)
                 evidence = {
                     "price": pdp_price,
-                    "originalPrice": (
-                        pdp_mrp
-                        or (serp_mrp if serp_mrp and serp_mrp >= price else None)
-                    ),
+                    "originalPrice": pdp_mrp,
                     "inStock": (
                         pdp_stock is True
                         if pdp_stock_status != "Availability unknown"
@@ -1493,10 +1481,11 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
                     if currency != "INR":
                         continue
                     price = parse_numeric_price(off.get("price") or off.get("lowPrice"))
+                    spec = off.get("priceSpecification")
                     orig_price = parse_numeric_price(
-                        off.get("highPrice")
-                        or off.get("originalPrice")
-                        or (off.get("priceSpecification", {}).get("price") if isinstance(off.get("priceSpecification"), dict) else None)
+                        off.get("originalPrice") or off.get("listPrice") or off.get("compare_at_price")
+                        or (spec.get("price") if isinstance(spec, dict) and
+                            "list" in str(spec.get("priceType", "")).lower() else None)
                     )
                     avail = str(off.get("availability", "")).lower()
 

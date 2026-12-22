@@ -47,17 +47,22 @@ class FakeSession:
 
 
 class ScraperPolicyTests(unittest.TestCase):
-    def test_direct_pdp_mrp_sources_are_explicit_and_price_bounded(self):
+    def test_mrp_requires_product_offer_binding_not_pagewide_strikethrough(self):
         cases = [
-            '<script type="application/ld+json">{"@type":"Product","offers":{"price":"369","highPrice":"595","priceCurrency":"INR"}}</script>',
-            '<script>window.ShopifyAnalytics = {};</script><del>₹595</del>',
-            '<meta property="product:price:amount" content="369"><span class="mrp">MRP ₹595</span>',
-            '<del class="woocommerce-Price-amount">₹595</del>',
+            '<script type="application/ld+json">{"@type":"Product","offers":{"price":"369","originalPrice":"595","priceCurrency":"INR"}}</script>',
         ]
         for html in cases:
             with self.subTest(html=html):
                 self.assertEqual(extract_page_mrp(BeautifulSoup(html, "html.parser"), 369), 595)
-        self.assertIsNone(extract_page_mrp(BeautifulSoup("<p>MRP ₹299</p>", "html.parser"), 369))
+        unrelated = [
+            '<script type="application/ld+json">{"@type":"Product","offers":{"price":"369","highPrice":"1349","priceCurrency":"INR"}}</script>',
+            '<script type="application/ld+json">{"@type":"Product","offers":{"price":"1080","originalPrice":"1349","priceCurrency":"INR"}}</script>',
+            '<meta property="product:price:amount" content="369"><span class="mrp">MRP ₹1349</span>',
+            '<del>₹1349</del>',
+        ]
+        for html in unrelated:
+            with self.subTest(html=html):
+                self.assertIsNone(extract_page_mrp(BeautifulSoup(html, "html.parser"), 369))
 
     def test_shopping_search_is_not_accepted_without_retailer_page_evidence(self):
         response = Mock(status_code=200)
@@ -100,7 +105,7 @@ class ScraperPolicyTests(unittest.TestCase):
             '<link rel="canonical" href="https://shop.example/products/sunscreen">'
             '<script type="application/ld+json">'
             '{"@type":"Product","name":"Dot & Key Watermelon Cooling Sunscreen SPF 50+ 50 g",'
-            '"size":"50 g","offers":{"@type":"Offer","price":"399","priceCurrency":"INR",'
+            '"size":"50 g","offers":{"@type":"Offer","price":"399","originalPrice":"595","priceCurrency":"INR",'
             '"availability":"https://schema.org/InStock"}}'
             "</script>"
         )
