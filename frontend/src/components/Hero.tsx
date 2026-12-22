@@ -2,19 +2,20 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
 import type { Product } from '../types';
-import { getVerifiedLowestOffer, formatINR } from '../lib/validation';
+import { getVerifiedLowestOffer, catalogueBaselineOffer, formatINR } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 import { VeluneBottleScene } from './VeluneBottleScene';
 
 function ShelfPhoto({ product }: { product?: Product }) {
   if (!product) return null;
   const best = getVerifiedLowestOffer(product.storeOffers);
+  const baseline = catalogueBaselineOffer(product.storeOffers);
   return (
     <Link className="shelf-photo" to={`/product/${product.slug || product.id}`} state={{ product }}>
       <div className="shelf-photo-image"><ProductImage src={product.image} alt={product.name} loading="eager" /></div>
       <div className="shelf-caption">
         <div><span className="pw-eyebrow">{product.brand}</span><strong>{product.subcategory}</strong></div>
-        {best ? <span className="pw-best">Best Price {formatINR(best.price)}</span> : <ArrowUpRight aria-hidden="true" />}
+        {best ? <span className="pw-best">Best Price {formatINR(best.price)}</span> : baseline ? <span className="shelf-baseline">{formatINR(baseline.price)} · demo</span> : <ArrowUpRight aria-hidden="true" />}
       </div>
     </Link>
   );
@@ -32,7 +33,7 @@ export function Hero({ products, onSearch }: { products: Product[]; onSearch: (q
           <form className="pw-search" role="search" onSubmit={event => { event.preventDefault(); onSearch(query.trim()); }}>
             <Search size={21} aria-hidden="true" />
             <label className="sr-only" htmlFor="hero-search">Search products, brands or ingredients</label>
-            <input id="hero-search" name="q" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products, brands, ingredients…" />
+            <input id="hero-search" name="q" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products or brands…" />
             <button className="search-submit" aria-label="Search products"><ArrowRight /></button>
           </form>
           <div className="pw-chips" aria-label="Quick searches">

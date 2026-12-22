@@ -17,10 +17,12 @@ import { usePriceTracker, PriceTrackerProvider } from './hooks/usePriceTracker';
 import { Navbar } from './components/Navbar';
 import { ScrollToTop } from './components/ScrollToTop';
 import { Footer } from './components/Footer';
-import { DiscoveryHomePage } from './pages/DiscoveryHomePage';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 
 // Lazy-Loaded Routes & Interactive Modals/Drawers
+const DiscoveryHomePage = lazy(() =>
+  import('./pages/DiscoveryHomePage').then((m) => ({ default: m.DiscoveryHomePage }))
+);
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage').then(m => ({ default: m.SearchResultsPage })));
 const IngredientCheckerPage = lazy(() => import('./pages/IngredientCheckerPage').then(m => ({ default: m.IngredientCheckerPage })));
 const CouponOffersPage = lazy(() => import('./pages/CouponOffersPage').then(m => ({ default: m.CouponOffersPage })));
@@ -147,7 +149,7 @@ export const AppContent: React.FC = () => {
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenAssistant={() => setIsAssistantOpen(true)}
       />
-      <p role="status" className="mx-auto mt-3 w-full max-w-7xl px-4 text-sm text-amber-900">
+      <p role="status" className="price-feed-status mx-auto mt-3 w-full max-w-7xl px-4 text-sm text-amber-900">
         {liveFeedError ?? (isLiveLoaded
           ? `${liveSnapshotCounts?.totalOffers ? 'Price feed checked' : 'Price feed empty'}${liveUpdatedLabel ? ` · ${liveUpdatedLabel}` : ''}: ${liveSnapshotCounts?.scrapedSuccessCount ?? 0} scraped-success, ${liveSnapshotCounts?.preservedCount ?? 0} preserved, ${liveSnapshotCounts?.fallbackCount ?? 0} catalogue fallback offers. Retailer entries: ${Object.entries(liveSnapshotCounts?.retailerCounts ?? {}).map(([retailer, count]) => `${retailer} ${count}`).join(', ') || 'none'}.`
           : 'Checking the price feed… catalogue prices are not verified live prices.')}

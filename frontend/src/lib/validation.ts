@@ -376,6 +376,13 @@ export function historicalOffer(offers: RetailerOffer[]): RetailerOffer | undefi
     && (o.verificationStatus === 'imported_historical' || o.evidence)).sort((a,b) => a.price - b.price)[0];
 }
 
+/** Lowest usable catalogue quote; presentation must label this as a baseline, never live. */
+export function catalogueBaselineOffer(offers: RetailerOffer[]): RetailerOffer | undefined {
+  return offers
+    .filter(o => o.sourceType === 'demo' && sanitizePrice(o.price) !== null)
+    .sort((a, b) => a.price - b.price)[0];
+}
+
 export function historicalLabel(offer: RetailerOffer): string {
   return [offer.verificationStatus === 'imported_historical' ? 'Snapshot' : 'Cached', formatObservationDate(offer.lastUpdated)].join(' · ');
 }

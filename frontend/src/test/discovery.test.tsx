@@ -19,7 +19,7 @@ it('opens an exact catalogue product from hero search and keeps its saved state 
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ products: [], results: [] })));
   vi.stubGlobal('scrollTo', vi.fn());
   render(<App />);
-  const heroSearch = screen.getByRole('search');
+  const heroSearch = await screen.findByRole('search');
   fireEvent.change(within(heroSearch).getByRole('textbox'), { target: { value: 'sunscreen' } });
   fireEvent.submit(heroSearch);
   expect(await screen.findByRole('heading', { name: 'sunscreen', level: 1 })).toBeInTheDocument();
@@ -77,5 +77,6 @@ it('shows prices on the shelf and shared card only for a verified exact-variant 
   expect(screen.queryByText(/−17%/)).not.toBeInTheDocument();
   rerender(shelf({ ...offer, matchClassification: 'possible_match' }));
   expect(screen.queryByText(/₹499|Best Price|−17%/)).not.toBeInTheDocument();
-  expect(screen.getByText('Price check pending')).toBeInTheDocument();
+  expect(screen.getByText('Catalogue baseline')).toBeInTheDocument();
+  expect(screen.getByText('₹569')).toBeInTheDocument();
 });
