@@ -13,9 +13,13 @@ import {
   Heart,
   Palette,
   ExternalLink,
+  Bell,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import type { UserProfile, RecommendedProduct } from '../types';
+import { useCatalogue } from '../hooks/useCatalogue';
+import { PRICE_ALERTS_EVENT, readPriceAlerts, removePriceAlert, savePriceAlert, type LocalPriceAlert } from '../utils/priceAlerts';
 import {
   getUserProfile,
   updateUserProfile,
@@ -71,6 +75,7 @@ const INGREDIENTS_AVOID = [
 
 export const ProfilePage: React.FC = () => {
   const { user, openAuthModal } = useAuth();
+  const { products } = useCatalogue();
 
   const [loading, setLoading] = useState(() => Boolean(user));
   const [saving, setSaving] = useState(false);
@@ -92,6 +97,31 @@ export const ProfilePage: React.FC = () => {
   // Recommendations
   const [recommendations, setRecommendations] = useState<RecommendedProduct[]>([]);
   const [loadingRecs, setLoadingRecs] = useState(false);
+  const [priceAlerts, setPriceAlerts] = useState<LocalPriceAlert[]>(() => readPriceAlerts());
+  const [alertDrafts, setAlertDrafts] = useState<Record<string, string>>({});
+  const [alertErrors, setAlertErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const refreshAlerts = () => setPriceAlerts(readPriceAlerts());
+    window.addEventListener(PRICE_ALERTS_EVENT, refreshAlerts);
+    window.addEventListener('storage', refreshAlerts);
+    return () => {
+      window.removeEventListener(PRICE_ALERTS_EVENT, refreshAlerts);
+      window.removeEventListener('storage', refreshAlerts);
+    };
+  }, []);
+
+  const updateAlertTarget = (alert: LocalPriceAlert) => {
+    const rawTarget = alertDrafts[alert.productId] ?? String(alert.targetPrice);
+    const targetPrice = Number(rawTarget);
+    if (!rawTarget.trim() || !Number.isFinite(targetPrice) || targetPrice <= 0) {
+      setAlertErrors((current) => ({ ...current, [alert.productId]: 'Enter a target price greater than ₹0.' }));
+      return;
+    }
+    savePriceAlert({ ...alert, targetPrice, updatedAt: new Date().toISOString() });
+    setAlertErrors((current) => ({ ...current, [alert.productId]: '' }));
+    setAlertDrafts((current) => ({ ...current, [alert.productId]: String(targetPrice) }));
+  };
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -323,6 +353,73 @@ export const ProfilePage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      <section aria-labelledby="profile-alerts-heading" className="bg-white/80 border border-rose-100 rounded-3xl p-5 sm:p-7 shadow-xs glass-panel">
+        <div className="flex items-start gap-3 mb-4">
+          <Bell className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+          <div>
+            <h2 id="profile-alerts-heading" className="text-base font-editorial font-bold text-espresso-900">Your price-drop alerts</h2>
+            <p className="text-xs text-espresso-600 mt-1">Alerts are saved in this browser. Prices below are demo catalogue baselines, not live or verified retailer prices.</p>
+          </div>
+        </div>
+        {priceAlerts.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-rose-200 bg-rose-50/40 p-5 text-sm text-espresso-700">
+            <p>You haven’t saved any price alerts yet.</p>
+            <Link to="/watchlist" className="inline-flex items-center gap-1 mt-3 font-semibold text-rose-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+              Browse your watchlist to set an alert <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {priceAlerts.map((alert) => {
+              const product = products.find((item) => String(item.id) === alert.productId);
+              const baseline = product?.cataloguePrice ?? product?.price;
+              const errorId = `alert-error-${alert.productId}`;
+              return (
+                <li key={alert.productId} className="min-w-0 rounded-2xl border border-rose-100 p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-espresso-900 break-words">{alert.productName}</p>
+                      <p className="text-xs text-espresso-600">{alert.brand}</p>
+                      <p className="mt-2 text-xs text-espresso-700">
+                        Target: <strong>₹{alert.targetPrice}</strong>
+                        {' · '}
+                        Demo catalogue baseline: <strong>{baseline == null ? 'unavailable' : `₹${baseline}`}</strong>
+                        <span className="block mt-1 text-espresso-500">Baseline only — not a live or verified price.</span>
+                      </p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2 sm:items-start">
+                      <div className="min-w-0">
+                        <label htmlFor={`alert-target-${alert.productId}`} className="block text-xs font-medium text-espresso-700 mb-1">Edit target price (₹)</label>
+                        <input
+                          id={`alert-target-${alert.productId}`}
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={alertDrafts[alert.productId] ?? String(alert.targetPrice)}
+                          aria-invalid={Boolean(alertErrors[alert.productId])}
+                          aria-describedby={alertErrors[alert.productId] ? errorId : undefined}
+                          onChange={(event) => {
+                            setAlertDrafts((current) => ({ ...current, [alert.productId]: event.target.value }));
+                            setAlertErrors((current) => ({ ...current, [alert.productId]: '' }));
+                          }}
+                          className="w-full sm:w-32 rounded-xl border border-rose-200 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500"
+                        />
+                        {alertErrors[alert.productId] && <p id={errorId} role="alert" className="mt-1 text-xs text-rose-700">{alertErrors[alert.productId]}</p>}
+                      </div>
+                      <button type="button" onClick={() => updateAlertTarget(alert)} className="rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">Save target</button>
+                      <button type="button" onClick={() => removePriceAlert(alert.productId)} aria-label={`Delete alert for ${alert.productName}`} className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-espresso-700 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main Settings (Left 2 Columns) */}
