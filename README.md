@@ -14,6 +14,7 @@ PriceWise is a beauty product discovery and price-comparison frontend focused on
 - Routine builder for AM/PM routines, with catalogue baseline estimates clearly labelled.
 - Coupon/offer aggregation from offer details already present in the catalogue. Entries may be demo or unverified, and the app does not invent missing codes or promotions.
 - Barcode scanning to look for a matching catalogue product; a match does not establish a current retailer offer.
+- Scheduled live-price snapshots use SerpApi Google Shopping India plus ScrapingAnt API only; exact-variant direct product-page evidence is required before a result is marked live. Results are cached for six hours by default.
 - Watchlist and price-drop targets with in-app/browser-foreground observations. Background monitoring and email/SMS delivery are not available.
 - Velune-themed homepage and 3D bottle hero.
 
@@ -82,3 +83,14 @@ PriceWise/
 - Account-dependent features require the configured backend. Guest/local data may be limited to the current browser.
 
 For hosting instructions, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The app's routes and behavior are defined in [frontend/src/App.tsx](frontend/src/App.tsx).
+
+## Live price snapshot
+
+Configure `SERPAPI_KEY` in `~/.config/serpapi.env` and `SCRAPINGANT_KEY` in
+`~/.config/scrapingant.env`, then run `python3 scripts/scrape_live_prices.py`.
+For the scheduled GitHub Actions job, add those same names as repository
+Actions secrets.
+Use `PW_PRODUCT_LIMIT=10` for a bounded test run. Set `PW_PRICE_CACHE_TTL=0`
+only when intentionally forcing fresh API requests. The synchronizer does not
+request retailer pages directly; retailer-page evidence is fetched via
+ScrapingAnt. API credentials are never included in logs or snapshots.

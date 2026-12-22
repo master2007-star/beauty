@@ -17,6 +17,7 @@ from scrape_live_prices import (  # noqa: E402
     parse_availability,
     parse_numeric_price,
     normalized_variant,
+    exact_variant_text,
     variant_mismatch_note,
     scrape_google_shopping,
     _shopify_json_fallback,
@@ -61,7 +62,52 @@ class ScraperPolicyTests(unittest.TestCase):
 
         self.assertIsNone(evidence)
         self.assertIsNone(url)
-        self.assertIn("discovery-only", note)
+        self.assertIn("No exact-variant", note)
+
+    def test_google_product_offer_is_directly_validated_through_scrapingant(self):
+        class Response:
+            def __init__(self, payload=None, text="", headers=None):
+                self.status_code = 200
+                self._payload = payload
+                self.text = text
+                self.headers = headers or {}
+            def json(self):
+                return self._payload
+
+        title = "Dot & Key Watermelon Cooling Sunscreen SPF 50+ 50 g"
+        shopping = Response({"shopping_results": [{
+            "title": title, "product_id": "123", "product_link": "https://google.example/item",
+        }]})
+        product = Response({"product_results": {"stores": [{
+            "title": title, "link": "https://shop.example/products/sunscreen",
+            "extracted_price": 399, "extracted_old_price": 595, "name": "Example Shop",
+            "details_and_offers": ["In stock online"],
+        }]}})
+        page_html = (
+            '<link rel="canonical" href="https://shop.example/products/sunscreen">'
+            '<script type="application/ld+json">'
+            '{"@type":"Product","name":"Dot & Key Watermelon Cooling Sunscreen SPF 50+ 50 g",'
+            '"size":"50 g","offers":{"@type":"Offer","price":"399","priceCurrency":"INR",'
+            '"availability":"https://schema.org/InStock"}}'
+            "</script>"
+        )
+        scrapingant = Response(text=page_html, headers={"content-type": "text/html"})
+        client = Mock()
+        client.session.get.side_effect = [shopping, product, scrapingant]
+        result, url, note = scrape_google_shopping(
+            client,
+            {"brand": "Dot & Key", "name": "Watermelon Cooling Sunscreen SPF 50+", "quantity": "50 g"},
+            "test-key",
+            "test-key",
+        )
+
+        self.assertIsNone(note)
+        self.assertEqual(url, "https://shop.example/products/sunscreen")
+        self.assertEqual(result["price"], 399)
+        self.assertEqual(result["originalPrice"], 595)
+        self.assertEqual(result["seller"], "Example Shop")
+        self.assertEqual(result["inStock"], True)
+        self.assertEqual(client.session.get.call_count, 3)
 
     def test_variant_matching_normalizes_units_and_rejects_packs(self):
         self.assertEqual(normalized_variant("0.05 kg"), normalized_variant("50 g"))
@@ -71,6 +117,10 @@ class ScraperPolicyTests(unittest.TestCase):
         self.assertIsNotNone(variant_mismatch_note("Mini 15 ml", "30 ml"))
         self.assertIsNone(variant_mismatch_note("50 g", "0.05 kg"))
         self.assertIn("variant mismatch: found 80g, catalogue 50 g", variant_mismatch_note("80g", "50 g"))
+        self.assertTrue(exact_variant_text("Sunscreen SPF 50 50g", "50 g"))
+        self.assertFalse(exact_variant_text("Sunscreen combo pack of 2 50g", "50 g"))
+        self.assertFalse(exact_variant_text("Sunscreen 50 gm*2", "50 g"))
+        self.assertFalse(exact_variant_text("Face cream 100g and sunscreen 50g", "50 g"))
 
     def test_explicit_stock_signals_only(self):
         self.assertIs(parse_availability(True), True)

@@ -418,6 +418,23 @@ def normalized_variant(value: Any) -> Optional[Tuple[float, str]]:
     return amount, unit
 
 
+def exact_variant_text(value: Any, quantity: Any) -> bool:
+    """Require one explicit size and reject bundles, combos, and multipacks."""
+    text = str(value or "")
+    if re.search(
+        r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+\s*(?:gm|g|ml)\s*[*x×]\s*\d+",
+        text,
+        re.I,
+    ):
+        return False
+    found = re.findall(
+        r"(?<!\d)(\d+(?:\.\d+)?)\s*(kg|g|gm|grams?|ml|l|lit(?:re|er)s?)\b",
+        text,
+        re.I,
+    )
+    return len(found) == 1 and normalized_variant(text) == normalized_variant(quantity)
+
+
 def variant_mismatch_note(found: Any, catalogue: Any) -> Optional[str]:
     expected = normalized_variant(catalogue)
     actual = normalized_variant(found)
@@ -443,7 +460,7 @@ def _load_secret_file(path: Path, name: str) -> Optional[str]:
 def scrape_google_shopping(
     client: ScraperClient, product: Dict[str, Any], serpapi_key: str, scrapingant_key: Optional[str]
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
-    """Use Shopping only to discover candidates; retailer HTML is authoritative."""
+    """Resolve Google Shopping offers through SerpApi, then validate direct PDP via ScrapingAnt."""
     query = f"{product.get('brand', '')} {product.get('name', '')} {product.get('quantity', '')}".strip()
     try:
         response = client.session.get(
@@ -462,51 +479,126 @@ def scrape_google_shopping(
         item for item in results if isinstance(item, dict)
         and product_title_matches(expected, str(item.get("title", "")), 0.8)
         and not variant_mismatch_note(item.get("title"), product.get("quantity"))
-        and item.get("product_link", "").startswith("https://")
+        and (item.get("product_id") or item.get("immersive_product_page_token"))
     ]
     for item in candidates:
-        candidate_url = item["product_link"]
-        if not scrapingant_key:
-            return None, None, "ScrapingAnt key unavailable; Shopping result is discovery-only"
         try:
-            page = client.session.get(
-                "https://api.scrapingant.com/v2/general",
-                params={"x-api-key": scrapingant_key, "url": candidate_url, "browser": "true", "timeout": "30"},
-                timeout=40,
+            params: Dict[str, Any] = {
+                "engine": "google_product", "gl": "in", "hl": "en", "api_key": serpapi_key,
+                "offer_view": "true",
+            }
+            if item.get("immersive_product_page_token"):
+                params["page_token"] = item["immersive_product_page_token"]
+            else:
+                params["product_id"] = item["product_id"]
+            product_response = client.session.get(
+                "https://serpapi.com/search.json", params=params, timeout=25
             )
-            if page.status_code != 200:
+            if product_response.status_code != 200:
                 continue
-            data: Dict[str, Any] = {}
-            content_type = page.headers.get("content-type", "").lower()
-            if "json" in content_type:
-                try:
-                    data = page.json()
-                except Exception:
-                    data = {}
-            html = data.get("html_content") or data.get("content") or page.text
-            soup = BeautifulSoup(html, "html.parser")
-            evidence = extract_schema_org_jsonld(soup)
-            if not evidence:
-                continue
-            canonical = soup.select_one('link[rel="canonical"][href]')
-            final_url = data.get("url") or (canonical.get("href") if canonical else None)
-            if not final_url:
-                continue
-            parsed = urllib.parse.urlsplit(final_url)
-            if parsed.hostname and ("google." in parsed.hostname or "serpapi." in parsed.hostname):
-                continue
-            title = evidence.get("title")
-            variant = evidence.get("variant") or title
-            if not title or not product_title_matches(expected, title, 0.8):
-                continue
-            if variant_mismatch_note(variant, product.get("quantity")):
-                continue
-            evidence["title"] = title
-            evidence["variant"] = variant
-            return evidence, final_url, None
+            product_data = product_response.json().get("product_results", {})
+            stores = product_data.get("stores", []) if isinstance(product_data, dict) else []
+            direct_checks = 0
+            for store in stores:
+                if not isinstance(store, dict):
+                    continue
+                title = str(store.get("title") or "")
+                direct_url = str(store.get("link") or "")
+                price = parse_numeric_price(store.get("extracted_price") or store.get("price"))
+                if (
+                    not title or not direct_url.startswith("https://") or not price
+                    or not product_title_matches(expected, title, 0.8)
+                    or not exact_variant_text(title, product.get("quantity"))
+                    or re.search(
+                        r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+\s*(?:gm|g|ml)\s*[*x×]\s*\d+",
+                        direct_url,
+                        re.I,
+                    )
+                ):
+                    continue
+                if direct_checks >= 3:
+                    break
+                direct_checks += 1
+                if not scrapingant_key:
+                    return None, None, "ScrapingAnt key unavailable; direct product URL not validated"
+                page = client.session.get(
+                    "https://api.scrapingant.com/v2/general",
+                    params={
+                        "x-api-key": scrapingant_key, "url": direct_url,
+                        "browser": "true", "timeout": "20",
+                    },
+                    timeout=30,
+                )
+                if page.status_code != 200:
+                    continue
+                page_data: Dict[str, Any] = {}
+                content_type = page.headers.get("content-type", "").lower()
+                if "json" in content_type:
+                    try:
+                        page_data = page.json()
+                    except Exception:
+                        page_data = {}
+                html = page_data.get("html_content") or page_data.get("content") or page.text
+                soup = BeautifulSoup(html, "html.parser")
+                page_evidence = extract_schema_org_jsonld(soup)
+                canonical = soup.select_one('link[rel="canonical"][href]')
+                final_url = page_data.get("url") or (canonical.get("href") if canonical else direct_url)
+                parsed = urllib.parse.urlsplit(final_url)
+                if not parsed.hostname or "google." in parsed.hostname or "serpapi." in parsed.hostname:
+                    continue
+                if re.search(
+                    r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+\s*(?:gm|g|ml)\s*[*x×]\s*\d+",
+                    final_url,
+                    re.I,
+                ):
+                    continue
+                page_title = (page_evidence or {}).get("title")
+                if page_title and not product_title_matches(expected, page_title, 0.8):
+                    continue
+                page_variant = (page_evidence or {}).get("variant") or page_title
+                page_size = normalized_variant(page_variant)
+                expected_size = normalized_variant(product.get("quantity"))
+                if page_size is not None and page_size != expected_size:
+                    continue
+                if page_title and re.search(
+                    r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+(?:g|gm|ml)\s*[*x×]\s*\d+",
+                    page_title,
+                    re.I,
+                ):
+                    continue
+                if page_title and re.search(
+                    r"(?<!\d)\d+(?:\.\d+)?\s*(?:kg|g|gm|grams?|ml|l|lit(?:re|er)s?)\b",
+                    page_title,
+                    re.I,
+                ) and not exact_variant_text(page_title, product.get("quantity")):
+                    continue
+                mrp = parse_numeric_price(store.get("extracted_old_price") or store.get("old_price"))
+                stock_status_text = " ".join(str(x) for x in store.get("details_and_offers", []))
+                in_stock = parse_availability(stock_status_text)
+                evidence = {
+                    "price": (page_evidence or {}).get("price") or price,
+                    "originalPrice": (
+                        (page_evidence or {}).get("originalPrice")
+                        or (mrp if mrp and mrp >= price else None)
+                    ),
+                    "inStock": (
+                        (page_evidence or {}).get("inStock") is True
+                        if (page_evidence or {}).get("stockStatus") != "Availability unknown"
+                        else in_stock is True
+                    ),
+                    "stockStatus": (
+                        (page_evidence or {}).get("stockStatus")
+                        if (page_evidence or {}).get("stockStatus") != "Availability unknown"
+                        else availability_label(in_stock)
+                    ),
+                    "title": page_title or title,
+                    "variant": (page_evidence or {}).get("variant") or title,
+                    "seller": store.get("name"),
+                }
+                return evidence, final_url, None
         except Exception:
             continue
-    return None, None, "No exact-variant retailer page exposed verifiable INR price evidence"
+    return None, None, "No exact-variant direct product offer verified by SerpApi and ScrapingAnt"
 
 
 def format_ist_label(dt: datetime) -> str:
@@ -1436,6 +1528,141 @@ def load_previous_snapshot(snapshot_path: Path) -> Dict[str, Any]:
     return {}
 
 
+def api_only_main() -> None:
+    """Build a live snapshot exclusively from SerpApi and ScrapingAnt API calls."""
+    products = extract_products_from_ts(PRODUCTS_FILE)
+    limit = int(os.environ.get("PW_PRODUCT_LIMIT", "0") or "0")
+    if limit > 0:
+        products = products[:limit]
+    previous = load_previous_snapshot(SNAPSHOT_FILE)
+    previous_products = previous.get("products", {})
+    serpapi_key = _load_secret_file(Path.home() / ".config" / "serpapi.env", "SERPAPI_KEY")
+    scrapingant_key = _load_secret_file(Path.home() / ".config" / "scrapingant.env", "SCRAPINGANT_KEY")
+    if not serpapi_key or not scrapingant_key:
+        raise RuntimeError("Both required API credentials must be configured (values are not displayed).")
+
+    now = datetime.now(timezone.utc)
+    checked = now.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    label = format_ist_label(now)
+    ttl = max(0, int(os.environ.get("PW_PRICE_CACHE_TTL", "21600")))
+    output: Dict[str, Any] = {}
+    live_count = cached_count = miss_count = 0
+
+    for product in products:
+        pid = product["id"]
+        old = previous_products.get(pid, {}).get("google_shopping")
+        if old:
+            old_url = old.get("resolvedUrl") or old.get("purchaseUrl") or ""
+            old_variant = old.get("matchedVariant") or old.get("matchedTitle")
+            old_valid = (
+                old.get("evidenceSource") == "SerpApi Google Shopping + ScrapingAnt API"
+                and product_title_matches(
+                    f"{product.get('brand', '')} {product.get('name', '')}".strip(),
+                    str(old.get("matchedTitle") or ""),
+                    0.8,
+                )
+                and exact_variant_text(old_variant, product.get("quantity"))
+                and str(old_url).startswith("https://")
+                and not re.search(
+                    r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+(?:g|gm|ml)\s*[*x×]\s*\d+",
+                    str(old_url),
+                    re.I,
+                )
+            )
+            if not old_valid:
+                old = None
+        evidence = None
+        direct_url = None
+        note = None
+        old_checked = None
+        if old and old.get("lastCheckedAt"):
+            try:
+                old_checked = datetime.fromisoformat(old["lastCheckedAt"].replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                old_checked = None
+        if old and old_checked and (now - old_checked).total_seconds() < ttl:
+            evidence = dict(old)
+            evidence["sourceType"] = "cached"
+            cached_count += 1
+        else:
+            evidence, direct_url, note = scrape_google_shopping(
+                ScraperClient(timeout=15), product, serpapi_key, scrapingant_key
+            )
+            if evidence and direct_url:
+                live_count += 1
+            else:
+                miss_count += 1
+                if old and old.get("sourceType") in {"live", "cached"}:
+                    evidence = dict(old)
+                    evidence["sourceType"] = "cached"
+                    evidence["status"] = "preserved_from_previous"
+                    evidence["preservedFrom"] = old.get("lastChecked")
+                    cached_count += 1
+
+        if evidence:
+            cached_item = evidence.get("price") is not None and evidence.get("sourceType") == "cached"
+            store_offer = {
+                "storeId": "google_shopping",
+                "storeName": evidence.get("seller") or "Google Shopping retailer",
+                "price": evidence.get("price"),
+                "originalPrice": evidence.get("originalPrice"),
+                "inStock": evidence.get("inStock") is True,
+                "stockStatus": evidence.get("stockStatus") or "Availability unknown",
+                "matchedTitle": evidence.get("title") or evidence.get("matchedTitle"),
+                "matchedVariant": evidence.get("variant") or evidence.get("matchedVariant"),
+                "purchaseUrl": direct_url or evidence.get("purchaseUrl") or evidence.get("url"),
+                "resolvedUrl": direct_url or evidence.get("resolvedUrl") or evidence.get("url"),
+                "sourceType": "cached" if cached_item else "live",
+                "status": "cached" if cached_item else "success",
+                "lastChecked": evidence.get("lastChecked", label) if cached_item else label,
+                "lastCheckedAt": evidence.get("lastCheckedAt", checked) if cached_item else checked,
+                "evidenceSource": "SerpApi Google Shopping + ScrapingAnt API",
+            }
+            output[pid] = {
+                "productId": pid, "productName": product["name"], "brand": product["brand"],
+                "offers": [store_offer], "google_shopping": store_offer,
+            }
+        else:
+            output[pid] = {
+                "productId": pid, "productName": product["name"], "brand": product["brand"],
+                "offers": [],
+                "blocker": note or "No exact-variant direct retailer evidence from authorized APIs",
+            }
+        logger.info("[%s] %s", pid, "cached" if evidence and evidence.get("sourceType") == "cached" else "verified" if evidence else "unavailable")
+
+    # A bounded test refreshes only the selected products. Keep the other
+    # catalogue rows, but downgrade any earlier live observations to cached.
+    if limit > 0:
+        def mark_cached(value: Any) -> Any:
+            if isinstance(value, dict):
+                copied = {key: mark_cached(item) for key, item in value.items()}
+                if copied.get("sourceType") == "live":
+                    copied["sourceType"] = "cached"
+                    copied["status"] = "preserved_from_previous"
+                return copied
+            if isinstance(value, list):
+                return [mark_cached(item) for item in value]
+            return value
+
+        for old_pid, old_product in previous_products.items():
+            if old_pid not in output:
+                output[old_pid] = mark_cached(old_product)
+
+    snapshot = {
+        "updatedAt": checked, "updatedLabel": label, "totalProducts": len(output),
+        "totalOffers": sum(len(p["offers"]) for p in output.values()),
+        "scrapedSuccessCount": live_count, "preservedCount": cached_count,
+        "fallbackCount": miss_count, "officialStoreTotal": 0, "officialStoreSuccessCount": 0,
+        "providerPolicy": ["SerpApi Google Shopping India", "ScrapingAnt API"],
+        "products": output,
+    }
+    SNAPSHOT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp = SNAPSHOT_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
+    temp.replace(SNAPSHOT_FILE)
+    print(f"Snapshot: {len(products)} products; live={live_count}, cached={cached_count}, unavailable={miss_count}")
+
+
 # ==============================================================================
 # Main Orchestration Loop
 # ==============================================================================
@@ -1763,4 +1990,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    api_only_main()
