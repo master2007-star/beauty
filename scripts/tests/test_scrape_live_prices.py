@@ -15,6 +15,8 @@ from scrape_live_prices import (  # noqa: E402
     extract_schema_org_jsonld,
     parse_availability,
     parse_numeric_price,
+    normalized_variant,
+    variant_mismatch_note,
 )
 
 
@@ -36,6 +38,14 @@ class FakeSession:
 
 
 class ScraperPolicyTests(unittest.TestCase):
+    def test_variant_matching_normalizes_units_and_rejects_packs(self):
+        self.assertEqual(normalized_variant("0.05 kg"), normalized_variant("50 g"))
+        self.assertEqual(normalized_variant("30 ml"), (30.0, "ml"))
+        self.assertIsNone(normalized_variant("Pack of 2 x 30 ml"))
+        self.assertIsNotNone(variant_mismatch_note("Mini 15 ml", "30 ml"))
+        self.assertIsNone(variant_mismatch_note("50 g", "0.05 kg"))
+        self.assertIn("variant mismatch: found 80g, catalogue 50 g", variant_mismatch_note("80g", "50 g"))
+
     def test_explicit_stock_signals_only(self):
         self.assertIs(parse_availability(True), True)
         self.assertIs(parse_availability(False), False)

@@ -138,7 +138,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               sanitizeExternalUrl(match.purchaseUrl);
 
             // Strict Phase 4 match validation: reject cross-brand or mismatched product URLs (e.g., Hyphen on Dot & Key)
-            const snapshotQuantity = String(match.quantity || match.variant || '');
+            const snapshotQuantity = String(match.matchedVariant || match.quantity || match.variant || '');
             const matchResult = evaluateProductMatch(product, {
               productId: liveEntry.productId ? String(liveEntry.productId) : undefined,
               brand: liveEntry.brand ? String(liveEntry.brand) : undefined,
@@ -176,6 +176,8 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             return {
               ...existingOffer,
               price: matchPrice,
+              title: typeof match.matchedTitle === 'string' ? match.matchedTitle : existingOffer.title,
+              variant: typeof match.matchedVariant === 'string' ? match.matchedVariant : existingOffer.variant,
               shippingFee: null,
               isShippingDisclosed: false,
               couponDiscount: undefined,

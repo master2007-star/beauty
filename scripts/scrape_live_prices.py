@@ -401,6 +401,28 @@ def product_title_matches(expected: str, candidate: str, minimum_ratio: float = 
     return overlap / len(expected_tokens) >= minimum_ratio
 
 
+def normalized_variant(value: Any) -> Optional[Tuple[float, str]]:
+    """Return one explicit mass/volume quantity; reject multipacks and minis."""
+    text = str(value or "").lower().replace(",", "")
+    if re.search(r"\b(?:pack|set)\s*(?:of\s*)?\d+|\b\d+\s*(?:pack|pcs|pieces)\b|\b\d+\s*[x×]\s*\d", text):
+        return None
+    matches = re.findall(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(kg|g|gm|grams?|ml|l|lit(?:re|er)s?)\b", text)
+    if len(matches) != 1:
+        return None
+    raw_amount, raw_unit = matches[0]
+    unit = "g" if raw_unit in {"kg", "g", "gm", "gram", "grams"} else "ml"
+    amount = float(raw_amount) * (1000 if raw_unit in {"kg", "l", "litre", "liter", "litres", "liters"} else 1)
+    return amount, unit
+
+
+def variant_mismatch_note(found: Any, catalogue: Any) -> Optional[str]:
+    expected = normalized_variant(catalogue)
+    actual = normalized_variant(found)
+    if expected is None or actual is None or expected != actual:
+        return f"variant mismatch: found {found or 'no explicit size'}, catalogue {catalogue or 'unspecified'}"
+    return None
+
+
 def format_ist_label(dt: datetime) -> str:
     """Format datetime in clean Indian Standard Time, e.g. 26 Nov 2026, 06:25 PM IST."""
     dt_ist = dt.astimezone(IST)
@@ -430,6 +452,7 @@ def extract_products_from_ts(file_path: Path) -> List[Dict[str, Any]]:
         price_match = re.search(r"price:\s*(\d+(?:\.\d+)?)", chunk)
         orig_match = re.search(r"originalPrice:\s*(\d+(?:\.\d+)?)", chunk)
         official_url_match = re.search(r"officialUrl:\s*['\"]([^'\"]+)['\"]", chunk)
+        quantity_match = re.search(r"quantity:\s*['\"]([^'\"]+)['\"]", chunk)
 
         name = name_match.group(1) if name_match else prod_id
         brand = brand_match.group(1) if brand_match else ""
@@ -467,6 +490,7 @@ def extract_products_from_ts(file_path: Path) -> List[Dict[str, Any]]:
             "price": baseline_price,
             "originalPrice": baseline_orig,
             "officialUrl": official_url,
+            "quantity": quantity_match.group(1) if quantity_match else "",
             "storeOffers": offers,
         })
 
@@ -929,6 +953,8 @@ def scrape_myntra(
                             "originalPrice": mrp if (mrp and mrp >= discounted) else None,
                             "inStock": in_stock is True,
                             "stockStatus": availability_label(in_stock),
+                            "title": pdp.get("name") or pdp.get("productName"),
+                            "variant": pdp.get("size") or pdp.get("productName"),
                         }, direct_url, None
 
                 if "searchData" in data and isinstance(data["searchData"], dict):
@@ -1078,6 +1104,8 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
                             "originalPrice": orig_price if (orig_price and orig_price >= price) else None,
                             "inStock": in_stock,
                             "stockStatus": stock_status,
+                            "title": item.get("name"),
+                            "variant": item.get("size") or item.get("weight"),
                         }
     return None
 
@@ -1265,6 +1293,7 @@ def main() -> None:
                 scraped_data: Optional[Dict[str, Any]] = None
                 direct_url: Optional[str] = None
                 note: Optional[str] = None
+                variant_mismatch = False
 
                 # Dispatch retailer-specific scraper (browser UA, robots-gated, paced)
                 if store_id in RETAILER_DISPATCH:
@@ -1283,6 +1312,18 @@ def main() -> None:
 
                 # Strict validation: ONLY mark sourceType='live' if a real numeric price > 0 was scraped
                 if scraped_data and scraped_data.get("price") and scraped_data["price"] > 0:
+                    matched_title = scraped_data.get("title")
+                    matched_variant = scraped_data.get("variant") or matched_title
+                    mismatch = variant_mismatch_note(matched_variant, prod.get("quantity"))
+                    if mismatch:
+                        note = mismatch
+                        variant_mismatch = True
+                        scraped_data = None
+                    else:
+                        scraped_data["matchedTitle"] = matched_title
+                        scraped_data["matchedVariant"] = matched_variant
+
+                if scraped_data and scraped_data.get("price") and scraped_data["price"] > 0:
                     total_live_scraped += 1
                     store_stats[store_id]["live_scraped"] += 1
                     final_offer = {
@@ -1292,6 +1333,8 @@ def main() -> None:
                         "originalPrice": scraped_data.get("originalPrice"),
                         "inStock": scraped_data.get("inStock") is True,
                         "stockStatus": scraped_data.get("stockStatus", "Availability unknown"),
+                        "matchedTitle": scraped_data["matchedTitle"],
+                        "matchedVariant": scraped_data["matchedVariant"],
                         "purchaseUrl": direct_url or purchase_url,
                         "resolvedUrl": direct_url,
                         "sourceType": "live",
@@ -1301,7 +1344,7 @@ def main() -> None:
                     logger.info("  ✓ [%s] Live: ₹%s (MRP: ₹%s) | Direct: %s",
                                 store_id, final_offer["price"], final_offer["originalPrice"], (direct_url or purchase_url)[:60])
 
-                elif prev_offer_data and prev_offer_data.get("price") and prev_offer_data["price"] > 0 and prev_offer_data.get("sourceType") == "live":
+                elif not variant_mismatch and prev_offer_data and prev_offer_data.get("price") and prev_offer_data["price"] > 0 and prev_offer_data.get("sourceType") == "live" and prev_offer_data.get("matchedVariant"):
                     total_preserved += 1
                     store_stats[store_id]["preserved_cached"] += 1
                     final_offer = dict(prev_offer_data)
@@ -1351,6 +1394,13 @@ def main() -> None:
                 official_total += 1
                 official_data, official_note = scrape_official_store(client, prod["officialUrl"], pname)
                 if official_data and official_data.get("price") and official_data["price"] > 0:
+                    official_title = official_data.get("title")
+                    official_variant = official_data.get("variant") or official_title
+                    official_mismatch = variant_mismatch_note(official_variant, prod.get("quantity"))
+                    if official_mismatch:
+                        official_note = official_mismatch
+                        official_data = None
+                if official_data and official_data.get("price") and official_data["price"] > 0:
                     official_success += 1
                     official_evidence = {
                         "storeName": f"{pbrand} Official Store",
@@ -1359,6 +1409,8 @@ def main() -> None:
                         "originalPrice": official_data.get("originalPrice"),
                         "inStock": official_data.get("inStock") is True,
                         "stockStatus": official_data.get("stockStatus", "Availability unknown"),
+                        "matchedTitle": official_title,
+                        "matchedVariant": official_variant,
                         "sourceType": "live",
                         "status": "success",
                         "lastChecked": updated_label_ist,
