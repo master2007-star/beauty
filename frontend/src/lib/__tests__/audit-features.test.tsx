@@ -47,11 +47,11 @@ function PriceTrackerHarness() {
   );
 }
 
-function SnapshotOfferHarness() {
+function SnapshotOfferHarness({ productId = 'prod-01' }: { productId?: string }) {
   const { products } = useCatalogue();
-  const offer = products.find(product => product.id === 'prod-01')?.storeOffers
+  const offer = products.find(product => product.id === productId)?.storeOffers
     .find(item => item.storeId === 'google_shopping');
-  return <output data-testid="snapshot-offer">{offer ? `${offer.price}|${offer.originalPrice}|${offer.stockStatus}|${offer.purchaseUrl}` : 'missing'}</output>;
+  return <output data-testid="snapshot-offer">{offer ? `${offer.price}|${offer.originalPrice}|${offer.stockStatus}|${offer.purchaseUrl}|${offer.sourceType}|${offer.verificationStatus}|${offer.matchClassification}|${offer.evidence}` : 'missing'}</output>;
 }
 
 afterEach(() => {
@@ -76,6 +76,45 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
     } as Response);
     render(<AppTestProviders><SnapshotOfferHarness /></AppTestProviders>);
     await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent(`369|1080|In Stock|${directUrl}`));
+  });
+
+  it.each([
+    ['prod-10', 'Sebamed Clear Face Cleansing Foam 150 ml', 'Sebamed Clear Face Cleansing Foam 150 ml', 'https://biddano.com/marketplace/product/37f9c0b4-ddc6-4cad-915d-466dd7d41209', 625.89, 799],
+    ['prod-14', 'MAC Studio Fix Fluid SPF 15 24HR Matte Foundation NW22 30 ml', 'NW22 30 ml', 'https://zoracosmetic.com/product/mac-studio-fix-fluid-spf-15-24hr-matte-foundation-plus-oil-control-30ml/', 3240, 3600],
+  ])('imports fresh %s offer as verified product data', async (productId, title, variant, url, price, mrp) => {
+    const product = PRODUCTS_DATA.find(p => p.id === productId)!;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      updatedAt: new Date().toISOString(),
+      products: { [productId]: { productId, brand: product.brand, productName: product.name, offers: [{
+        storeId: 'google_shopping', storeName: productId === 'prod-10' ? 'Biddano' : 'Zora',
+        price, originalPrice: mrp, inStock: true, sourceType: 'live', status: 'success',
+        matchedTitle: title, matchedVariant: variant, purchaseUrl: url, resolvedUrl: url,
+        lastChecked: '23 Dec 2026, 12:24 AM IST', lastCheckedAt: new Date().toISOString(),
+      }] } },
+    }) as Response);
+    window.history.replaceState({}, '', `/?product=${productId}`);
+    render(<AppTestProviders><SnapshotOfferHarness productId={productId} /></AppTestProviders>);
+    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent(
+      `${price}|${mrp}|In Stock|${url}|verified_live|verified_live|verified_match|product_page`,
+    ));
+  });
+
+  it('keeps cached snapshot offers historical', async () => {
+    const product = PRODUCTS_DATA.find(p => p.id === 'prod-10')!;
+    const url = 'https://biddano.com/marketplace/product/37f9c0b4-ddc6-4cad-915d-466dd7d41209';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      updatedAt: new Date().toISOString(),
+      products: { 'prod-10': { productId: 'prod-10', brand: product.brand, productName: product.name, offers: [{
+        storeId: 'google_shopping', storeName: 'Biddano', price: 625.89, originalPrice: 799, inStock: true,
+        sourceType: 'cached', status: 'success', matchedTitle: 'Sebamed Clear Face Cleansing Foam 150 ml',
+        matchedVariant: '150 ml', purchaseUrl: url, resolvedUrl: url, lastCheckedAt: new Date().toISOString(),
+      }] } },
+    }) as Response);
+    window.history.replaceState({}, '', '/?product=prod-10');
+    render(<AppTestProviders><SnapshotOfferHarness productId="prod-10" /></AppTestProviders>);
+    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent(
+      `${url}|cached|imported_historical|possible_match|undefined`,
+    ));
   });
 
   it('keeps user observations out of verified history claims on LiveRetailerPriceComparison', async () => {

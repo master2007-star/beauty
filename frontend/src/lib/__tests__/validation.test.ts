@@ -8,12 +8,20 @@ import {
   parseValidDate,
   getVerifiedLowestOffer,
   isVerifiedRetailerObservation,
+  isDirectProductUrl,
   sanitizeExternalUrl,
   sanitizePrice,
 } from '../validation';
 import type { RetailerOffer } from '../../types';
 
 describe('validation.ts — Price, Discount, Date & Integrity Guards', () => {
+  it('accepts the Biddano marketplace PDP and Zora product PDP, not search or collection fallbacks', () => {
+    expect(isDirectProductUrl('https://biddano.com/marketplace/product/37f9c0b4-ddc6-4cad-915d-466dd7d41209')).toBe(true);
+    expect(isDirectProductUrl('https://zoracosmetic.com/product/mac-studio-fix-fluid-spf-15-24hr-matte-foundation-plus-oil-control-30ml/')).toBe(true);
+    expect(isDirectProductUrl('https://biddano.com/search?q=sebamed')).toBe(false);
+    expect(isDirectProductUrl('https://biddano.com/collections/skin-care')).toBe(false);
+    expect(isDirectProductUrl('https://biddano.com/')).toBe(false);
+  });
   it('sanitizes valid positive INR prices and rejects NaN, negative, zero, and null values', () => {
     expect(sanitizePrice(465)).toBe(465);
     expect(sanitizePrice('599')).toBe(599);

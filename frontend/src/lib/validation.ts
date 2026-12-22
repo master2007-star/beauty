@@ -296,7 +296,7 @@ export function isDirectProductUrl(url: string | null): boolean {
     };
     const retailer = Object.keys(paths).find(domain => host === domain || host.endsWith('.' + domain));
     if (retailer) return paths[retailer].test(path);
-    return /^\/products?\/[^/]+\/?$/.test(path);
+    return /^\/products?\/[^/]+\/?$/.test(path) || /^\/marketplace\/product\/[^/]+\/?$/.test(path);
   } catch { return false; }
 }
 export function extractGtinFromProduct(product: Product): string | undefined {

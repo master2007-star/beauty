@@ -72,6 +72,7 @@ export function urlMatchesProductBrand(url: string | null | undefined, brand: st
     if (
       parsed.pathname.includes('/search') ||
       parsed.pathname === '/s' ||
+      /^\/marketplace\/product\/[^/]+\/?$/i.test(parsed.pathname) ||
       /^\/(?:dp|gp\/product)\/[A-Z0-9]{10}\b/i.test(parsed.pathname) ||
       /^\/p\/\d+/.test(parsed.pathname)
     ) {
