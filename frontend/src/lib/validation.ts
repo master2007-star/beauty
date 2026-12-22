@@ -300,14 +300,37 @@ export function isDirectProductUrl(url: string | null): boolean {
   } catch { return false; }
 }
 export function extractGtinFromProduct(product: Product): string | undefined {
-  if (product.barcode && /^\d{8,14}$/.test(product.barcode.trim())) {
+  if (product.barcode && isValidGtin(product.barcode.trim())) {
     return product.barcode.trim();
   }
   if (product.officialUrl) {
     const match = product.officialUrl.match(/\b(\d{13}|\d{12}|\d{8})\b/);
-    if (match) return match[1];
+    if (match && isValidGtin(match[1])) return match[1];
   }
   return undefined;
+}
+
+/** Validate supported GTIN lengths and their GS1 modulo-10 check digit. */
+export function isValidGtin(value: string): boolean {
+  if (!/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(value)) return false;
+  const digits = [...value].map(Number);
+  const checkDigit = digits.pop()!;
+  const sum = digits.reverse().reduce((total, digit, index) => total + digit * (index % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === checkDigit;
+}
+
+/** Trim presentation separators, reject other characters, and validate checksum. */
+export function parseGtinInput(raw: string): string | undefined {
+  const value = raw.trim();
+  if (!/^[\d\s-]+$/.test(value)) return undefined;
+  const digits = value.replace(/[\s-]/g, '');
+  return isValidGtin(digits) ? digits : undefined;
+}
+
+/** UPC-A and its EAN-13 representation (one leading zero) identify the same GTIN. */
+export function normalizeGtinForMatch(value: string): string | undefined {
+  if (!isValidGtin(value)) return undefined;
+  return value.padStart(14, '0');
 }
 
 export function isOfferSearchFallback(offer: RetailerOffer): boolean {

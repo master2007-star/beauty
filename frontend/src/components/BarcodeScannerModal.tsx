@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { findProductByBarcode } from '../lib/matching';
-import { formatINR } from '../lib/validation';
+import { parseGtinInput } from '../lib/validation';
 import type { Product } from '../types';
 import { generateProductSlug } from '../utils/slug';
 
@@ -28,6 +28,7 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const scanHandledRef = useRef(false);
+  const cameraGenerationRef = useRef(0);
 
   const [manualCode, setManualCode] = useState('');
   const [scannedCode, setScannedCode] = useState<string | null>(null);
@@ -37,8 +38,10 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
   const [cameraActive, setCameraActive] = useState(false);
   const [isLoadingCamera, setIsLoadingCamera] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [searchName, setSearchName] = useState('');
 
   const stopCamera = () => {
+    cameraGenerationRef.current += 1;
     controlsRef.current?.stop();
     controlsRef.current = null;
     stopMediaTracks(videoRef.current);
@@ -61,12 +64,12 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
   };
 
   const lookupCode = (code: string) => {
-    const cleaned = code.replace(/\D/g, '').trim();
-    if (!cleaned || cleaned.length < 8 || cleaned.length > 14) {
+    const cleaned = parseGtinInput(code);
+    if (!cleaned) {
       setMatchedProduct(null);
       setNotFoundCode(null);
       setScannedCode(null);
-      setValidationError('Enter a valid 8 to 14 digit EAN, UPC, or GTIN barcode.');
+      setValidationError('Enter a valid EAN-8, UPC-A, EAN-13, or GTIN-14 with a correct check digit.');
       return;
     }
 
@@ -91,6 +94,7 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
     }
 
     try {
+      const generation = cameraGenerationRef.current;
       scanHandledRef.current = false;
       setIsLoadingCamera(true);
       const { BrowserMultiFormatOneDReader } = await import('@zxing/browser');
@@ -107,6 +111,11 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
           stopCamera();
         }
       );
+      if (generation !== cameraGenerationRef.current) {
+        controls.stop();
+        stopMediaTracks(videoRef.current);
+        return;
+      }
       controlsRef.current = controls;
     } catch (err) {
       stopCamera();
@@ -206,7 +215,7 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
                 setManualCode(e.target.value);
                 if (validationError) setValidationError(null);
               }}
-              placeholder="e.g. 8906005274105"
+              placeholder="Enter barcode digits"
               className="price-numeric flex-1 rounded-xl border border-olive-200 bg-white px-3.5 py-2.5 text-xs text-olive-950 focus:border-olive-700 focus:outline-none"
             />
             <button
@@ -222,16 +231,6 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
               {validationError}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setManualCode('8906005274105');
-              lookupCode('8906005274105');
-            }}
-            className="text-[11px] font-medium text-terracotta-700 underline underline-offset-2"
-          >
-            Try verified sample GTIN: 8906005274105 (Cetaphil Gentle Skin Cleanser)
-          </button>
         </form>
 
         {/* Result */}
@@ -245,8 +244,9 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
               {matchedProduct.brand} {matchedProduct.name}
             </p>
             <p className="price-numeric mt-0.5 text-xs text-olive-700">
-              {matchedProduct.quantity} · Verified live price {formatINR(matchedProduct.price)}
+              {matchedProduct.quantity} · Catalogue baseline {matchedProduct.price.toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
             </p>
+            <p className="mt-1 text-[11px] text-olive-700">Not a live retailer quote. Check the comparison page for source and freshness details.</p>
             <Link
               to={`/product/${matchedProduct.slug || generateProductSlug(matchedProduct)}`}
               onClick={handleClose}
@@ -266,6 +266,11 @@ function BarcodeScannerModalContent({ onClose }: { onClose: () => void }) {
                 Barcode <span className="price-numeric">{notFoundCode}</span> has no matching
                 verified GTIN in your local IndexedDB catalogue.
               </p>
+              <label className="mt-3 block font-semibold" htmlFor="barcode-search-name">Search the catalogue by product name</label>
+              <div className="mt-1 flex gap-2">
+                <input id="barcode-search-name" value={searchName} onChange={(event) => setSearchName(event.target.value)} placeholder="Brand or product name" className="min-w-0 flex-1 rounded-lg border border-terracotta-300 bg-white px-3 py-2 text-olive-950" />
+                <Link to={`/search?q=${encodeURIComponent(searchName)}`} onClick={handleClose} aria-disabled={!searchName.trim()} className={`rounded-lg bg-olive-800 px-3 py-2 font-semibold text-white ${searchName.trim() ? '' : 'pointer-events-none opacity-50'}`}>Search</Link>
+              </div>
             </div>
           </div>
         )}

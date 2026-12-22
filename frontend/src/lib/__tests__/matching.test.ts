@@ -6,21 +6,36 @@ import {
   findProductByBarcode,
   searchProductsLocal,
 } from '../matching';
+import { isValidGtin, parseGtinInput } from '../validation';
 
 describe('matching.ts — Exact Product Matching Engine', () => {
   const dotAndKeySunscreen = PRODUCTS_DATA.find((p) => p.id === 'prod-01')!;
   const cetaphilCleanser = PRODUCTS_DATA.find((p) => p.id === 'prod-09')!;
 
-  it('matches exact verified GTIN/barcode and rejects non-matching barcodes', () => {
-    const matched = findProductByBarcode(PRODUCTS_DATA, '8906005274105');
-    expect(matched?.id).toBe('prod-09');
+  it('rejects invalid-checksum catalogue barcodes without a false match', () => {
+    const matched = findProductByBarcode(PRODUCTS_DATA, '8906005274106');
+    expect(matched).toBeUndefined();
 
-    const res = evaluateProductMatch(cetaphilCleanser, { barcode: '8906005274105' });
-    expect(res.verdict).toBe('exact_barcode');
-    expect(res.compatible).toBe(true);
+    const res = evaluateProductMatch(cetaphilCleanser, { barcode: '8906005274106' });
+    expect(res.compatible).toBe(false);
 
     const wrong = evaluateProductMatch(cetaphilCleanser, { barcode: '9999999999999' });
     expect(wrong.compatible).toBe(false);
+  });
+
+  it('validates supported GTIN checksums, UPC-A/EAN-13 equivalence, and manual input', () => {
+    expect(isValidGtin('96385074')).toBe(true); // EAN-8
+    expect(isValidGtin('036000291452')).toBe(true); // UPC-A
+    expect(isValidGtin('0036000291452')).toBe(true); // equivalent EAN-13
+    expect(isValidGtin('10012345000017')).toBe(true); // GTIN-14
+    expect(isValidGtin('036000291453')).toBe(false);
+    expect(isValidGtin('1234567890123')).toBe(false);
+    expect(parseGtinInput(' 0360-0029-1452 ')).toBe('036000291452');
+    expect(parseGtinInput('03600029145x')).toBeUndefined();
+    expect(findProductByBarcode(PRODUCTS_DATA, '8906005274104')).toBeUndefined();
+
+    const product = { ...cetaphilCleanser, barcode: '036000291452', officialUrl: undefined };
+    expect(findProductByBarcode([product], '0036000291452')?.id).toBe(product.id);
   });
 
   it('rejects cross-brand mismatches and wrong-brand retailer URLs (Dot & Key vs Hyphen regression)', () => {
@@ -59,7 +74,7 @@ describe('matching.ts — Exact Product Matching Engine', () => {
   });
 
   it('finds products via Fuse.js and barcode search cleanly', () => {
-    expect(searchProductsLocal(PRODUCTS_DATA, '8906005274105')[0]?.id).toBe('prod-09');
+    expect(searchProductsLocal(PRODUCTS_DATA, '8906005274105')[0]?.id).not.toBe('prod-09');
     const niacinamideMatches = searchProductsLocal(PRODUCTS_DATA, 'Minimalist Niacinamide');
     expect(niacinamideMatches[0]?.id).toBe('prod-03');
   });

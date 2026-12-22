@@ -1,7 +1,7 @@
 import { foldProductText } from '../../../worker/src/feedQuality';
 import Fuse from 'fuse.js';
 import type { Product } from '../types';
-import { extractGtinFromProduct, isDirectProductUrl, parseQuantityUnit } from './validation';
+import { extractGtinFromProduct, isDirectProductUrl, normalizeGtinForMatch, parseGtinInput, parseQuantityUnit } from './validation';
 
 export type MatchVerdict =
   | 'exact_barcode'
@@ -385,9 +385,13 @@ export function evaluateProductMatch(
 }
 
 export function findProductByBarcode(products: Product[], rawCode: string): Product | undefined {
-  const cleaned = rawCode.replace(/\D/g, '').trim();
-  if (!cleaned || cleaned.length < 8) return undefined;
-  return products.find((p) => extractGtinFromProduct(p) === cleaned);
+  const cleaned = parseGtinInput(rawCode);
+  const normalized = cleaned && normalizeGtinForMatch(cleaned);
+  if (!normalized) return undefined;
+  return products.find((p) => {
+    const productGtin = extractGtinFromProduct(p);
+    return productGtin !== undefined && normalizeGtinForMatch(productGtin) === normalized;
+  });
 }
 
 function requiredLocalType(query: string): string | null {

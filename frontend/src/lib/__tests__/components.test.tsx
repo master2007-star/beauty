@@ -54,21 +54,20 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
     expect(screen.getByText('Barcode / GTIN')).toBeInTheDocument();
   });
 
-  it('matches known barcode 8906005274105 locally and displays not-found state for unknown codes', () => {
+  it('rejects invalid-checksum catalogue barcode and displays not-found state for valid unknown codes', () => {
     render(
       <Providers>
         <BarcodeScannerModal isOpen={true} onClose={() => {}} />
       </Providers>
     );
 
-    const input = screen.getByPlaceholderText('e.g. 8906005274105');
+    const input = screen.getByPlaceholderText('Enter barcode digits');
     fireEvent.change(input, { target: { value: '8906005274105' } });
     fireEvent.submit(input.closest('form')!);
 
-    expect(screen.getByText(/Matched GTIN/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Cetaphil Gentle Skin Cleanser/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('alert')).toHaveTextContent(/correct check digit/i);
 
-    fireEvent.change(input, { target: { value: '1234567890123' } });
+    fireEvent.change(input, { target: { value: '8906005274106' } });
     fireEvent.submit(input.closest('form')!);
 
     expect(screen.getByText(/Product not found in local catalogue/i)).toBeInTheDocument();

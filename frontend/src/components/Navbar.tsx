@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Heart, Menu, Search, User, X } from 'lucide-react';
+import { Heart, Menu, ScanBarcode, Search, User, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 interface NavbarProps {
@@ -44,6 +44,7 @@ export function Navbar({ wishlistCount, unreadAlertCount, onOpenWishlist, onOpen
       </nav>
       <div className="pw-nav-actions">
         <button className="nav-search" onClick={onOpenSearch} aria-label="Search products"><Search size={18} /><span>search</span></button>
+        <button onClick={onOpenScanner} aria-label="Scan a barcode"><ScanBarcode size={18} /><span>scan</span></button>
         <button onClick={onOpenWishlist} aria-label={`Wishlist, ${wishlistCount} saved`}><Heart size={19} />{wishlistCount > 0 && <small>{wishlistCount}</small>}</button>
         <Link to="/profile" aria-label="Your profile"><User size={19} /></Link>
         <button ref={toggle} aria-label={open ? 'Close menu' : 'Open menu'} aria-controls="site-menu" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={19} /> : <Menu size={20} />}</button>

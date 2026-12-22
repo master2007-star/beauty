@@ -185,12 +185,12 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
         </AppTestProviders>
       );
 
-      const input = screen.getByPlaceholderText('e.g. 8906005274105');
+      const input = screen.getByPlaceholderText('Enter barcode digits');
       fireEvent.change(input, { target: { value: '123' } });
       fireEvent.submit(input.closest('form')!);
 
       expect(
-        screen.getByText(/Enter a valid 8 to 14 digit EAN, UPC, or GTIN barcode/i)
+        screen.getByText(/correct check digit/i)
       ).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /Start Camera Scan/i }));
