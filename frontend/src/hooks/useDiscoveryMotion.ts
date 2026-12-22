@@ -14,7 +14,7 @@ export interface BottlePose {
   gather: number;
   fall: number;
   ripple: number;
-  draw?: () => void;
+  draw?: (progress: number) => void;
 }
 
 export function useDiscoveryMotion(
@@ -40,7 +40,9 @@ export function useDiscoveryMotion(
 
       const timeline = gsap.timeline({
         defaults: { ease: 'sine.inOut' },
-        onUpdate: () => pose.draw?.(),
+        onUpdate(this: gsap.core.Timeline) {
+          pose.draw?.(this.progress());
+        },
         scrollTrigger: {
           trigger: hero,
           start: 'top top',
@@ -65,7 +67,7 @@ export function useDiscoveryMotion(
         .fromTo('.hero-scroll i', { scaleX: 0 }, { scaleX: 1, duration: 1, ease: 'none' }, 0);
 
       ScrollTrigger.refresh();
-      // The lazy WebGL scene can finish after the router has already scrolled to a section.
+      // The scene can finish after the router has already scrolled to a section.
       if (restoreAnchor) {
         anchor.scrollIntoView();
       } else if (shelf && shelfTop !== undefined && shelfTop <= 0) {
@@ -73,7 +75,7 @@ export function useDiscoveryMotion(
       }
       return () => {
         Object.assign(pose, { lift: 0, macro: 0, gather: 0, fall: 0, ripple: 0 });
-        pose.draw?.();
+        pose.draw?.(0);
       };
     }, hero);
     return () => media.revert();

@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { BottlePose } from '../hooks/useDiscoveryMotion';
 import { makeSerumBottle } from './serumBottle';
+import { mountVeluneCanvasFallback } from './veluneCanvasFallback';
 
 export function VeluneBottleScene({ poseRef, onReady }: {
   poseRef: RefObject<BottlePose>;
@@ -20,10 +21,10 @@ export function VeluneBottleScene({ poseRef, onReady }: {
       // Some GPUs can render WebGL2 but reject an antialiased drawing buffer.
       const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
         ?? canvas.getContext('webgl2', { alpha: true, antialias: false });
-      if (!context) return;
+      if (!context) return mountVeluneCanvasFallback(element, pose, onReady);
       renderer = new THREE.WebGLRenderer({ canvas, context });
     } catch {
-      return;
+      return mountVeluneCanvasFallback(element, pose, onReady);
     }
     // Keep the refraction buffer at the same resolution as the antialiased canvas.
     renderer.transmissionResolutionScale = 1;
