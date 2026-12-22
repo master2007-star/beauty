@@ -15,7 +15,9 @@ export function SearchFallback({ query, products, onOpen }: { query: string; pro
   const related = products.filter(p => p.category === category);
   return <div className="pw-empty">
     <h2>No exact match found</h2>
+    <p>We don’t have a confirmed catalogue record for this search yet. Retailer results are not treated as verified product matches.</p>
     <Link className="underline" to={`/search?q=${encodeURIComponent(query)}`} onClick={onOpen}>Search the beauty catalogue</Link>
+    <p><a className="underline" href={`mailto:catalogue@pricewise.in?subject=${encodeURIComponent(`Catalogue request: ${query}`)}&body=${encodeURIComponent(`Please consider adding this beauty product to the catalogue: ${query}`)}`}>Request this product for the catalogue</a> <span>(request only; it won’t be added automatically)</span></p>
     <p>Other products to explore</p>
     <ul>{(related.length ? related : products).slice(0, 4).map(p =>
       <li key={p.id}><Link className="underline" to={`/product/${p.slug || p.id}`} onClick={onOpen}>{p.brand} {p.name}</Link></li>

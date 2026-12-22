@@ -404,6 +404,9 @@ function requiredLocalType(query: string): string | null {
   if (/\b(moisturiser|moisturizer)\b/.test(text)) return 'moisturiser';
   if (/\bserum\b/.test(text)) return 'serum';
   if (/\btoner\b/.test(text)) return 'toner';
+  if (/\b(shampoo|haircare|hair care|conditioner)\b/.test(text)) return 'haircare';
+  if (/\b(bodycare|body care|body wash|body lotion)\b/.test(text)) return 'bodycare';
+  if (/\b(lip care|lip balm|lip mask)\b/.test(text)) return 'lipcare';
   return null;
 }
 
@@ -412,6 +415,9 @@ function productMatchesLocalType(product: Product, type: string): boolean {
   if (type === 'sunscreen') return /\b(sunscreen|spf)\b/.test(text);
   if (type === 'cleanser') return /\b(cleanser|face wash)\b/.test(text);
   if (type === 'moisturiser') return /\b(moisturiser|moisturizer|cream|lotion)\b/.test(text);
+  if (type === 'haircare') return /\b(shampoo|haircare|hair|conditioner)\b/.test(text);
+  if (type === 'bodycare') return /\b(bodycare|body|lotion|wash)\b/.test(text);
+  if (type === 'lipcare') return /\b(lip care|lip balm|lip mask)\b/.test(text);
   return text.includes(type);
 }
 
@@ -434,10 +440,11 @@ export function searchProductsLocal(products: Product[], query: string): Product
   const scopedProducts = requiredType
     ? brandMatches.filter((product) => productMatchesLocalType(product, requiredType))
     : brandMatches;
-  if (requiredType && scopedProducts.length === 0) return [];
+  // Keep fuzzy fallback available when a category word itself is misspelled.
+  const searchableProducts = requiredType && scopedProducts.length ? scopedProducts : brandMatches;
 
   // Priority 2: Fuse.js ranked fuzzy search across combined identity, brand, name, subcategory, actives
-  const searchable = scopedProducts.map((p) => ({
+  const searchable = searchableProducts.map((p) => ({
     product: p,
     barcode: extractGtinFromProduct(p) ?? '',
     fullText: normalizeText([p.brand, p.name, p.subcategory, p.quantity].join(' ')),
@@ -483,7 +490,7 @@ export function searchProductsLocal(products: Product[], query: string): Product
   // Fallback token-intersection ranking for multi-word out-of-order queries
   const tokens = tokenizeSignificant(trimmed);
   if (tokens.length === 0) return [];
-  return scopedProducts
+  return searchableProducts
     .map((p) => {
       const hay = normalizeText(`${p.brand} ${p.name} ${p.subcategory} ${p.keyIngredients.join(' ')}`);
       const matched = tokens.filter((t) => hay.includes(t)).length;

@@ -1,4 +1,5 @@
 import type { Product } from '../types';
+import { DISCOVERY_CATALOGUE } from './discoveryCatalogue';
 
 export const PRODUCTS_DATA: Product[] = [
   // -------------------------------------------------------------
@@ -1153,4 +1154,5 @@ export const PRODUCTS_DATA: Product[] = [
       { storeId: 'purplle', storeName: 'Purplle', price: 429, originalPrice: 499, shippingFee: 49, totalCost: 478, deliveryDays: '3-5 Days', inStock: true, stockStatus: 'In Stock', purchaseUrl: "https://www.purplle.com/search?q=Chemist%20at%20Play%20Exfoliating%202%25%20Lactic%20Acid%20Body%20Wash%20with%20Ceramides", lastUpdated: '1 hour ago' },
     ],
   },
+  ...DISCOVERY_CATALOGUE,
 ];

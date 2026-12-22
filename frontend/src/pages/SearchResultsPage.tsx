@@ -50,7 +50,8 @@ export function SearchResultsPage() {
   const budget = Number(params.get('price') || 0), sort = params.get('sort');
   const rows = pool.filter(p => {
     const best = getVerifiedLowestOffer(p.storeOffers);
-    return (!brand || p.brand === brand) && (!category || p.category === category)
+    return (!brand || p.brand === brand)
+      && (!category || p.subcategory === category || p.category === category)
       && (!retailer || p.storeOffers.some(o => o.storeName === retailer)) && (!budget || Boolean(best && best.price <= budget));
   }).sort((a, b) => {
     const first = getVerifiedLowestOffer(a.storeOffers), second = getVerifiedLowestOffer(b.storeOffers);
@@ -74,7 +75,7 @@ export function SearchResultsPage() {
   const popularSearches = ['sunscreen', 'serum', 'moisturiser', 'face wash'];
   const facets = [
     { key: 'brand', options: pool.map(p => p.brand) },
-    { key: 'category', options: pool.map(p => p.category) },
+    { key: 'category', options: pool.map(p => p.subcategory) },
     { key: 'retailer', options: pool.flatMap(p => p.storeOffers.map(o => o.storeName)) },
   ];
   return <section className="pw-results">
