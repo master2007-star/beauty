@@ -273,7 +273,7 @@ export const ProductDetailPage: React.FC = () => {
               )}
 
               <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
-                {displayPrice > 0 ? `Verified live price${computePricePerUnit(displayPrice, product.quantity)?.formatted ? ` · ${computePricePerUnit(displayPrice, product.quantity)?.formatted}` : ''}` : 'Price not verified yet'}
+                {displayPrice > 0 ? `Verified live price${computePricePerUnit(displayPrice, product.quantity)?.formatted ? ` · ${computePricePerUnit(displayPrice, product.quantity)?.formatted}` : ''}` : 'Catalogue baseline · not a verified live price'}
               </span>
 
               {displayPrice > 0 ? (() => {
@@ -299,7 +299,7 @@ export const ProductDetailPage: React.FC = () => {
                 );
               })() : <>
                 <div className="product-reference-price"><ReferencePrice product={product} /></div>
-                <p className="text-sm leading-6 text-espresso-600">Open a retailer listing below to check the current price and availability.</p>
+                <p className="text-sm leading-6 text-espresso-600">Catalogue baseline/demo pricing only. No current retailer price or stock is confirmed; check a real retailer product link below when available.</p>
               </>}
 
               {/* Action Buttons: Wishlist, Price Alert, Assistant, Share */}
