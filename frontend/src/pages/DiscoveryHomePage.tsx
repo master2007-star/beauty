@@ -30,6 +30,16 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
     <ProductRail id="catalog" title="the shelf edit." label="featured comparisons" products={featured} {...saved} />
     <CategoryGrid />
     <ProductRail id="sunscreen" title="sunscreen, compared." label="daily essentials" products={sunscreen} {...saved} />
+    <section className="pw-section" aria-labelledby="beauty-tools-title">
+      <p className="pw-eyebrow">a little more perspective</p>
+      <h2 id="beauty-tools-title" className="font-editorial text-3xl">tools for your beauty shelf.</h2>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Link className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm hover:bg-rose-50" to="/ingredients">ingredient checker <ArrowUpRight size={14} className="ml-1 inline" /></Link>
+        <Link className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm hover:bg-rose-50" to="/routines">build a routine <ArrowUpRight size={14} className="ml-1 inline" /></Link>
+        <Link className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm hover:bg-rose-50" to="/offers">offers & coupons <ArrowUpRight size={14} className="ml-1 inline" /></Link>
+        <Link className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm hover:bg-rose-50" to="/compare">compare products <ArrowUpRight size={14} className="ml-1 inline" /></Link>
+      </div>
+    </section>
     <BeautyStory />
     <section className="brand-directory pw-section" id="brands"><h2>the brand index.</h2><div>
       {Array.from(new Set(products.map(p => p.brand))).sort().map(brand => <Link key={brand} to={`/search?q=${encodeURIComponent(brand)}`}>{brand}<ArrowUpRight size={15} /></Link>)}

@@ -40,7 +40,7 @@ export function Navbar({ wishlistCount, unreadAlertCount, onOpenWishlist, onOpen
     <header ref={header} className={`pw-navbar ${scrolled ? 'is-scrolled' : ''}`}>
       <Link to="/" className="pw-logo" aria-label="PriceWise home">pricewise</Link>
       <nav className="pw-desktop-nav" aria-label="Main navigation">
-        <Link to="/#catalog">the edit</Link><Link to="/#categories">categories</Link><Link to="/#brands">brands</Link><Link to="/#about">our approach</Link>
+        <Link to="/#catalog">the edit</Link><Link to="/#categories">categories</Link><Link to="/ingredients">ingredients</Link><Link to="/routines">routines</Link><Link to="/offers">offers</Link>
       </nav>
       <div className="pw-nav-actions">
         <button className="nav-search" onClick={onOpenSearch} aria-label="Search products"><Search size={18} /><span>search</span></button>
