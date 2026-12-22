@@ -73,7 +73,7 @@ const RouteLoadingFallback = (
 );
 
 export const AppContent: React.FC = () => {
-  const { products: PRODUCTS_DATA } = useCatalogue();
+  const { products: PRODUCTS_DATA, liveFeedError, isLiveLoaded, liveSnapshotCounts, liveUpdatedLabel } = useCatalogue();
   const { isAuthModalOpen } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -146,6 +146,11 @@ export const AppContent: React.FC = () => {
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenAssistant={() => setIsAssistantOpen(true)}
       />
+      <p role="status" className="mx-auto mt-3 w-full max-w-7xl px-4 text-sm text-amber-900">
+        {liveFeedError ?? (isLiveLoaded
+          ? `${liveSnapshotCounts?.totalOffers ? 'Price feed checked' : 'Price feed empty'}${liveUpdatedLabel ? ` · ${liveUpdatedLabel}` : ''}: ${liveSnapshotCounts?.scrapedSuccessCount ?? 0} scraped-success, ${liveSnapshotCounts?.preservedCount ?? 0} preserved, ${liveSnapshotCounts?.fallbackCount ?? 0} catalogue fallback offers. Retailer entries: ${Object.entries(liveSnapshotCounts?.retailerCounts ?? {}).map(([retailer, count]) => `${retailer} ${count}`).join(', ') || 'none'}.`
+          : 'Checking the price feed… catalogue prices are not verified live prices.')}
+      </p>
       <Suspense fallback={null}>
         <PriceAlertDrawer
           open={isPriceAlertDrawerOpen}

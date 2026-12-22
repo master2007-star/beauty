@@ -29,6 +29,7 @@ import {
 } from '../lib/validation';
 import type { LocalPriceObservation, Product, RetailerOffer } from '../types';
 import { PriceContext } from './priceContextValue';
+import { isFreshSnapshot, livePriceSnapshotUrl, snapshotCounts, snapshotFailureLabel } from './livePriceSnapshot';
 
 function normalizeCatalogProducts(baseProducts: Product[]): Product[] {
   return baseProducts.map((product) => {
@@ -86,24 +87,26 @@ export function PriceProvider({ children }: { children: ReactNode }) {
   const [liveUpdatedLabel, setLiveUpdatedLabel] = useState<string | undefined>(undefined);
   const [isLiveLoaded, setIsLiveLoaded] = useState<boolean>(false);
   const [isSyncingSnapshot, setIsSyncingSnapshot] = useState<boolean>(false);
+  const [liveFeedError, setLiveFeedError] = useState<string | undefined>();
+  const [liveSnapshotCounts, setLiveSnapshotCounts] = useState<ReturnType<typeof snapshotCounts>>();
   const [observationVersion, setObservationVersion] = useState<number>(0);
 
   const syncLocalSnapshot = useCallback(async (): Promise<boolean> => {
     setIsSyncingSnapshot(true);
     try {
       await ensureLocalDatabaseSeeded();
-      const baseUrl = import.meta.env.BASE_URL || '/';
-      const cleanBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-      const url = `${cleanBase}data/live-prices.json?t=${Math.floor(Date.now() / 300000)}`;
+      const url = livePriceSnapshotUrl(import.meta.env.BASE_URL || '/');
 
-      const response = await fetch(url);
-      if (!response.ok) return false;
+      const response = await fetch(url, { cache: 'no-cache' });
+      if (!response.ok) throw new Error('snapshot request failed');
 
       const data = await response.json();
-      if (!data || !data.products || typeof data.products !== 'object') return false;
+      if (!data || !data.products || typeof data.products !== 'object') throw new Error('invalid snapshot');
 
       const parsedSnapshotDate = parseValidDate(data.updatedAt || data.updatedLabel);
       const snapshotIso = parsedSnapshotDate ? parsedSnapshotDate.toISOString() : null;
+      const freshSnapshot = isFreshSnapshot(snapshotIso);
+      setLiveSnapshotCounts(snapshotCounts(data));
       const formattedUpdatedLabel: string | undefined =
         parsedSnapshotDate ? data.updatedLabel || snapshotIso || undefined : undefined;
 
@@ -154,7 +157,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               };
             }
 
-            const isRecorded = (match.sourceType === 'live' || match.sourceType === 'cached')
+            const isRecorded = freshSnapshot && (match.sourceType === 'live' || match.sourceType === 'cached')
               && (!match.status || match.status === 'success') && isDirectProductUrl(rawUrl);
 
             if (!isRecorded) {
@@ -235,13 +238,14 @@ export function PriceProvider({ children }: { children: ReactNode }) {
       }
 
       if (formattedUpdatedLabel) {
-        setLiveUpdatedLabel(formattedUpdatedLabel);
+        setLiveUpdatedLabel(freshSnapshot ? formattedUpdatedLabel : `Stale snapshot · ${formattedUpdatedLabel}`);
       }
+      setLiveFeedError(undefined);
       setIsLiveLoaded(true);
       setObservationVersion((v) => v + 1);
       return true;
     } catch {
-      // Offline / missing snapshot — cleanly stay on validated local catalog
+      setLiveFeedError(snapshotFailureLabel());
       return false;
     } finally {
       setIsSyncingSnapshot(false);
@@ -321,6 +325,8 @@ export function PriceProvider({ children }: { children: ReactNode }) {
         liveUpdatedLabel,
         isLiveLoaded,
         isSyncingSnapshot,
+        liveFeedError,
+        liveSnapshotCounts,
         observationVersion,
         syncLocalSnapshot,
         recordObservation,
