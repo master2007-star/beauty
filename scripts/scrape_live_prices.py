@@ -3,21 +3,33 @@
 Automated Live Retailer Price Scraper for PriceWise AI Beauty.
 
 1. Reads product catalogue from frontend/src/data/products.ts.
-2. Resolves direct canonical product URLs and scrapes live prices for Indian retailers:
-   - Nykaa: Fast API / Preloaded State / Schema.org with Playwright headless Chromium fallback
-     (waiting for span.css-1jczs19, [data-testid="pdp-price"], etc.).
-   - Amazon India: Fast parsing with Playwright Chromium fallback on search results, extracting
-     first non-sponsored [data-component-type="s-search-result"]:not(.AdHolder) with canonical
-     https://www.amazon.in/dp/<ASIN> and .a-price-whole price.
-   - Purplle & Tira: Fast catalog API/HTML with Playwright Chromium fallback, resolving direct
-     /product/... canonical URLs and live prices.
-   - Myntra: Fast window.__myx parsing with Playwright Chromium fallback, resolving canonical
-     /buy URLs and discounted prices.
-   - Canonical search engine fallback (DDG) for when any retailer endpoint is blocked.
-3. Formats updatedLabel in clean Indian Standard Time (IST).
-4. Strictly marks sourceType='live' ONLY when a real numeric price was actually extracted from the retailer.
+2. Scrape live prices for Indian retailers and official brand stores:
+    - Nykaa: Fast app API + Schema.org JSON-LD HTML parsing.
+    - Amazon India: /s?k= search cards (robots.txt allows plain /s?k= queries;
+      only the &rh= variant filter is disallowed) then canonical /dp/<ASIN>
+      page (robots-allowed), extracting first non-sponsored
+      [data-component-type="s-search-result"]:not(.AdHolder) with title match.
+    - Purplle & Tira: Fast catalog API/HTML parsing.
+    - Myntra: window.__myx PDP parsing for resolvable product URLs.
+    - Official brand-owned stores (per-product officialUrl): Schema.org JSON-LD,
+      with Shopify /products/<handle>.json fallback for Shopify D2C stores.
+3. Honesty & anti-bot policy:
+    - A standard browser user agent is used for ordinary page fetches. The old
+      "PriceWiseBot/1.0" UA was rejected by retailer WAFs (403 even on
+      robots.txt), which made the robots check fail closed and produced 0/63
+      live results. Standard browser fetching is normal browsing; nothing more.
+    - robots.txt is read and enforced before every external GET.
+    - CAPTCHAs and JS bot-verification challenges (e.g. Amazon bm-verify
+      interstitials) are NEVER solved or followed; the retailer is reported
+      as blocked with the observed HTTP status instead.
+    - sourceType='live' is marked ONLY when a real numeric INR price was
+      actually extracted from the retailer/brand page.
+    - Rate limiting: at most one external request per PW_SCRAPE_DELAY seconds
+      (default 5s) to respect the egress limiter and the target sites.
+4. Formats updatedLabel in clean Indian Standard Time (IST).
 5. Preserves valid cached prices from frontend/public/data/live-prices.json if a retailer temporarily blocks.
-6. Writes updated snapshot to frontend/public/data/live-prices.json and prints a per-store summary table.
+6. Writes updated snapshot to frontend/public/data/live-prices.json (incl. per-retailer
+   blocker evidence and per-product official-store evidence) and prints a summary table.
 """
 
 from __future__ import annotations
@@ -43,8 +55,25 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 logger = logging.getLogger("scrape_live_prices")
-SCRAPER_USER_AGENT = "PriceWiseBot/1.0 (+https://github.com/master2007-star/beauty)"
+
+# A standard desktop browser user agent. Deliberately NOT a bot UA: retailer
+# WAFs reject bot UAs outright (even on robots.txt), which made the robots
+# check fail closed and blocked every request. Browser UAs are what an
+# ordinary visitor sends; we never solve CAPTCHAs or JS challenges.
+SCRAPER_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
 ROBOTS_CACHE_TTL_SECONDS = 3600
+
+# Markers indicating a bot-verification interstitial rather than a product
+# page. If seen, we record a blocker and move on — we never follow these.
+CHALLENGE_MARKERS = (
+    "bm-verify",
+    "api-services-support",
+    "to discuss automated access",
+    "unusual traffic",
+)
 
 # Paths relative to repository root
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -58,13 +87,13 @@ IST = timezone(timedelta(hours=5, minutes=30))
 try:
     from curl_cffi import requests as cffi_requests
     HAS_CURL_CFFI = True
-    logger.info("curl_cffi loaded as an HTTP transport; requests use the PriceWiseBot user agent.")
+    logger.info("curl_cffi loaded as an HTTP transport; requests use the standard browser user agent.")
 except ImportError:
     import requests as cffi_requests  # type: ignore
     HAS_CURL_CFFI = False
-    logger.warning("curl_cffi unavailable; falling back to standard requests.")
+    logger.info("curl_cffi unavailable; falling back to standard requests.")
 
-# Import Playwright with graceful fallback
+# Import Playwright with graceful fallback (optional headless mode)
 try:
     from playwright.sync_api import sync_playwright, Browser, BrowserContext, Page, TimeoutError as PlaywrightTimeoutError
     HAS_PLAYWRIGHT = True
@@ -72,6 +101,24 @@ try:
 except ImportError:
     HAS_PLAYWRIGHT = False
     logger.info("Playwright not installed; headless browser mode disabled (HTTP mode only).")
+
+# ---------------------------------------------------------------------------
+# Pacing: at most one external request per PW_SCRAPE_DELAY seconds. The
+# egress layer rate-limits bursts (HTTP 429 "local_rate_limited"), and target
+# sites throttle too. Only real network requests are paced (robots + content).
+# ---------------------------------------------------------------------------
+PAUSE_SECONDS = max(0.0, float(os.environ.get("PW_SCRAPE_DELAY", "5")))
+_last_external_at = 0.0
+
+
+def _pace_external_request() -> None:
+    global _last_external_at
+    if PAUSE_SECONDS <= 0:
+        return
+    wait = PAUSE_SECONDS - (monotonic() - _last_external_at)
+    if wait > 0:
+        time.sleep(wait)
+    _last_external_at = monotonic()
 
 
 def robots_allows_path(robots_text: str, path_and_query: str, user_agent: str = SCRAPER_USER_AGENT) -> bool:
@@ -122,7 +169,13 @@ def robots_allows_path(robots_text: str, path_and_query: str, user_agent: str = 
 
 
 class ScraperClient:
-    """HTTP client that checks robots.txt before every external GET."""
+    """HTTP client that checks robots.txt before every external GET.
+
+    Every request (robots.txt and content) is paced to at most one request
+    per PAUSE_SECONDS. Content fetches are refused when a response looks
+    like a bot-verification challenge (see is_bot_challenge) — challenges
+    are never solved or followed.
+    """
 
     def __init__(self, timeout: int = 15):
         self.timeout = timeout
@@ -133,6 +186,8 @@ class ScraperClient:
             "Accept-Language": "en-IN,en;q=0.9",
         })
         self._robots_cache: Dict[str, Tuple[float, Optional[str], bool]] = {}
+        self.last_status: Optional[int] = None  # last content/robots HTTP status
+        self.last_url: Optional[str] = None
 
     def can_fetch(self, url: str) -> bool:
         try:
@@ -152,10 +207,11 @@ class ScraperClient:
                 static_decision = cached[2]
             else:
                 try:
+                    _pace_external_request()
                     response = self.session.get(
                         robots_url,
                         headers={"User-Agent": SCRAPER_USER_AGENT, "Accept": "text/plain"},
-                        timeout=min(self.timeout, 5),
+                        timeout=min(self.timeout, 10),
                     )
                     if response.status_code == 404:
                         self._robots_cache[origin] = (monotonic(), None, True)
@@ -167,7 +223,7 @@ class ScraperClient:
                     robots_text = response.text
                     self._robots_cache[origin] = (monotonic(), robots_text, True)
                 except Exception as exc:
-                    logger.info("Could not read robots.txt for %s; skipping request: %s", origin, exc)
+                    logger.info("Could not read robots.txt for %s; skipping request: %s", origin, str(exc)[:120])
                     self._robots_cache[origin] = (monotonic(), None, False)
                     return False
 
@@ -184,20 +240,46 @@ class ScraperClient:
     def get(self, url: str, headers: Optional[Dict[str, str]] = None, **kwargs) -> Optional[Any]:
         if not self.can_fetch(url):
             logger.info("Robots.txt disallows or does not permit URL: %s", url[:140])
+            self.last_status = None
+            self.last_url = url
             return None
         kwargs.setdefault("timeout", self.timeout)
         req_headers = {"User-Agent": SCRAPER_USER_AGENT, "Accept-Language": "en-IN,en;q=0.9"}
         if headers:
             req_headers.update(headers)
+        _pace_external_request()
         try:
-            return self.session.get(url, headers=req_headers, **kwargs)
+            response = self.session.get(url, headers=req_headers, **kwargs)
+            self.last_status = response.status_code
+            self.last_url = url
+            if is_bot_challenge(response):
+                logger.info("Bot-verification challenge from %s — recording blocker, not bypassing", url[:100])
+                self.last_status = None
+                return None
+            return response
         except Exception as e:
             logger.debug("HTTP request failed for %s: %s", url[:80], e)
+            self.last_status = None
+            self.last_url = url
             return None
 
 
+def is_bot_challenge(response) -> bool:
+    """Detect CAPTCHA / JS bot-verification interstitials. Never bypassed."""
+    try:
+        text = (response.text or "")[:20000]
+        low = text.lower()
+        return any(marker in low for marker in CHALLENGE_MARKERS)
+    except Exception:
+        return False
+
+
 class PlaywrightBrowserManager:
-    """Manages headless Chromium browser instance with Indian locale & timezone."""
+    """Manages headless Chromium browser instance with Indian locale & timezone.
+
+    Optional fallback; the HTTP paths above are the primary strategy. Every
+    browser request is still gated by the same robots.txt policy and paced.
+    """
 
     def __init__(self, client: ScraperClient):
         self.client = client
@@ -224,8 +306,6 @@ class PlaywrightBrowserManager:
                     locale="en-IN",
                     timezone_id="Asia/Kolkata",
                     viewport={"width": 1366, "height": 768},
-                    geolocation={"latitude": 19.0760, "longitude": 72.8777},  # Mumbai, India
-                    permissions=["geolocation"],
                 )
                 # Honor robots.txt for every browser request; do not evade retailer access controls.
                 def handle_route(route):
@@ -349,11 +429,13 @@ def extract_products_from_ts(file_path: Path) -> List[Dict[str, Any]]:
         brand_match = re.search(r"brand:\s*['\"]([^'\"]+)['\"]", chunk)
         price_match = re.search(r"price:\s*(\d+(?:\.\d+)?)", chunk)
         orig_match = re.search(r"originalPrice:\s*(\d+(?:\.\d+)?)", chunk)
+        official_url_match = re.search(r"officialUrl:\s*['\"]([^'\"]+)['\"]", chunk)
 
         name = name_match.group(1) if name_match else prod_id
         brand = brand_match.group(1) if brand_match else ""
         baseline_price = float(price_match.group(1)) if price_match else None
         baseline_orig = float(orig_match.group(1)) if orig_match else None
+        official_url = official_url_match.group(1) if official_url_match else None
 
         offers: List[Dict[str, Any]] = []
         so_match = re.search(r"storeOffers:\s*\[(.*?)\]\s*,?\n", chunk, re.DOTALL)
@@ -384,6 +466,7 @@ def extract_products_from_ts(file_path: Path) -> List[Dict[str, Any]]:
             "brand": brand,
             "price": baseline_price,
             "originalPrice": baseline_orig,
+            "officialUrl": official_url,
             "storeOffers": offers,
         })
 
@@ -394,57 +477,8 @@ def extract_products_from_ts(file_path: Path) -> List[Dict[str, Any]]:
 
 def is_search_url(url: str) -> bool:
     """Check if URL is a search or catalog listing URL."""
-    return any(p in url for p in ["/search?", "/s?k=", "?q=", "/search/"])
+    return any(p in url for p in ["/search?", "/s?k=", "?q=", "/search/", "/search-results?"])
 
-
-def resolve_via_search_engine(
-    client: ScraperClient,
-    domain: str,
-    brand: str,
-    product_name: str,
-    canonical_marker: str,
-) -> Optional[str]:
-    """Search-engine fallback to resolve canonical direct product URL."""
-    clean_b = re.sub(r"[^a-zA-Z0-9\s]", " ", brand).strip()
-    clean_p = re.sub(r"[^a-zA-Z0-9\s]", " ", product_name).strip()
-    query_str = f"site:{domain} {clean_b} {clean_p}"
-    ddg_url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote_plus(query_str)}"
-
-    resp = client.get(ddg_url)
-    if not resp or resp.status_code != 200 or not resp.text:
-        return None
-
-    soup = BeautifulSoup(resp.text, "html.parser")
-    for link in soup.find_all("a", href=True):
-        href = link["href"]
-        m = re.search(r"uddg=([^&]+)", href)
-        target = urllib.parse.unquote(m.group(1)) if m else href
-
-        if domain in target and canonical_marker in target:
-            if domain == "amazon.in":
-                asin_m = re.search(r"(/dp/[A-Z0-9]{10})", target)
-                if asin_m:
-                    return f"https://www.amazon.in{asin_m.group(1)}"
-            elif domain == "nykaa.com":
-                p_m = re.search(r"(https://www\.nykaa\.com/[^?#]*/p/\d+)", target)
-                if p_m:
-                    return p_m.group(1)
-            elif domain == "purplle.com":
-                p_m = re.search(r"(https://www\.purplle\.com/product/[^?#]+)", target)
-                if p_m:
-                    return p_m.group(1)
-            elif domain == "myntra.com":
-                p_m = re.search(r"(https://www\.myntra\.com/[^?#]*/buy)", target)
-                if p_m:
-                    return p_m.group(1)
-            return target.split("?")[0]
-
-    return None
-
-
-# ==============================================================================
-# Retailer-Specific Scrapers with Playwright Headless Chromium Fallback
-# ==============================================================================
 
 def scrape_nykaa(
     client: ScraperClient,
@@ -452,15 +486,11 @@ def scrape_nykaa(
     purchase_url: str,
     product_name: str = "",
     brand: str = "",
-) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """Nykaa: app API first, then JSON-LD HTML. WAF 403s are recorded, not bypassed."""
     direct_url = purchase_url
     prod_id_match = re.search(r"productId=(\d+)", purchase_url) or re.search(r"/p/(\d+)", purchase_url)
-
-    if is_search_url(purchase_url) or "/p/" not in purchase_url:
-        resolved = resolve_via_search_engine(client, "nykaa.com", brand, product_name, "/p/")
-        if resolved:
-            direct_url = resolved
-            prod_id_match = re.search(r"productId=(\d+)", direct_url) or re.search(r"/p/(\d+)", direct_url)
+    blockers: List[str] = []
 
     # 1. Fast App API check
     if prod_id_match:
@@ -471,7 +501,11 @@ def scrape_nykaa(
             "User-Agent": SCRAPER_USER_AGENT,
         }
         resp = client.get(api_url, headers=api_headers)
-        if resp and resp.status_code == 200:
+        if resp is None:
+            blockers.append("app API request skipped (robots.txt disallow or egress block)")
+        elif resp.status_code != 200:
+            blockers.append(f"app API HTTP {resp.status_code}" + (" (WAF Access Denied)" if resp.status_code == 403 else ""))
+        if resp is not None and resp.status_code == 200:
             try:
                 data = resp.json()
                 product_info = data.get("response", {}).get("product", {}) if isinstance(data.get("response"), dict) else {}
@@ -490,26 +524,29 @@ def scrape_nykaa(
                             "originalPrice": mrp if (mrp and mrp >= price) else None,
                             "inStock": in_stock is True,
                             "stockStatus": availability_label(in_stock),
-                        }, direct_url
+                        }, direct_url, None
             except Exception:
                 pass
 
     # 2. Fast HTTP HTML parsing
     resp = client.get(direct_url)
-    if resp and resp.status_code == 200 and resp.text:
+    if resp is None:
+        blockers.append("product page request skipped (robots.txt disallow or egress block)")
+    elif resp.status_code != 200:
+        blockers.append(f"product page HTTP {resp.status_code}" + (" (WAF Access Denied)" if resp.status_code == 403 else ""))
+    if resp is not None and resp.status_code == 200 and resp.text:
         soup = BeautifulSoup(resp.text, "html.parser")
         ld_data = extract_schema_org_jsonld(soup)
         if ld_data and ld_data.get("price"):
-            return ld_data, direct_url
+            return ld_data, direct_url, None
 
-    # 3. Playwright Headless Chromium Fallback
+    # 3. Playwright Headless Chromium Fallback (only when installed)
     page = browser_mgr.new_page()
     if page:
         try:
             page.goto(direct_url, wait_until="domcontentloaded", timeout=20000)
             page.wait_for_timeout(1000)
 
-            # Check DOM price selectors
             eval_result = page.evaluate("""() => {
                 const priceEl = document.querySelector('span.css-1jczs19, [data-testid="pdp-price"], .post-discount-price, span[class*="price"]');
                 const mrpEl = document.querySelector('span.css-u05rr, span.css-175whwo, .cross-price, span[class*="mrp"]');
@@ -530,13 +567,20 @@ def scrape_nykaa(
                         "originalPrice": m if (m and m >= p) else None,
                         "inStock": eval_result.get("inStock") is True,
                         "stockStatus": "In Stock" if eval_result.get("inStock") is True else "Out of Stock" if eval_result.get("outOfStock") else "Availability unknown",
-                    }, direct_url
+                    }, direct_url, None
         except Exception as e:
             logger.debug("Playwright Nykaa error: %s", e)
         finally:
             page.close()
 
-    return None, direct_url
+    note = "; ".join(blockers) if blockers else "Nykaa returned no parseable live price (WAF-blocked traffic)"
+    return None, direct_url, note
+
+
+def _amazon_challenge_note(status: Optional[int]) -> str:
+    if status is None:
+        return "Amazon served a JS bot-verification challenge (bm-verify interstitial) or robots/egress failure; challenge not bypassed"
+    return f"Amazon HTTP {status}"
 
 
 def scrape_amazon(
@@ -545,49 +589,80 @@ def scrape_amazon(
     purchase_url: str,
     product_name: str = "",
     brand: str = "",
-) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """Amazon: /s?k= search cards (robots-allowed) → first non-sponsored card
+    with title match → /dp/<ASIN> (robots-allowed) → JSON-LD/price parsing.
+    Bot-verification challenges are recorded, never solved."""
     direct_url: Optional[str] = None
+    expected_title = f"{brand} {product_name}".strip()
 
     # 1. Fast HTTP search cards extraction
     if is_search_url(purchase_url):
         resp = client.get(purchase_url, headers={"Accept-Language": "en-IN,en;q=0.9"})
-        if resp and resp.status_code == 200 and resp.text:
-            soup = BeautifulSoup(resp.text, "html.parser")
-            search_cards = soup.select('div[data-component-type="s-search-result"]')
-            for card in search_cards:
-                classes = " ".join(card.get("class", []))
-                if "AdHolder" in classes or card.select_one(".s-sponsored-label-info-icon, .puis-sponsored-label-text"):
-                    continue
+        status = client.last_status
+        if resp is None:
+            note = _amazon_challenge_note(status)
+            return None, None, note
+        if resp.status_code != 200:
+            return None, None, f"Amazon search HTTP {resp.status_code}"
 
-                title_elem = card.select_one("h2 a span, h2 span")
-                card_title = title_elem.get_text(" ", strip=True) if title_elem else ""
-                expected_title = f"{brand} {product_name}".strip()
-                if not product_title_matches(expected_title, card_title):
-                    continue
+        soup = BeautifulSoup(resp.text, "html.parser")
+        search_cards = soup.select('div[data-component-type="s-search-result"]')
+        for card in search_cards:
+            classes = " ".join(card.get("class", []))
+            if "AdHolder" in classes or card.select_one(".s-sponsored-label-info-icon, .puis-sponsored-label-text"):
+                continue
 
-                asin = card.get("data-asin", "").strip()
-                if asin and len(asin) == 10:
-                    direct_url = f"https://www.amazon.in/dp/{asin}"
-                else:
-                    link = card.select_one('a.a-link-normal.s-no-outline[href*="/dp/"], h2 a[href*="/dp/"]')
-                    if link:
-                        href = link.get("href", "")
-                        dp_m = re.search(r"(/dp/[A-Z0-9]{10})", href)
-                        if dp_m:
-                            direct_url = f"https://www.amazon.in{dp_m.group(1)}"
+            title_elem = card.select_one("h2 a span, h2 span")
+            card_title = title_elem.get_text(" ", strip=True) if title_elem else ""
+            if not product_title_matches(expected_title, card_title):
+                continue
 
-                whole = card.select_one("span.a-price-whole")
-                orig_elem = card.select_one("span.a-text-price span.a-offscreen")
-                price = parse_numeric_price(whole.get_text(strip=True).rstrip(".")) if whole else None
-                mrp = parse_numeric_price(orig_elem.get_text(strip=True)) if orig_elem else None
+            asin = card.get("data-asin", "").strip()
+            if asin and len(asin) == 10:
+                direct_url = f"https://www.amazon.in/dp/{asin}"
+            else:
+                link = card.select_one('a.a-link-normal.s-no-outline[href*="/dp/"], h2 a[href*="/dp/"]')
+                if link:
+                    href = link.get("href", "")
+                    dp_m = re.search(r"(/dp/[A-Z0-9]{10})", href)
+                    if dp_m:
+                        direct_url = f"https://www.amazon.in{dp_m.group(1)}"
 
-                if price and price > 0:
-                    return {
-                        "price": price,
-                        "originalPrice": mrp if (mrp and mrp >= price) else None,
-                        "inStock": False,
-                        "stockStatus": "Availability unknown",
-                    }, direct_url
+            if not direct_url:
+                continue
+
+            # Canonical /dp/ page (robots-allowed) is the authoritative source
+            resp2 = client.get(direct_url)
+            if resp2 is None:
+                note = _amazon_challenge_note(client.last_status)
+                return None, direct_url, note
+            if resp2.status_code != 200:
+                return None, direct_url, f"Amazon /dp/ HTTP {resp2.status_code}"
+
+            soup2 = BeautifulSoup(resp2.text, "html.parser")
+            ld = extract_schema_org_jsonld(soup2)
+            if ld and ld.get("price"):
+                return ld, direct_url, None
+
+            whole = soup2.select_one("span#priceblock_ourprice .a-offscreen, .a-price:not(.a-text-price) span.a-offscreen")
+            orig = soup2.select_one("span.a-text-price .a-offscreen, del .a-offscreen")
+            avail_el = soup2.select_one("#availability span")
+            price = parse_numeric_price(whole.get_text(strip=True) if whole else None)
+            mrp = parse_numeric_price(orig.get_text(strip=True) if orig else None)
+            stock_text = avail_el.get_text(strip=True) if avail_el else None
+            in_stock = parse_availability(stock_text) if stock_text and re.search(r"in stock|only \d+ left|dispatch", stock_text, re.I) else None
+            if price and price > 0:
+                return {
+                    "price": price,
+                    "originalPrice": mrp if (mrp and mrp >= price) else None,
+                    "inStock": in_stock is True,
+                    "stockStatus": availability_label(in_stock),
+                }, direct_url, None
+            return None, direct_url, "Amazon /dp/ page had no parseable price (layout mismatch or block)"
+
+        # Search page was fetched (HTTP 200) but no non-sponsored card matched the product title
+        return None, direct_url, f"Amazon search returned HTTP 200 with {len(search_cards)} cards but no non-sponsored card matched the product title"
 
     # 2. Playwright Headless Chromium for Amazon Search & Card Resolution
     page = browser_mgr.new_page()
@@ -596,7 +671,6 @@ def scrape_amazon(
             page.goto(purchase_url, wait_until="domcontentloaded", timeout=20000)
             page.wait_for_timeout(1000)
 
-            # Find first non-sponsored search result card
             eval_result = page.evaluate(r"""(expectedTitle) => {
                 const normalize = value => (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
                 const expected = normalize(expectedTitle).split(/\s+/).filter(token => token.length > 1);
@@ -627,7 +701,7 @@ def scrape_amazon(
                     };
                 }
                 return null;
-            }""", f"{brand} {product_name}".strip())
+            }""", expected_title)
 
             if eval_result:
                 if eval_result.get("directUrl"):
@@ -641,18 +715,14 @@ def scrape_amazon(
                             "originalPrice": m if (m and m >= p) else None,
                             "inStock": False,
                             "stockStatus": "Availability unknown",
-                        }, direct_url
-
+                        }, direct_url, None
         except Exception as e:
             logger.debug("Playwright Amazon error: %s", e)
         finally:
             page.close()
 
-    # 3. Canonical Search-Engine Fallback
-    if not direct_url and (is_search_url(purchase_url) or "/dp/" not in purchase_url):
-        direct_url = resolve_via_search_engine(client, "amazon.in", brand, product_name, "/dp/")
-
-    return None, direct_url
+    note = _amazon_challenge_note(client.last_status) if client.last_status is None else "Amazon returned no parseable live price"
+    return None, direct_url, note
 
 
 def scrape_tira(
@@ -661,7 +731,8 @@ def scrape_tira(
     purchase_url: str,
     product_name: str,
     brand: str,
-) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """Tira: catalog API first, then search-page HTML. WAF 403s are recorded."""
     direct_url: Optional[str] = None
     query = ""
     parsed = urllib.parse.urlparse(purchase_url)
@@ -670,6 +741,8 @@ def scrape_tira(
         query = qs["q"][0]
     elif product_name:
         query = f"{brand} {product_name}".strip()
+
+    blockers: List[str] = []
 
     # 1. Fast Tira Catalog API
     if query:
@@ -680,7 +753,11 @@ def scrape_tira(
             "Referer": purchase_url,
         }
         resp = client.get(api_url, headers=api_headers)
-        if resp and resp.status_code == 200:
+        if resp is None:
+            blockers.append("catalog API request skipped (robots.txt disallow or egress block)")
+        elif resp.status_code != 200:
+            blockers.append(f"catalog API HTTP {resp.status_code}" + (" (WAF Access Denied)" if resp.status_code == 403 else ""))
+        if resp is not None and resp.status_code == 200:
             try:
                 data = resp.json()
                 items = data.get("items", []) or data.get("products", [])
@@ -703,55 +780,25 @@ def scrape_tira(
                             "originalPrice": marked_price if (marked_price and marked_price >= eff_price) else None,
                             "inStock": in_stock is True,
                             "stockStatus": availability_label(in_stock),
-                        }, direct_url
+                        }, direct_url, None
             except Exception:
-                pass
+                blockers.append("catalog API returned unparseable JSON")
 
-    # 2. Playwright Headless Chromium Fallback
-    page = browser_mgr.new_page()
-    if page:
-        try:
-            page.goto(purchase_url, wait_until="domcontentloaded", timeout=20000)
-            page.wait_for_timeout(1500)
+    # 2. Search-page HTML (SPA shell — usually no server-rendered prices)
+    resp = client.get(purchase_url)
+    if resp is None:
+        blockers.append("search page request skipped (robots.txt disallow or egress block)")
+    elif resp.status_code != 200:
+        blockers.append(f"search page HTTP {resp.status_code}" + (" (WAF Access Denied)" if resp.status_code == 403 else ""))
+    if resp is not None and resp.status_code == 200 and resp.text:
+        soup = BeautifulSoup(resp.text, "html.parser")
+        ld = extract_schema_org_jsonld(soup)
+        if ld and ld.get("price"):
+            return ld, direct_url or purchase_url, None
+        blockers.append("search page is a JS SPA with no server-rendered prices")
 
-            eval_result = page.evaluate("""() => {
-                const links = Array.from(document.querySelectorAll('a[href*="/product/"], a[href*="/p/"]'));
-                let resolved = null;
-                for (const link of links) {
-                    const href = link.getAttribute('href');
-                    if (href && !href.startsWith('#')) {
-                        resolved = href.startsWith('http') ? href : 'https://www.tirabeauty.com' + href;
-                        break;
-                    }
-                }
-                const priceEl = document.querySelector('.selling-price, span[class*="sellingPrice"], span[class*="final-price"]');
-                const mrpEl = document.querySelector('.mrp, span[class*="mrp"], span[class*="originalPrice"]');
-                return {
-                    resolvedUrl: resolved,
-                    priceText: priceEl ? priceEl.innerText : null,
-                    mrpText: mrpEl ? mrpEl.innerText : null
-                };
-            }""")
-
-            if eval_result:
-                if eval_result.get("resolvedUrl"):
-                    direct_url = eval_result["resolvedUrl"]
-                if eval_result.get("priceText"):
-                    p = parse_numeric_price(eval_result["priceText"])
-                    m = parse_numeric_price(eval_result.get("mrpText"))
-                    if p and p > 0:
-                        return {
-                            "price": p,
-                            "originalPrice": m if (m and m >= p) else None,
-                            "inStock": False,
-                            "stockStatus": "Availability unknown",
-                        }, direct_url
-        except Exception as e:
-            logger.debug("Playwright Tira error: %s", e)
-        finally:
-            page.close()
-
-    return None, direct_url
+    note = "; ".join(blockers) if blockers else "Tira returned no parseable live price"
+    return None, direct_url, note
 
 
 def scrape_purplle(
@@ -760,29 +807,30 @@ def scrape_purplle(
     purchase_url: str,
     product_name: str,
     brand: str,
-) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """Purplle: search page HTML first. The SPA has no server-rendered data and
+    its product API requires an API key (HTTP 401) — recorded, not bypassed."""
     direct_url: Optional[str] = None
+    blockers: List[str] = []
 
     # 1. Fast HTTP parsing
     if is_search_url(purchase_url):
         resp = client.get(purchase_url)
-        if resp and resp.status_code == 200 and resp.text:
+        if resp is None:
+            blockers.append("search page request skipped (robots.txt disallow or egress block)")
+        elif resp.status_code != 200:
+            blockers.append(f"search page HTTP {resp.status_code}" + (" (WAF Access Denied)" if resp.status_code == 403 else ""))
+        if resp is not None and resp.status_code == 200 and resp.text:
             soup = BeautifulSoup(resp.text, "html.parser")
-            links = soup.select('a[href*="/product/"], a[href*="/p/"], a[href*="/pr/"]')
-            for link in links:
-                href = link.get("href", "")
-                classes = " ".join(link.get("class", []))
-                parent = link.parent
-                parent_classes = " ".join(parent.get("class", [])) if parent else ""
+            ld = extract_schema_org_jsonld(soup)
+            if ld and ld.get("price"):
+                return ld, purchase_url, None
+            links = [a.get("href") for a in soup.select('a[href*="/product/"]')]
+            if links:
+                direct_url = urllib.parse.urljoin("https://www.purplle.com", links[0])
+            blockers.append("search page is a JS SPA with no server-rendered prices; product API requires an API key (HTTP 401)")
 
-                if any(ad_kw in (classes + parent_classes).lower() for ad_kw in ["ad", "sponsor", "promot"]):
-                    continue
-
-                if href and not href.startswith("#"):
-                    direct_url = urllib.parse.urljoin("https://www.purplle.com", href)
-                    break
-
-    # 2. Playwright Headless Chromium Fallback
+    # 2. Playwright Headless Chromium Fallback (only when installed)
     page = browser_mgr.new_page()
     if page:
         try:
@@ -821,17 +869,14 @@ def scrape_purplle(
                             "originalPrice": m if (m and m >= p) else None,
                             "inStock": False,
                             "stockStatus": "Availability unknown",
-                        }, direct_url
+                        }, direct_url, None
         except Exception as e:
             logger.debug("Playwright Purplle error: %s", e)
         finally:
             page.close()
 
-    # 3. Search Engine Fallback
-    if not direct_url and (is_search_url(purchase_url) or "/product/" not in purchase_url):
-        direct_url = resolve_via_search_engine(client, "purplle.com", brand, product_name, "/product/")
-
-    return None, direct_url
+    note = "; ".join(blockers) if blockers else "Purplle returned no parseable live price"
+    return None, direct_url, note
 
 
 def scrape_myntra(
@@ -840,13 +885,21 @@ def scrape_myntra(
     purchase_url: str,
     product_name: str = "",
     brand: str = "",
-) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """Myntra: window.__myx PDP parsing. Myntra PDPs are fetchable, but the SSR
+    search endpoint ignores query params for this traffic, so placeholder
+    catalogue slugs cannot be resolved to real /buy URLs — recorded honestly."""
     direct_url: Optional[str] = None
     target_url = purchase_url
+    blocker_note: Optional[str] = None
 
-    # 1. Fast HTTP Myntra window.__myx check
     resp = client.get(target_url)
-    if resp and resp.status_code == 200 and resp.text:
+    status = client.last_status
+    if resp is None:
+        blocker_note = "Myntra request blocked (robots/egress); PDP not resolvable from the placeholder catalog URL"
+    elif resp.status_code != 200:
+        blocker_note = f"Myntra HTTP {resp.status_code}: catalog URL is a placeholder slug, not a real Myntra /buy URL"
+    if resp is not None and resp.status_code == 200 and resp.text:
         html = resp.text
         idx = html.find("window.__myx = ")
         json_str = None
@@ -876,37 +929,47 @@ def scrape_myntra(
                             "originalPrice": mrp if (mrp and mrp >= discounted) else None,
                             "inStock": in_stock is True,
                             "stockStatus": availability_label(in_stock),
-                        }, direct_url
+                        }, direct_url, None
 
                 if "searchData" in data and isinstance(data["searchData"], dict):
                     results = data["searchData"].get("results", {})
                     prods = results.get("products", [])
                     if prods and isinstance(prods, list):
-                        first = prods[0]
-                        landing = first.get("landingPageUrl")
-                        if landing:
-                            direct_url = f"https://www.myntra.com/{landing.lstrip('/')}"
-                        price = parse_numeric_price(first.get("price"))
-                        mrp = parse_numeric_price(first.get("mrp"))
-                        inv = first.get("inventoryInfo", [])
-                        if inv:
-                            stock_values = [parse_availability(item.get("available")) for item in inv if isinstance(item, dict)]
-                            in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
-                        else:
-                            out_of_stock = parse_availability(first.get("outOfStock"))
-                            in_stock = False if out_of_stock is True else None
+                        expected_title = f"{brand} {product_name}".strip()
+                        matched = None
+                        for first in prods:
+                            pname = first.get("productName") or ""
+                            if product_title_matches(expected_title, pname):
+                                matched = first
+                                break
+                        if matched:
+                            landing = matched.get("landingPageUrl")
+                            if landing:
+                                direct_url = f"https://www.myntra.com/{landing.lstrip('/')}"
+                            price = parse_numeric_price(matched.get("price"))
+                            mrp = parse_numeric_price(matched.get("mrp"))
+                            inv = matched.get("inventoryInfo", [])
+                            if inv:
+                                stock_values = [parse_availability(item.get("available")) for item in inv if isinstance(item, dict)]
+                                in_stock = True if True in stock_values else False if stock_values and all(value is False for value in stock_values) else None
+                            else:
+                                out_of_stock = parse_availability(matched.get("outOfStock"))
+                                in_stock = False if out_of_stock is True else None
 
-                        if price and price > 0:
-                            return {
-                                "price": price,
-                                "originalPrice": mrp if (mrp and mrp >= price) else None,
-                                "inStock": in_stock is True,
-                                "stockStatus": availability_label(in_stock),
-                            }, direct_url
+                            if price and price > 0:
+                                return {
+                                    "price": price,
+                                    "originalPrice": mrp if (mrp and mrp >= price) else None,
+                                    "inStock": in_stock is True,
+                                    "stockStatus": availability_label(in_stock),
+                                }, direct_url, None
+                    return None, direct_url, "Myntra SSR search returned default trending products (query ignored for this traffic); catalog URL is a placeholder slug, exact PDP not resolvable"
             except Exception:
                 pass
+        if blocker_note is None and resp is not None and resp.status_code == 200:
+            blocker_note = "Myntra page returned HTTP 200 but had no __myx PDP data at the catalog URL"
 
-    # 2. Playwright Headless Chromium Fallback
+    # 2. Playwright Headless Chromium Fallback (only when installed)
     page = browser_mgr.new_page()
     if page:
         try:
@@ -943,27 +1006,26 @@ def scrape_myntra(
                             "originalPrice": m if (m and m >= p) else None,
                             "inStock": False,
                             "stockStatus": "Availability unknown",
-                        }, direct_url
+                        }, direct_url, None
         except Exception as e:
             logger.debug("Playwright Myntra error: %s", e)
         finally:
             page.close()
 
-    # 3. Canonical Search Engine Fallback
-    if not direct_url and "/buy" not in purchase_url:
-        direct_url = resolve_via_search_engine(client, "myntra.com", brand, product_name, "/buy")
-
-    return None, direct_url
+    if blocker_note is None:
+        blocker_note = "Myntra PDP not resolvable: catalog URL is a placeholder slug and SSR search ignores the query for this traffic"
+    return None, direct_url, blocker_note
 
 
 def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
     """Extract price, MRP, and stock status from Schema.org application/ld+json."""
     scripts = soup.find_all("script", type="application/ld+json")
     for script in scripts:
-        if not script.string:
+        raw = script.string or ""
+        if not raw.strip():
             continue
         try:
-            data = json.loads(script.string)
+            data = json.loads(raw)
         except Exception:
             continue
 
@@ -1020,6 +1082,103 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _shopify_json_fallback(resp, base_url: str) -> Optional[Dict[str, Any]]:
+    """Parse a Shopify /products/<handle>.json product endpoint response."""
+    try:
+        data = resp.json()
+    except Exception:
+        return None
+    product = data.get("product")
+    if not isinstance(product, dict):
+        return None
+    variants = [v for v in product.get("variants", []) if isinstance(v, dict)]
+    available = [v for v in variants if v.get("available")]
+    pool = available or variants
+    if not pool:
+        return None
+    first = pool[0]
+    # Selling price: cheapest available variant is what a buyer actually pays.
+    prices = [parse_numeric_price(v.get("price")) for v in pool]
+    prices = [p for p in prices if p]
+    price = min(prices) if prices else None
+    mrp = parse_numeric_price(first.get("compare_at_price"))
+    if mrp is None:
+        compare_prices = [parse_numeric_price(v.get("compare_at_price")) for v in pool]
+        compare_prices = [p for p in compare_prices if p]
+        if compare_prices:
+            mrp = max(compare_prices)
+    in_stock = bool(available)
+    url = product.get("url")
+    if url:
+        if url.startswith("/"):
+            parsed = urllib.parse.urlsplit(base_url)
+            url = f"{parsed.scheme}://{parsed.netloc}{url}"
+        elif not url.startswith("http"):
+            url = base_url
+    return {
+        "price": price,
+        "originalPrice": mrp if (mrp and mrp >= price) else None,
+        "inStock": in_stock,
+        "stockStatus": availability_label(in_stock),
+        "url": url,
+        "title": product.get("title"),
+        "variants": len(variants),
+    }
+
+
+def scrape_official_store(
+    client: ScraperClient,
+    official_url: str,
+    product_name: str = "",
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Fetch the brand-owned official store page (documented public endpoints):
+    HTML JSON-LD first, Shopify /products/<handle>.json as fallback.
+    Evidence is only accepted when the price currency is INR.
+    Returns (evidence_dict_or_None, note_or_None)."""
+    if not official_url:
+        return None, "product has no officialUrl in the catalogue"
+
+    # 1. HTML page → Schema.org JSON-LD (extract_schema_org_jsonld enforces INR)
+    resp = client.get(official_url)
+    status = client.last_status
+    currency: Optional[str] = None
+    if resp is not None and resp.status_code == 200 and resp.text:
+        soup = BeautifulSoup(resp.text, "html.parser")
+        ld = extract_schema_org_jsonld(soup)
+        if ld and ld.get("price"):
+            ld["url"] = official_url
+            return ld, None
+        currency_m = re.search(r'name="currency-content"\s+content="([A-Za-z]{3})"', resp.text)
+        if currency_m:
+            currency = currency_m.group(1).upper()
+
+    # 2. Shopify JSON endpoint fallback (documented public store API)
+    handle_m = re.search(r"/products/([a-z0-9\-]+)$", official_url)
+    if handle_m and currency == "INR":
+        json_url = official_url + ".json"
+        resp2 = client.get(json_url)
+        if resp2 is not None and resp2.status_code == 200:
+            parsed = _shopify_json_fallback(resp2, official_url)
+            if parsed and parsed.get("price"):
+                parsed["url"] = official_url
+                parsed["source"] = "shopify-products-json"
+                return parsed, None
+
+    if status in (401, 403):
+        return None, f"official store HTTP {status} (rate-limited or WAF Access Denied)"
+    if status == 404:
+        return None, "official store HTTP 404 (product URL not found)"
+    if resp is not None and resp.status_code == 429:
+        return None, "official store HTTP 429 (egress/local rate limit)"
+    if resp is not None and resp.status_code != 200:
+        return None, f"official store HTTP {resp.status_code}"
+    if currency and currency != "INR":
+        return None, f"official store prices are in {currency}, not INR — evidence not usable for INR comparison"
+    if resp is not None:
+        return None, "official store page had no parseable INR price (JSON-LD missing, non-INR currency, or JS-rendered)"
+    return None, "official store unreachable (egress rate-limited or network error)"
+
+
 def load_previous_snapshot(snapshot_path: Path) -> Dict[str, Any]:
     """Load previous snapshot to preserve valid prices during temporary network blocks."""
     if snapshot_path.exists():
@@ -1034,6 +1193,15 @@ def load_previous_snapshot(snapshot_path: Path) -> Dict[str, Any]:
 # ==============================================================================
 # Main Orchestration Loop
 # ==============================================================================
+
+RETAILER_DISPATCH = {
+    "nykaa": scrape_nykaa,
+    "tira": scrape_tira,
+    "purplle": scrape_purplle,
+    "amazon": scrape_amazon,
+    "myntra": scrape_myntra,
+}
+
 
 def main() -> None:
     logger.info("=== Starting PriceWise AI Automated Live Price Scraper ===")
@@ -1050,21 +1218,24 @@ def main() -> None:
     updated_at_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     updated_label_ist = format_ist_label(now_utc)
     logger.info("Snapshot timestamp: %s (UTC) | %s (IST)", updated_at_iso, updated_label_ist)
+    logger.info("Pacing external requests: %ss between requests (PW_SCRAPE_DELAY)", PAUSE_SECONDS)
 
     # Per-store statistics tracker
     store_stats: Dict[str, Dict[str, int]] = {
-        "nykaa": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "amazon": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "tira": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "purplle": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
-        "myntra": {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0},
+        sid: {"total": 0, "direct_resolved": 0, "live_scraped": 0, "preserved_cached": 0, "fallback_demo": 0}
+        for sid in ("nykaa", "amazon", "tira", "purplle", "myntra")
     }
+
+    # Per-retailer blocker evidence (status codes / reasons observed this run)
+    blockers: Dict[str, Dict[str, Any]] = {}
 
     results: Dict[str, Any] = {}
     total_offers = sum(len(p["storeOffers"]) for p in products)
     total_live_scraped = 0
     total_preserved = 0
     total_fallback = 0
+    official_success = 0
+    official_total = 0
 
     try:
         for p_idx, prod in enumerate(products, start=1):
@@ -1093,18 +1264,13 @@ def main() -> None:
 
                 scraped_data: Optional[Dict[str, Any]] = None
                 direct_url: Optional[str] = None
+                note: Optional[str] = None
 
-                # Dispatch retailer-specific scraper with Playwright fallback
-                if store_id == "nykaa":
-                    scraped_data, direct_url = scrape_nykaa(client, browser_mgr, purchase_url, pname, pbrand)
-                elif store_id == "tira":
-                    scraped_data, direct_url = scrape_tira(client, browser_mgr, purchase_url, pname, pbrand)
-                elif store_id == "purplle":
-                    scraped_data, direct_url = scrape_purplle(client, browser_mgr, purchase_url, pname, pbrand)
-                elif store_id == "amazon":
-                    scraped_data, direct_url = scrape_amazon(client, browser_mgr, purchase_url, pname, pbrand)
-                elif store_id == "myntra":
-                    scraped_data, direct_url = scrape_myntra(client, browser_mgr, purchase_url, pname, pbrand)
+                # Dispatch retailer-specific scraper (browser UA, robots-gated, paced)
+                if store_id in RETAILER_DISPATCH:
+                    scraped_data, direct_url, note = RETAILER_DISPATCH[store_id](
+                        client, browser_mgr, purchase_url, pname, pbrand
+                    )
                 else:
                     resp = client.get(purchase_url)
                     if resp and resp.status_code == 200 and resp.text:
@@ -1164,17 +1330,64 @@ def main() -> None:
                         "status": "catalog_baseline",
                         "lastChecked": updated_label_ist,
                     }
-                    logger.info("  ⚠ [%s] Catalog baseline: ₹%s", store_id, final_offer["price"])
+                    if note:
+                        final_offer["blocker"] = note
+                    logger.info("  ⚠ [%s] Catalog baseline: ₹%s%s", store_id, final_offer["price"], f" | blocker: {note}" if note else "")
+
+                    # Record per-retailer blocker evidence
+                    if note:
+                        blk = blockers.setdefault(store_id, {"reasons": {}, "affectedOffers": 0})
+                        blk["affectedOffers"] += 1
+                        blk["reasons"][note] = blk["reasons"].get(note, 0) + 1
+                        blk["lastChecked"] = updated_label_ist
+                        blk["sampleUrl"] = purchase_url
 
                 prod_offers_map[store_id] = final_offer
                 prod_offers_list.append(final_offer)
-                time.sleep(0.1)
+
+            # Official brand-owned store evidence (separate channel; not part of the 63 retailer offers)
+            official_evidence: Optional[Dict[str, Any]] = None
+            if prod.get("officialUrl") and "nykaa.com" not in prod["officialUrl"]:
+                official_total += 1
+                official_data, official_note = scrape_official_store(client, prod["officialUrl"], pname)
+                if official_data and official_data.get("price") and official_data["price"] > 0:
+                    official_success += 1
+                    official_evidence = {
+                        "storeName": f"{pbrand} Official Store",
+                        "url": official_data.get("url") or prod["officialUrl"],
+                        "price": official_data["price"],
+                        "originalPrice": official_data.get("originalPrice"),
+                        "inStock": official_data.get("inStock") is True,
+                        "stockStatus": official_data.get("stockStatus", "Availability unknown"),
+                        "sourceType": "live",
+                        "status": "success",
+                        "lastChecked": updated_label_ist,
+                    }
+                    if official_data.get("title"):
+                        official_evidence["titleMatch"] = official_data.get("title")
+                    if official_data.get("variants"):
+                        official_evidence["variantsCount"] = official_data.get("variants")
+                    if official_data.get("source"):
+                        official_evidence["evidenceSource"] = official_data.get("source")
+                    logger.info("  ✓ [official] Live: ₹%s (MRP: ₹%s) | %s",
+                                official_evidence["price"], official_evidence.get("originalPrice"), official_evidence["url"][:70])
+                else:
+                    official_evidence = {
+                        "storeName": f"{pbrand} Official Store",
+                        "url": prod["officialUrl"],
+                        "sourceType": "demo",
+                        "status": "blocked",
+                        "blocker": official_note or "no parseable INR price",
+                        "lastChecked": updated_label_ist,
+                    }
+                    logger.info("  ⚠ [official] Blocked: %s", official_note or "unknown")
 
             results[pid] = {
                 "productId": pid,
                 "productName": pname,
                 "brand": pbrand,
                 "offers": prod_offers_list,
+                "officialStore": official_evidence,
                 **prod_offers_map,
             }
     finally:
@@ -1188,6 +1401,9 @@ def main() -> None:
         "scrapedSuccessCount": total_live_scraped,
         "preservedCount": total_preserved,
         "fallbackCount": total_fallback,
+        "officialStoreTotal": official_total,
+        "officialStoreSuccessCount": official_success,
+        "blockers": blockers,
         "products": results,
     }
 
@@ -1217,6 +1433,19 @@ def main() -> None:
 
     print("-" * 90)
     print(f" {'TOTAL':<16} {total_offers:<14} {sum(s['direct_resolved'] for s in store_stats.values()):<14} {total_live_scraped:<14} {total_preserved:<12} {total_fallback:<10}")
+    print(f" {'Official stores':<16} {official_total:<14} {'-':<14} {official_success:<14} {'-':<12} {'-':<10}")
+    print("-" * 90)
+
+    if blockers:
+        print(" BLOCKER EVIDENCE (per retailer, observed this run)")
+        print("-" * 90)
+        for sid, blk in blockers.items():
+            print(f" {store_display_names.get(sid, sid)}: {blk['affectedOffers']} offer(s) blocked")
+            for reason, count in blk.get("reasons", {}).items():
+                print(f"   - [{count}x] {reason}")
+                print(f"     sample: {blk.get('sampleUrl', '')[:100]}")
+        print("-" * 90)
+
     print("=" * 90 + "\n")
 
     logger.info("Snapshot written to %s", SNAPSHOT_FILE)

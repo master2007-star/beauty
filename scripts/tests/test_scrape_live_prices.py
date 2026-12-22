@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -6,6 +7,8 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Unit tests must not wait on the production request pacing (5s/request).
+os.environ["PW_SCRAPE_DELAY"] = "0"
 from scrape_live_prices import (  # noqa: E402
     ScraperClient,
     availability_label,
