@@ -396,6 +396,32 @@ class TestShopifyExactVariant(unittest.TestCase):
         self.assertIsNone(evidence)
         self.assertIn("catalogue has no quantity", note)
 
+    def test_variant_evidence_binds_price_mrp_stock_and_url_to_one_exact_variant(self):
+        variants = [
+            {"id": 10, "title": "30 ml", "price": "300", "compare_at_price": "500", "available": True},
+            {"id": 11, "title": "50 ml", "price": "450", "compare_at_price": "700", "available": False},
+            {"id": 12, "title": "50 ml x 2", "price": "800", "compare_at_price": "1200", "available": True},
+        ]
+        evidence, note = self._shopify(variants, "50 ml")
+        self.assertIsNone(note)
+        self.assertEqual(
+            (evidence["variant"], evidence["price"], evidence["originalPrice"], evidence["inStock"]),
+            ("50 ml", 450.0, 700.0, False),
+        )
+        self.assertIn("variant=11", evidence["url"])
+
+
+class TestVariantDiscoveryGate(unittest.TestCase):
+    def test_size_omission_is_only_discovery_compatible(self):
+        from scrape_live_prices import variant_text_does_not_conflict, exact_variant_text
+        self.assertTrue(variant_text_does_not_conflict("Aqualogica Radiance+ Dewy Sunscreen", "50 g"))
+        self.assertFalse(exact_variant_text("Aqualogica Radiance+ Dewy Sunscreen", "50 g"))
+
+    def test_explicit_wrong_size_and_multipack_are_rejected(self):
+        from scrape_live_prices import variant_text_does_not_conflict
+        self.assertFalse(variant_text_does_not_conflict("Sunscreen 80 g", "50 g"))
+        self.assertFalse(variant_text_does_not_conflict("Sunscreen 50 g pack of 2", "50 g"))
+
 
 class TestVariantEvidenceBlockers(unittest.TestCase):
     """Test that variant mismatch notes propagate correctly."""

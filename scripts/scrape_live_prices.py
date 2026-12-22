@@ -435,6 +435,24 @@ def exact_variant_text(value: Any, quantity: Any) -> bool:
     return len(found) == 1 and normalized_variant(text) == normalized_variant(quantity)
 
 
+def variant_text_does_not_conflict(value: Any, quantity: Any) -> bool:
+    """Allow size-omitting discovery titles, but reject explicit wrong sizes/bundles.
+
+    This is only a discovery gate: an accepted offer still needs exact size
+    evidence from the retailer PDP before it can be returned as live.
+    """
+    text = str(value or "")
+    if re.search(
+        r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+\s*(?:gm|g|ml)\s*[*x×]\s*\d+",
+        text,
+        re.I,
+    ):
+        return False
+    found = normalized_variant(text)
+    expected = normalized_variant(quantity)
+    return found is None or expected is None or found == expected
+
+
 def extract_page_mrp(soup: BeautifulSoup, selling_price: Optional[float]) -> Optional[float]:
     """Extract an explicit original/list price attached to a product offer.
 
@@ -536,7 +554,7 @@ def scrape_google_shopping(
             reject("malformed shopping result")
         elif not product_title_matches(expected, str(item.get("title", "")), 0.8):
             reject("shopping title mismatch")
-        elif not exact_variant_text(item.get("title"), product.get("quantity")):
+        elif not variant_text_does_not_conflict(item.get("title"), product.get("quantity")):
             reject(variant_mismatch_note(item.get("title"), product.get("quantity")) or "shopping variant mismatch")
         elif not (item.get("product_id") or item.get("immersive_product_page_token")):
             reject("shopping result lacks Google product identifier")
@@ -569,7 +587,7 @@ def scrape_google_shopping(
                 if (
                     not title or not direct_url.startswith("https://") or not price
                     or not product_title_matches(expected, title, 0.8)
-                    or not exact_variant_text(title, product.get("quantity"))
+                    or not variant_text_does_not_conflict(title, product.get("quantity"))
                     or re.search(
                         r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+\s*(?:gm|g|ml)\s*[*x×]\s*\d+",
                         direct_url,
@@ -633,16 +651,18 @@ def scrape_google_shopping(
                     r"(?<!\d)\d+(?:\.\d+)?\s*(?:kg|g|gm|grams?|ml|l|lit(?:re|er)s?)\b",
                     page_title,
                     re.I,
-                ) and not exact_variant_text(page_title, product.get("quantity")):
+                    ) and not exact_variant_text(page_title, product.get("quantity")):
                     reject(f"retailer PDP title has non-exact size ({page_title})")
                     continue
                 pdp_price = (page_evidence or {}).get("price") or price
                 pdp_mrp = (page_evidence or {}).get("originalPrice") or extract_page_mrp(soup, pdp_price)
                 pdp_stock = (page_evidence or {}).get("inStock")
                 pdp_stock_status = (page_evidence or {}).get("stockStatus")
+                variant_evidence = None
+                variant_url = None
                 if not page_title:
                     reject("retailer PDP has no parseable product title")
-                if not pdp_mrp:
+                if not exact_variant_text(page_variant, product.get("quantity")) or not pdp_mrp or pdp_stock is None:
                     # Shopify's documented public product JSON is a read-only PDP data source.
                     parsed_url = urllib.parse.urlsplit(final_url)
                     handle = re.search(r"/products/([a-zA-Z0-9-]+)", parsed_url.path)
@@ -669,11 +689,28 @@ def scrape_google_shopping(
                                         continue
                                     candidate_mrp = parse_numeric_price(variant_row.get("compare_at_price"))
                                     candidate_price = parse_numeric_price(variant_row.get("price"))
-                                    if candidate_price == pdp_price and candidate_mrp and candidate_mrp >= pdp_price:
-                                        pdp_mrp = candidate_mrp
+                                    if candidate_price and candidate_mrp and candidate_mrp >= candidate_price:
+                                        variant_evidence = {
+                                            "price": candidate_price,
+                                            "originalPrice": candidate_mrp,
+                                            "inStock": variant_row.get("available") is True,
+                                            "stockStatus": availability_label(variant_row.get("available") is True),
+                                            "variant": variant_text,
+                                        }
+                                        variant_url = (
+                                            f"{final_url}{'&' if '?' in final_url else '?'}variant="
+                                            f"{urllib.parse.quote(str(variant_row['id']))}"
+                                            if variant_row.get("id") else final_url
+                                        )
                                         break
                             except (TypeError, ValueError):
                                 reject("Shopify product JSON was not parseable")
+                if variant_evidence:
+                    page_variant = variant_evidence["variant"]
+                    pdp_price = variant_evidence["price"]
+                    pdp_mrp = variant_evidence["originalPrice"]
+                    pdp_stock = variant_evidence["inStock"]
+                    pdp_stock_status = variant_evidence["stockStatus"]
                 if pdp_stock is None:
                     pdp_stock = extract_page_stock(soup)
                     pdp_stock_status = availability_label(pdp_stock)
@@ -689,7 +726,7 @@ def scrape_google_shopping(
                     ),
                     "stockStatus": pdp_stock_status if pdp_stock is not None else availability_label(in_stock),
                     "title": page_title or title,
-                    "variant": (page_evidence or {}).get("variant") or title,
+                    "variant": page_variant,
                     "seller": store.get("name"),
                 }
                 if not evidence["originalPrice"]:
@@ -701,7 +738,7 @@ def scrape_google_shopping(
                 if not exact_variant_text(evidence["variant"], product.get("quantity")):
                     reject("final matched variant is not exact")
                     continue
-                return evidence, final_url, None
+                return evidence, variant_url or final_url, None
         except Exception as exc:
             reject(f"candidate processing error: {type(exc).__name__}")
             continue
