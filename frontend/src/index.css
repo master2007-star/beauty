@@ -54,55 +54,24 @@ em { font-family: var(--accent); font-weight: 400; }
   overflow: clip;
   --ink: #322922;
   --velune-serif: "Bodoni Moda", Didot, Georgia, serif;
-  background: #faf8f4;
+  background: #fcfbf8;
   color: var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
   .discovery-home :is(.pw-section, .pw-edit):focus-within > * { opacity: 1 !important; transform: none !important; }
 }
-.velune-stage, .velune-shade, .velune-art, .velune-three-scene {
+.velune-stage, .velune-three-scene {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 .velune-stage {
   background:
-    radial-gradient(ellipse at 43% 22%, #fffefa 0%, #fffefa00 66%),
-    radial-gradient(ellipse at 89% 76%, #eadbd4ab, transparent 57%),
-    linear-gradient(128deg, #fcfbf8 23%, #f4efe8 69%, #e9dfd7 100%);
-}
-.velune-shade {
-  overflow: hidden;
-}
-.velune-shade::before {
-  content: "";
-  position: absolute;
-  inset: -8%;
-  background: linear-gradient(137deg,
-    transparent 45%, #a78e741b 58%, #a78e7400 63%,
-    #a78e741e 69%, #a78e7400 75%, #a78e7414 81%, transparent 92%);
-  mask-image: linear-gradient(102deg, transparent 31%, #000 94%);
-  filter: blur(clamp(9px, 1.45vw, 22px));
-}
-.velune-shade::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: .18;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.89' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' opacity='.32' filter='url(%23n)'/%3E%3C/svg%3E");
+    radial-gradient(ellipse at 43% 22%, #fff 0%, transparent 70%),
+    radial-gradient(ellipse at 71% 79%, #eae2d9 0%, transparent 62%),
+    #fcfbf8;
 }
 .velune-three-scene canvas { display: block; width: 100%; height: 100%; }
-.velune-poster {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  height: 100%;
-  width: auto;
-  max-width: none;
-  transform: translateX(-50%);
-}
-.velune-art:has([data-ready]) .velune-poster { visibility: hidden; }
 .pw-hero h1 {
   position: absolute;
   inset: max(75px, 12%) var(--gutter) auto;
@@ -123,7 +92,6 @@ em { font-family: var(--accent); font-weight: 400; }
   font-weight: 600;
 }
 .hero-scroll { visibility: hidden; }
-.pw-hero:has([data-ready]) .hero-scroll { visibility: visible; }
 .hero-scroll i {
   display: block;
   width: 100%;
@@ -141,6 +109,7 @@ em { font-family: var(--accent); font-weight: 400; }
   background-clip: text;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .pw-hero:has([data-ready]) .hero-scroll { visibility: visible; }
   .pw-hero:has([data-ready]) .animated-shiny-text {
     color: color-mix(in srgb, var(--ink) 85%, transparent);
     animation: shiny-text 2s .45s ease-out both;

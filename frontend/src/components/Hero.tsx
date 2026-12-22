@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type RefObject } from 'react';
+import { lazy, Suspense, useState, type RefObject } from 'react';
 import { ArrowDown, ArrowRight, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BottlePose } from '../hooks/useDiscoveryMotion';
@@ -15,30 +15,12 @@ interface HeroProps {
 }
 
 export function Hero({ poseRef, onSceneReady }: HeroProps) {
-  const [showScene, setShowScene] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia?.('(prefers-reduced-motion: no-preference)');
-    if (!media) return;
-    const update = () => setShowScene(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  const poster = `${import.meta.env.BASE_URL}images/first-light`;
-
   return (
     <section className="pw-hero" aria-labelledby="hero-title">
       <div className="velune-stage" aria-hidden="true">
-        <div className="velune-shade" />
-        <div className="velune-art">
-          <picture>
-            <source media="(min-aspect-ratio: 1/1)" srcSet={`${poster}-landscape.webp`} width="1264" height="1215" />
-            <img className="velune-poster" src={`${poster}-portrait.webp`} width="506" height="1096" alt="" />
-          </picture>
-          {showScene && <Suspense fallback={null}>
-            <VeluneBottleScene poseRef={poseRef} onReady={onSceneReady} />
-          </Suspense>}
-        </div>
+        <Suspense fallback={null}>
+          <VeluneBottleScene poseRef={poseRef} onReady={onSceneReady} />
+        </Suspense>
       </div>
       <h1 id="hero-title">Beauty, priced<br />drop by drop.</h1>
       <div className="hero-controls">

@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 
-export function lathe(profile: [number, number][], segments: number) {
+function lathe(profile: [number, number][], segments: number) {
   return new THREE.LatheGeometry(profile.map(([radius, y]) => new THREE.Vector2(radius, y)), segments);
 }
 
 function makeLabel(renderer: THREE.WebGLRenderer) {
   const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 896;
+  canvas.width = 2048;
+  canvas.height = 2048;
   const ink = canvas.getContext('2d')!;
+  ink.scale(canvas.width / 768, canvas.height / 896);
   ink.translate(384, 0);
 
   // A die-cut, warm porcelain stock with two foil rules and a small drop hallmark.
@@ -59,7 +60,7 @@ function makeLabel(renderer: THREE.WebGLRenderer) {
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return texture;
 }
 
@@ -78,25 +79,28 @@ export function makeSerumBottle(renderer: THREE.WebGLRenderer) {
     [.269, 1.37], [.3, 1.26], [.36, 1.17], [.49, 1.1], [.65, 1.02],
     [.75, .93], [.79, .81], [.80, .67], [.80, -1.71], [.78, -1.79],
     [.69, -1.86], [0, -1.86],
-  ], 96);
+  ], 192);
   bottle.add(new THREE.Mesh(glass, new THREE.MeshPhysicalMaterial({
-    color: 0xf2e9de, roughness: .17, transmission: .88, thickness: .21,
-    ior: 1.48, attenuationColor: 0xdcb485, attenuationDistance: .65,
-    specularIntensity: .76, clearcoat: .38, clearcoatRoughness: .14,
+    color: 0xfffbf4, roughness: .075, transmission: 1, thickness: .15,
+    ior: 1.49, attenuationColor: 0xe5c59b, attenuationDistance: 1.1,
+    premultipliedAlpha: true,
   })));
 
-  // The curved meniscus catches light through the clear shoulder above the fill.
+  // Keep the serum volume in the opaque pass so the glass can refract its meniscus.
   bottle.add(new THREE.Mesh(lathe([
     [0, -1.85], [.66, -1.85], [.75, -1.79], [.793, -1.68],
     [.793, .51], [.79, .565], [.772, .576], [.742, .539], [.68, .517], [0, .513],
-  ], 80), new THREE.MeshPhysicalMaterial({
-    color: 0xc58948, roughness: .25, clearcoat: .85, clearcoatRoughness: .13,
+  ], 160), new THREE.MeshPhysicalMaterial({
+    color: 0xad672d, roughness: .33, clearcoat: .42, clearcoatRoughness: .22,
   })));
 
   const labelTexture = makeLabel(renderer);
+  // The sticker sits outside the glass and should not appear in its refraction buffer.
   const label = new THREE.Mesh(
-    new THREE.CylinderGeometry(.896, .896, 1.59, 72, 1, true, -.82, 1.64),
-    new THREE.MeshBasicMaterial({ map: labelTexture, alphaTest: .45, toneMapped: false }),
+    new THREE.CylinderGeometry(.896, .896, 1.59, 128, 1, true, -.82, 1.64),
+    new THREE.MeshStandardMaterial({
+      map: labelTexture, transparent: true, alphaTest: .5, alphaToCoverage: true, roughness: .86,
+    }),
   );
   label.position.y = -.68;
   bottle.add(label);
@@ -105,8 +109,8 @@ export function makeSerumBottle(renderer: THREE.WebGLRenderer) {
     [.345, 1.44], [.39, 1.44], [.433, 1.48], [.449, 1.526], [.449, 1.591],
     [.411, 1.616], [.37, 1.616], [.37, 1.66], [.35, 1.679], [.286, 1.679],
     [.269, 1.655], [.269, 1.54],
-  ], 72), polishedBrass));
-  const opening = new THREE.Mesh(new THREE.CircleGeometry(.27, 48), new THREE.MeshBasicMaterial({ color: 0x362821 }));
+  ], 128), polishedBrass));
+  const opening = new THREE.Mesh(new THREE.CircleGeometry(.27, 96), new THREE.MeshBasicMaterial({ color: 0x362821 }));
   opening.rotation.x = -Math.PI / 2;
   opening.position.y = 1.46;
   bottle.add(opening);
@@ -115,10 +119,10 @@ export function makeSerumBottle(renderer: THREE.WebGLRenderer) {
     [0, -.457], [.459, -.457], [.505, -.443], [.531, -.414], [.531, -.34],
     [.505, -.311], [.497, -.265], [.492, .29], [.501, .343],
     [.523, .368], [.523, .414], [.488, .448], [.4, .454], [0, .454],
-  ], 80), brass));
+  ], 160), brass));
 
   // Rounded vertical flutes share a single draw call. The bright turned rings frame them.
-  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014, .014, .617, 8), brass, 88);
+  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014, .014, .617, 16), brass, 88);
   const rib = new THREE.Object3D();
   for (let i = 0; i < ribs.count; i += 1) {
     const angle = (i / ribs.count) * Math.PI * 2;
@@ -128,31 +132,34 @@ export function makeSerumBottle(renderer: THREE.WebGLRenderer) {
   }
   dropper.add(ribs);
   for (const [y, radius] of [[-.401, .526], [-.345, .523], [.379, .521], [.424, .501]]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, .012, 8, 72), polishedBrass);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, .012, 12, 128), polishedBrass);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = y;
     dropper.add(ring);
   }
 
-  dropper.add(new THREE.Mesh(lathe([
-    [0, .416], [.352, .416], [.418, .445], [.444, .475], [.443, .517], [.41, .543],
-    [.395, .57], [.401, .66], [.429, .8], [.449, .98], [.446, 1.17],
-    [.41, 1.35], [.35, 1.5], [.265, 1.61], [.16, 1.674], [.07, 1.702], [0, 1.709],
-  ], 72), new THREE.MeshPhysicalMaterial({
-    color: 0x302c28, roughness: .42, sheen: .27, sheenColor: 0x8c7e6b,
-    sheenRoughness: .58, clearcoat: .2, clearcoatRoughness: .46,
+  const bulbProfile = new THREE.Path();
+  bulbProfile.moveTo(0, .416);
+  bulbProfile.lineTo(.352, .416);
+  bulbProfile.bezierCurveTo(.48, .424, .471, .521, .411, .547);
+  bulbProfile.bezierCurveTo(.36, .572, .418, .707, .442, .882);
+  bulbProfile.bezierCurveTo(.502, 1.327, .303, 1.709, 0, 1.709);
+  dropper.add(new THREE.Mesh(new THREE.LatheGeometry(bulbProfile.getPoints(20), 160), new THREE.MeshPhysicalMaterial({
+    color: 0x282421, roughness: .48, sheen: .32, sheenColor: 0x87796c,
+    sheenRoughness: .65, clearcoat: .12, clearcoatRoughness: .44,
   })));
 
   dropper.add(new THREE.Mesh(lathe([
     [.01, -3.4], [.013, -3.48], [.022, -3.48], [.026, -3.4],
     [.065, -3.10], [.10, -2.5], [.118, -1.5], [.125, -.4],
-  ], 48), new THREE.MeshPhysicalMaterial({
-    color: 0xf5ece1, roughness: .1, transmission: .88, thickness: .09, ior: 1.46, clearcoat: .55,
+  ], 128), new THREE.MeshPhysicalMaterial({
+    color: 0xfff9ef, roughness: .065, transmission: 1, thickness: .035, ior: 1.46,
+    premultipliedAlpha: true,
   })));
   dropper.add(new THREE.Mesh(lathe([
     [0, -3.46], [.015, -3.46], [.024, -3.35], [.046, -3.08], [.069, -2.7], [.076, -2.32],
     [.072, -2.25], [0, -2.28],
-  ], 32), new THREE.MeshPhysicalMaterial({ color: 0xd39a55, roughness: .23, clearcoat: .85 })));
+  ], 96), new THREE.MeshPhysicalMaterial({ color: 0xb77936, roughness: .24, clearcoat: .65 })));
 
   return { bottle, dropper, labelTexture };
 }

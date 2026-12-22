@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { BottlePose } from '../hooks/useDiscoveryMotion';
-import { lathe, makeSerumBottle } from './serumBottle';
+import { makeSerumBottle } from './serumBottle';
 
 export function VeluneBottleScene({ poseRef, onReady }: {
   poseRef: RefObject<BottlePose>;
@@ -24,19 +24,19 @@ export function VeluneBottleScene({ poseRef, onReady }: {
     } catch {
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
-    renderer.transmissionResolutionScale = .5;
+    // Keep the refraction buffer at the same resolution as the antialiased canvas.
+    renderer.transmissionResolutionScale = 1;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = .98;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     element.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     // Alternating softboxes and dark flags define the edges of the glass and metal.
     const studio = new THREE.Scene();
-    studio.background = new THREE.Color(0x897e71);
+    studio.background = new THREE.Color(0x77716b);
     const panelGeometry = new THREE.PlaneGeometry(1, 1);
-    const softbox = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.9, 3.65, 3.2), side: THREE.DoubleSide });
+    const softbox = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.1, 2.95, 2.75), side: THREE.DoubleSide });
     const flag = new THREE.MeshBasicMaterial({ color: 0x221f1e, side: THREE.DoubleSide });
     const panels = [
       [-4, 2, 4, 2.3, 11], [-4.5, 1, 1.7, .8, 9], [4, 1, -.7, 1.25, 9],
@@ -49,24 +49,24 @@ export function VeluneBottleScene({ poseRef, onReady }: {
       panel.lookAt(0, 0, 0);
       studio.add(panel);
     }
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(studio);
-    scene.environment = environment.texture;
-    scene.environmentIntensity = .96;
-    pmrem.dispose();
-    panelGeometry.dispose();
-    softbox.dispose();
-    flag.dispose();
+    const makeEnvironment = () => {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const environment = pmrem.fromScene(studio);
+      pmrem.dispose();
+      scene.environment = environment.texture;
+      return environment;
+    };
+    let environment = makeEnvironment();
 
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
-    scene.add(new THREE.HemisphereLight(0xfffaf3, 0xc7b6a2, 0.5));
-    const key = new THREE.DirectionalLight(0xfffaf2, 1.8);
+    scene.add(new THREE.HemisphereLight(0xfffcf6, 0xc7b6a2, .56));
+    const key = new THREE.DirectionalLight(0xfffaf2, 1.35);
     key.position.set(-5.5, 7, 4.5);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffe8cf, 1.6);
+    const rim = new THREE.DirectionalLight(0xffeedb, 1.1);
     rim.position.set(5, 3.5, -4);
     scene.add(rim);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.36);
+    const fill = new THREE.DirectionalLight(0xffffff, .32);
     fill.position.set(-3, 1, 6);
     scene.add(fill);
 
@@ -76,8 +76,8 @@ export function VeluneBottleScene({ poseRef, onReady }: {
     shadowCanvas.width = shadowCanvas.height = 128;
     const shadowContext = shadowCanvas.getContext('2d')!;
     const gradient = shadowContext.createRadialGradient(64, 64, 3, 64, 64, 64);
-    gradient.addColorStop(0, 'rgba(70, 51, 37, .45)');
-    gradient.addColorStop(.38, 'rgba(85, 65, 47, .25)');
+    gradient.addColorStop(0, 'rgba(70, 51, 37, .36)');
+    gradient.addColorStop(.38, 'rgba(85, 65, 47, .19)');
     gradient.addColorStop(1, 'rgba(96, 76, 62, 0)');
     shadowContext.fillStyle = gradient;
     shadowContext.fillRect(0, 0, 128, 128);
@@ -100,17 +100,22 @@ export function VeluneBottleScene({ poseRef, onReady }: {
     const tipOffset = -3.48;
     const surfaceY = -2.14;
     const dropRadius = .25;
+    const dropProfile = new THREE.Path();
+    dropProfile.moveTo(0, -1);
+    dropProfile.bezierCurveTo(.62, -1, 1.02, -.66, 1, -.25);
+    dropProfile.bezierCurveTo(.99, .14, .74, .48, .39, .76);
+    dropProfile.bezierCurveTo(.23, .89, .09, .98, 0, 1);
     const drop = new THREE.Mesh(
-      lathe([[0, -1], [.48, -.89], [.82, -.65], [1, -.30], [.96, .04], [.74, .41], [.38, .75], [.11, .96], [0, 1.06]], 48),
+      new THREE.LatheGeometry(dropProfile.getPoints(24), 160),
       new THREE.MeshPhysicalMaterial({
-        color: 0xd99246, roughness: .09, transmission: .38, thickness: .25, ior: 1.42,
-        clearcoat: 1, transparent: true,
+        color: 0xf1c68c, roughness: .065, transmission: .92, thickness: 1.5, ior: 1.44,
+        attenuationColor: 0xc98135, attenuationDistance: .54, premultipliedAlpha: true,
       }),
     );
     world.add(drop);
 
     const pool = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 48, 24),
+      new THREE.SphereGeometry(1, 96, 48),
       new THREE.MeshPhysicalMaterial({
         color: 0xb98553, roughness: .18, clearcoat: 1, clearcoatRoughness: .10,
         transparent: true, depthWrite: false,
@@ -148,10 +153,9 @@ export function VeluneBottleScene({ poseRef, onReady }: {
       const stretch = smoothstep(gather, .6, 1) * (1 - smoothstep(fall, 0, .35));
       const spread = smoothstep(ripple, 0, .36);
       const size = dropRadius * gather;
-      const dropHeight = size * (1 + stretch * .54 + fall * .18) * (1 - spread * .77);
+      const dropHeight = size * (1 + stretch * .54 + fall * .18) * (1 - spread);
       drop.position.y = lerp(tip - dropHeight, surfaceY + dropHeight, fall);
       drop.visible = gather > .001 && spread < 1;
-      drop.material.opacity = 1 - spread;
       drop.scale.set(size * (1 - stretch * .2 + spread * .75), dropHeight, size * (1 - stretch * .2 + spread * .75));
       pool.visible = ripple > 0;
       pool.scale.set(.18 + spread * .62, .07 - spread * .046, .18 + spread * .62);
@@ -193,6 +197,8 @@ export function VeluneBottleScene({ poseRef, onReady }: {
       onReady(false);
     };
     const restored = () => {
+      environment.dispose();
+      environment = makeEnvironment();
       contextLost = false;
       draw();
     };
@@ -201,6 +207,8 @@ export function VeluneBottleScene({ poseRef, onReady }: {
     const resize = () => {
       const width = Math.max(1, element.clientWidth);
       const height = Math.max(1, element.clientHeight);
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
@@ -208,10 +216,12 @@ export function VeluneBottleScene({ poseRef, onReady }: {
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
+    window.addEventListener('resize', resize);
     resize();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
       delete element.dataset.ready;
@@ -228,6 +238,9 @@ export function VeluneBottleScene({ poseRef, onReady }: {
       labelTexture.dispose();
       shadowTexture.dispose();
       environment.dispose();
+      panelGeometry.dispose();
+      softbox.dispose();
+      flag.dispose();
       renderer.dispose();
       canvas.remove();
     };
