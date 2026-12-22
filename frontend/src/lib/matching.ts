@@ -416,7 +416,10 @@ function productMatchesLocalType(product: Product, type: string): boolean {
 }
 
 export function searchProductsLocal(products: Product[], query: string): Product[] {
-  const trimmed = normalizeText(query);
+  const trimmed = normalizeText(query)
+    .replace(/\bsunblock\b|\bsun protection\b/g, 'sunscreen')
+    .replace(/\bface wash\b/g, 'cleanser')
+    .replace(/\bmoisturizer\b/g, 'moisturiser');
   if (!trimmed) return products;
 
   // Priority 1: Exact barcode lookup if numeric 8-14 digits
@@ -462,7 +465,20 @@ export function searchProductsLocal(products: Product[], query: string): Product
   });
 
   const fuseHits = fuse.search(trimmed).map((r) => r.item.product);
-  if (fuseHits.length > 0) return fuseHits;
+  if (fuseHits.length > 0) {
+    const queryTokens = tokenizeSignificant(trimmed);
+    return fuseHits.sort((a, b) => {
+      const score = (p: Product) => {
+        const name = normalizeText(p.name), brand = normalizeText(p.brand);
+        const exactName = name.includes(trimmed) ? 4 : 0;
+        const brandHit = brand && trimmed.includes(brand) ? 3 : 0;
+        const categoryHit = requiredType && productMatchesLocalType(p, requiredType) ? 2 : 0;
+        const ingredientHits = queryTokens.filter(t => p.keyIngredients.some(i => normalizeText(i).includes(t))).length;
+        return exactName + brandHit + categoryHit + ingredientHits * 0.1;
+      };
+      return score(b) - score(a);
+    });
+  }
 
   // Fallback token-intersection ranking for multi-word out-of-order queries
   const tokens = tokenizeSignificant(trimmed);

@@ -83,6 +83,24 @@ describe('matching.ts — Exact Product Matching Engine', () => {
     const sunscreens = searchProductsLocal(PRODUCTS_DATA, 'sunscreen');
     expect(sunscreens.length).toBeGreaterThan(0);
     expect(sunscreens.every((p) => /sunscreen|spf/i.test(`${p.name} ${p.subcategory}`))).toBe(true);
+    expect(new Set(sunscreens.map(p => p.brand)).size).toBe(2);
+    expect(new Set(searchProductsLocal(PRODUCTS_DATA, 'spf').map(p => p.brand)).size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('maps common product synonyms to catalogue-backed matches', () => {
+    for (const query of ['sunblock', 'sun protection']) {
+      expect(searchProductsLocal(PRODUCTS_DATA, query).map(p => p.id)).toEqual(
+        expect.arrayContaining(['prod-01', 'prod-02'])
+      );
+    }
+    expect(searchProductsLocal(PRODUCTS_DATA, 'moisturizer').length).toBeGreaterThan(0);
+    expect(searchProductsLocal(PRODUCTS_DATA, 'face wash').length).toBeGreaterThan(0);
+    expect(searchProductsLocal(PRODUCTS_DATA, 'serum').length).toBeGreaterThan(0);
+  });
+
+  it('ranks exact product-name matches before broad ingredient matches', () => {
+    const results = searchProductsLocal(PRODUCTS_DATA, 'gentle skin cleanser');
+    expect(results[0]?.id).toBe('prod-09');
   });
 
   it('finds ingredient-ish terms with a common one-character typo', () => {

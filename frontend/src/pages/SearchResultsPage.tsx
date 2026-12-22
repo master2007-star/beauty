@@ -54,6 +54,7 @@ export function SearchResultsPage() {
   }).sort((a, b) => {
     const first = getVerifiedLowestOffer(a.storeOffers), second = getVerifiedLowestOffer(b.storeOffers);
     if (sort === 'price') return (first?.price ?? Infinity) - (second?.price ?? Infinity);
+    if (sort === 'rating') return (b.rating ?? -1) - (a.rating ?? -1);
     if (sort === 'discount') return (computeVerifiedDiscount(second?.price, second?.originalPrice)?.percent ?? -1)
       - (computeVerifiedDiscount(first?.price, first?.originalPrice)?.percent ?? -1);
     return 0;
@@ -68,6 +69,7 @@ export function SearchResultsPage() {
   function remember(p: Product) {
     try { localStorage.setItem(`pricewise:search-product:${p.slug || p.id}`, JSON.stringify(p)); } catch { /* Route state still carries the product. */ }
   }
+  const popularSearches = ['sunscreen', 'serum', 'moisturiser', 'face wash'];
   const facets = [
     { key: 'brand', options: pool.map(p => p.brand) },
     { key: 'category', options: pool.map(p => p.category) },
@@ -81,6 +83,9 @@ export function SearchResultsPage() {
         <input id="results-query" value={input} onChange={e => setInput(e.target.value)} placeholder="search products, brands, ingredients…" />
         <button className="search-submit" aria-label="Run search"><ArrowRight /></button>
       </form>
+      <nav aria-label="Popular searches" className="pw-popular-searches">
+        {popularSearches.map(term => <button key={term} type="button" className="pw-button" onClick={() => setParams({ q: term })}>{term}</button>)}
+      </nav>
     </div>
     <div className="pw-filters">{facets.map(({ key, options }) => <label key={key}><span className="sr-only">{key}</span>
       <select value={params.get(key) || ''} onChange={e => filter(key, e.target.value)}>
@@ -90,7 +95,7 @@ export function SearchResultsPage() {
         <option value="">any price</option>{[500, 1000, 2500].map(limit => <option key={limit} value={limit}>up to {formatINR(limit)}</option>)}
       </select></label>
       <label><span className="sr-only">Sort</span><select value={sort || ''} onChange={e => filter('sort', e.target.value)}>
-        <option value="">recommended</option><option value="price">lowest price</option><option value="discount">highest discount</option>
+        <option value="">recommended</option><option value="price">lowest price</option><option value="rating">highest rated</option><option value="discount">highest discount</option>
       </select></label>
     </div>
     <p className="pw-result-status" role="status">{rows.length} products · {new Set(rows.map(p => p.brand)).size} brands
@@ -100,6 +105,7 @@ export function SearchResultsPage() {
     )}{loading && !rows.length && Array.from({ length: 4 }, (_, i) => <div className="pw-skeleton" key={i} aria-hidden="true" />)}</div>
     {!loading && !rows.length && <>
       <SearchFallback query={query} products={products} />
+      <p>Try a popular search: {popularSearches.map((term, index) => <span key={term}>{index > 0 && ' · '}<button type="button" className="underline" onClick={() => setParams({ q: term })}>{term}</button></span>)}</p>
       {(brand || category || retailer || budget > 0) && <button className="pw-button" onClick={() => setParams({ q: query })}>clear filters</button>}
     </>}
   </section>;
