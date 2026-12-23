@@ -47,9 +47,26 @@ export function SearchResultsPage() {
     return [...unique.values()];
   }, [products, remote, query]);
 
+  const strictCategory = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase();
+    const categories: Record<string, string> = {
+      sunscreen: 'sunscreen',
+      toner: 'toners',
+      serum: 'serums',
+      'face wash': 'face wash',
+      moisturiser: 'moisturiser',
+      moisturizer: 'moisturiser',
+    };
+    return Object.entries(categories).find(([keyword]) => term === keyword || term.startsWith(`${keyword} `))?.[1];
+  }, [query]);
+  const relevantPool = strictCategory
+    ? pool.filter((product) => product.subcategory.toLocaleLowerCase() === strictCategory
+      || product.name.toLocaleLowerCase().includes(strictCategory))
+    : pool;
+
   const brand = params.get('brand'), category = params.get('category'), retailer = params.get('retailer');
   const budget = Number(params.get('price') || 0), sort = params.get('sort');
-  const rows = pool.filter(p => {
+  const rows = relevantPool.filter(p => {
     const best = getVerifiedLowestOffer(p.storeOffers);
     return (!brand || p.brand === brand)
       && (!category || p.subcategory === category || p.category === category)

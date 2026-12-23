@@ -80,6 +80,17 @@ it('does not surface unverified universal-search discoveries', async () => {
   expect(screen.queryByRole('article')).not.toBeInTheDocument();
 });
 
+it('does not classify verified toner as a sunscreen search result', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+    String(input).includes('live-prices.json') ? Response.json(snapshot) : Response.json({ products: [], results: [] })));
+  vi.stubGlobal('scrollTo', vi.fn());
+  history.replaceState(null, '', '/search?q=sunscreen');
+  render(<App />);
+  expect(await screen.findByText('0 products · 0 brands')).toBeInTheDocument();
+  expect(screen.queryByText('Green Tea Alcohol-Free Toner with Glycolic Acid')).not.toBeInTheDocument();
+  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+});
+
 it('keeps the rebuilt homepage feature destinations reachable from its tools and navigation', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ products: [], results: [] })));
   vi.stubGlobal('scrollTo', vi.fn());
