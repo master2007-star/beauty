@@ -49,9 +49,8 @@ describe('Component Tests — History, Product vs Product, Scanner & Assistant',
       </Providers>
     );
 
-    expect(screen.getByText('Product vs. Product Comparison')).toBeInTheDocument();
-    expect(screen.getByText('Price per gram / ml')).toBeInTheDocument();
-    expect(screen.getByText('Barcode / GTIN')).toBeInTheDocument();
+    expect(screen.getByText('No products available to compare')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse products' })).toHaveAttribute('href', '/search');
   });
 
   it('rejects invalid-checksum catalogue barcode and displays not-found state for valid unknown codes', () => {

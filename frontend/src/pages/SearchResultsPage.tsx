@@ -10,6 +10,7 @@ import { getVerifiedLowestOffer, formatINR, computeVerifiedDiscount } from '../l
 import { ProductCard } from '../components/ProductCard';
 import { Button } from '../components/ui/button';
 import type { Product } from '../types';
+import { isPublicCatalogueProduct } from '../lib/publicCatalogue';
 
 export function SearchResultsPage() {
   const [params, setParams] = useSearchParams();
@@ -30,7 +31,7 @@ export function SearchResultsPage() {
     let active = true;
     const controller = new AbortController();
     void searchUniversalProducts(query, { signal: controller.signal })
-      .then(results => { if (active) setRemote(results.map(convertWorkerSearchProduct)); })
+      .then(results => { if (active) setRemote(results.map(convertWorkerSearchProduct).filter(isPublicCatalogueProduct)); })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
@@ -38,7 +39,7 @@ export function SearchResultsPage() {
 
   const pool = useMemo(() => {
     const unique = new Map<string, Product>();
-    for (const product of [...searchProductsLocal(products, query), ...remote]) {
+    for (const product of [...searchProductsLocal(products.filter(isPublicCatalogueProduct), query), ...remote]) {
       const key = `${product.brand}|${product.name}|${product.quantity}`.toLowerCase();
       const local = unique.get(key);
       unique.set(key, local ? { ...local, storeOffers: [...local.storeOffers, ...product.storeOffers] } : product);

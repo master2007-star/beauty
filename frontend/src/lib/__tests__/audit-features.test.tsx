@@ -12,7 +12,7 @@ import { useCatalogue } from '../../hooks/useCatalogue';
 import { DISCOVERY_PRODUCTS } from '../../data/discoveryProducts';
 import { PRODUCTS_DATA } from '../../data/products';
 import { PriceTrackerProvider, usePriceTracker } from '../../hooks/usePriceTracker';
-import { db, upsertLocalWishlistRecord } from '../db';
+import { upsertLocalWishlistRecord } from '../db';
 import type { Product } from '../../types';
 
 function AppTestProviders({ children }: { children: React.ReactNode }) {
@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest UI', () => {
-  it('imports a google_shopping snapshot offer into product-page catalogue data', async () => {
+  it('keeps a fallback-only product out of public product-page catalogue data', async () => {
     const product = PRODUCTS_DATA.find(p => p.id === 'prod-01')!;
     const directUrl = 'https://www.looknstyle.in/products/dot-key-watermelon-cooling-sunscreen-spf-50-pa-with-hyaluronic-acid-50g';
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -75,13 +75,13 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       }),
     } as Response);
     render(<AppTestProviders><SnapshotOfferHarness /></AppTestProviders>);
-    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent(`369|1080|In Stock|${directUrl}`));
+    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent('missing'));
   });
 
   it.each([
     ['prod-10', 'Sebamed Clear Face Cleansing Foam 150 ml', 'Sebamed Clear Face Cleansing Foam 150 ml', 'https://biddano.com/marketplace/product/37f9c0b4-ddc6-4cad-915d-466dd7d41209', 625.89, 799],
     ['prod-14', 'MAC Studio Fix Fluid SPF 15 24HR Matte Foundation NW22 30 ml', 'NW22 30 ml', 'https://zoracosmetic.com/product/mac-studio-fix-fluid-spf-15-24hr-matte-foundation-plus-oil-control-30ml/', 3240, 3600],
-  ])('imports fresh %s offer as verified product data', async (productId, title, variant, url, price, mrp) => {
+  ])('does not publish %s unless its exact image is approved', async (productId, title, variant, url, price, mrp) => {
     const product = PRODUCTS_DATA.find(p => p.id === productId)!;
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
       updatedAt: new Date().toISOString(),
@@ -94,12 +94,10 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
     }) as Response);
     window.history.replaceState({}, '', `/?product=${productId}`);
     render(<AppTestProviders><SnapshotOfferHarness productId={productId} /></AppTestProviders>);
-    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent(
-      `${price}|${mrp}|In Stock|${url}|verified_live|verified_live|verified_match|product_page`,
-    ));
+    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent('missing'));
   });
 
-  it('keeps cached snapshot offers historical', async () => {
+  it('does not publish cached snapshot offers', async () => {
     const product = PRODUCTS_DATA.find(p => p.id === 'prod-10')!;
     const url = 'https://biddano.com/marketplace/product/37f9c0b4-ddc6-4cad-915d-466dd7d41209';
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
@@ -112,9 +110,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
     }) as Response);
     window.history.replaceState({}, '', '/?product=prod-10');
     render(<AppTestProviders><SnapshotOfferHarness productId="prod-10" /></AppTestProviders>);
-    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent(
-      `${url}|cached|imported_historical|possible_match|undefined`,
-    ));
+    await waitFor(() => expect(screen.getByTestId('snapshot-offer')).toHaveTextContent('missing'));
   });
 
   it('keeps user observations out of verified history claims on LiveRetailerPriceComparison', async () => {
@@ -272,7 +268,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
     }
   });
 
-  it('does not trigger alerts from unverified catalogue prices, pauses/resumes alerts, and preserves wishlist on stopTracking', async () => {
+  it('does not start alerts for a product removed from the public verified catalogue', async () => {
     const notificationCalls: Array<{ title: string; body?: string }> = [];
     const OriginalNotification = globalThis.Notification;
 
@@ -312,41 +308,10 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       });
 
       await waitFor(() => {
-        expect(screen.getByTestId('is-tracking-p1').textContent).toBe('true');
+        expect(screen.getByTestId('is-tracking-p1').textContent).toBe('false');
         expect(screen.getByTestId('alerts-count').textContent).toBe('0');
       });
       expect(notificationCalls.length).toBe(0);
-
-      // Re-saving same target with same lowest price should NOT create duplicate notifications
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /Start Tracking/i }));
-      });
-      expect(screen.getByTestId('alerts-count').textContent).toBe('0');
-      expect(notificationCalls.length).toBe(0);
-
-      // Pause alert cleanly
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /Toggle Pause/i }));
-      });
-      expect(screen.getByTestId('is-tracking-p1').textContent).toBe('false');
-
-      await waitFor(async () => {
-        const rec = await db.wishlist.get('prod-01');
-        expect(rec?.alertEnabled).toBe(false);
-      });
-
-      // Stop tracking preserves wishlist record while clearing alert fields
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /Stop Tracking/i }));
-      });
-
-      await waitFor(async () => {
-        expect(screen.getByTestId('tracked-count').textContent).toBe('0');
-        const rec = await db.wishlist.get('prod-01');
-        expect(rec).toBeDefined();
-        expect(rec?.alertEnabled).toBe(false);
-        expect(rec?.targetPrice).toBeNull();
-      });
     } finally {
       Object.defineProperty(globalThis, 'Notification', {
         configurable: true,

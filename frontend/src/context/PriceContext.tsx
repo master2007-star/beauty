@@ -30,6 +30,7 @@ import {
 import type { LocalPriceObservation, Product, RetailerOffer } from '../types';
 import { PriceContext } from './priceContextValue';
 import { isFreshSnapshot, livePriceSnapshotUrl, snapshotCounts, snapshotFailureLabel } from './livePriceSnapshot';
+import { publicCatalogue } from '../lib/publicCatalogue';
 
 function normalizeCatalogProducts(baseProducts: Product[]): Product[] {
   return baseProducts.map((product) => {
@@ -83,7 +84,7 @@ function normalizeCatalogProducts(baseProducts: Product[]): Product[] {
 
 export function PriceProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>(() =>
-    normalizeCatalogProducts([...PRODUCTS_DATA, ...DISCOVERY_PRODUCTS])
+    publicCatalogue(normalizeCatalogProducts([...PRODUCTS_DATA, ...DISCOVERY_PRODUCTS]))
   );
   const [liveUpdatedLabel, setLiveUpdatedLabel] = useState<string | undefined>(undefined);
   const [isLiveLoaded, setIsLiveLoaded] = useState<boolean>(false);
@@ -224,7 +225,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             storeOffers: finalOffers,
           };
         });
-      setProducts(current => nextProducts.map((product, i) => {
+      setProducts(current => publicCatalogue(nextProducts.map((product, i) => {
         const latest = current[i];
         if (!latest || !latest.storeOffers.some(o => o.sourceType === 'verified_live')) return product;
         const stores = new Map(product.storeOffers.map(o => [o.storeId, o]));
@@ -232,7 +233,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
           stores.set(offer.storeId, preferRetailerObservation(stores.get(offer.storeId), offer));
         }
         return { ...latest, storeOffers: [...stores.values()] };
-      }));
+      })));
 
       if (importedObs.length > 0) {
         try {

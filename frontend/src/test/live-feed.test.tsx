@@ -53,5 +53,5 @@ it.each(['/product/missing-beauty-slug', '/search?q=zzzzzzzz'])('keeps %s naviga
   expect(await screen.findByRole('heading', { name: 'No exact match found' })).toBeVisible();
   const searches = within(screen.getByRole('navigation', { name: 'Retailer searches' }));
   expect(searches.getByRole('link', { name: 'Search on Nykaa' })).toHaveAttribute('href', expect.stringContaining('/search/result/?q='));
-  expect(document.querySelector('.pw-empty a[href^="/product/"]')).toBeTruthy();
+  expect(document.querySelector('.pw-empty a[href^="/product/"]')).toBeNull();
 });

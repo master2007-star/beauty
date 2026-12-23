@@ -36,6 +36,7 @@ import {
   setWorkerBaseUrl,
   type WorkerSearchProduct,
 } from '../lib/searchEngine';
+import { isPublicCatalogueProduct } from '../lib/publicCatalogue';
 
 interface UniversalSearchModalProps {
   isOpen: boolean;
@@ -182,6 +183,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
     const activeRemote = !isUnsupportedQuery && query.trim().length >= 2 ? remoteProducts : [];
     for (const remote of activeRemote) {
       const product = convertWorkerSearchProduct(remote);
+      if (!isPublicCatalogueProduct(product)) continue;
       const existing = rows.find((row) => sameProduct(row.product, product));
       const stores = [...new Set([...(remote.availableStores || []), ...(existing?.stores || [])])];
       if (existing) {

@@ -6,7 +6,11 @@
 - API: https://pricewise-beauty-api.onrender.com
 - API documentation: https://pricewise-beauty-api.onrender.com/docs
 
-Product prices remain demo data. Accounts, saved products, profiles, routines, targets and alerts use the backend.
+Accounts, saved products, profiles, routines, targets and alerts use the backend. Product offers shown publicly must pass the quality gate below.
+
+## Public catalogue quality gate
+
+The website renders a product only when it has a fresh verified exact-variant offer (selling price, same-variant MRP, stock and a direct product URL) and an explicitly approved, provenance-backed product image. Other catalogue records remain internal candidates and are excluded from home, product search, universal-search results, compare and watchlist product surfaces. `frontend/npm run check:images` intentionally audits only the public image-approved products; it reports the internal candidate count separately rather than treating those candidates as public image coverage.
 
 ## Backend on Render
 

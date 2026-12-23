@@ -35,6 +35,7 @@ Automated Live Retailer Price Scraper for PriceWise AI Beauty.
 from __future__ import annotations
 
 import json
+import html
 import logging
 import os
 import re
@@ -677,15 +678,9 @@ def scrape_google_shopping(
                             timeout=30,
                         )
                         if shopify_response.status_code == 200:
-                            shopify_html = shopify_response.text
+                            shopify_data = _shopify_response_payload(shopify_response)
                             try:
-                                payload = shopify_response.json()
-                                shopify_html = payload.get("content") or payload.get("html_content") or shopify_html
-                            except Exception:
-                                pass
-                            try:
-                                shopify_data = json.loads(shopify_html)
-                                shopify_product = shopify_data.get("product", {})
+                                shopify_product = (shopify_data or {}).get("product", {})
                                 for variant_row in shopify_product.get("variants", []):
                                     variant_text = " ".join(str(variant_row.get(k, "")) for k in ("title", "option1", "option2", "option3"))
                                     if not exact_variant_text(variant_text, product.get("quantity")):
@@ -706,7 +701,7 @@ def scrape_google_shopping(
                                             if variant_row.get("id") else final_url
                                         )
                                         break
-                            except (TypeError, ValueError):
+                            except (AttributeError, TypeError, ValueError):
                                 reject("Shopify product JSON was not parseable")
                 if variant_evidence:
                     page_variant = variant_evidence["variant"]
@@ -1544,6 +1539,42 @@ def extract_schema_org_jsonld(soup: BeautifulSoup) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _shopify_response_payload(resp) -> Optional[Dict[str, Any]]:
+    """Decode direct Shopify JSON or ScrapingAnt's HTML-wrapped JSON body."""
+    candidates: List[str] = []
+    try:
+        payload = resp.json()
+        if isinstance(payload, dict):
+            if isinstance(payload.get("product"), dict):
+                return payload
+            for key in ("content", "html_content"):
+                if isinstance(payload.get(key), str):
+                    candidates.append(payload[key])
+    except Exception:
+        pass
+    text = getattr(resp, "text", "")
+    if isinstance(text, str) and text:
+        candidates.append(text)
+    for candidate in candidates:
+        decoded = html.unescape(candidate).strip()
+        try:
+            parsed = json.loads(decoded)
+            if isinstance(parsed, dict):
+                return parsed
+        except (TypeError, ValueError):
+            pass
+        soup = BeautifulSoup(decoded, "html.parser")
+        for node in soup.select('script[type="application/json"], script[type="application/ld+json"], body'):
+            content = node.string or node.get_text()
+            try:
+                parsed = json.loads(html.unescape(content).strip())
+                if isinstance(parsed, dict):
+                    return parsed
+            except (TypeError, ValueError):
+                continue
+    return None
+
+
 def _shopify_json_fallback(resp, base_url: str, quantity: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """Parse a Shopify /products/<handle>.json product endpoint response.
 
@@ -1553,9 +1584,8 @@ def _shopify_json_fallback(resp, base_url: str, quantity: str) -> Tuple[Optional
     variant — never the cheapest or the first variant. Returns
     (evidence, note): evidence is None with an honest blocker note when no
     variant matches the exact quantity."""
-    try:
-        data = resp.json()
-    except Exception:
+    data = _shopify_response_payload(resp)
+    if data is None:
         return None, "Shopify product JSON was not parseable"
     product = data.get("product")
     if not isinstance(product, dict):

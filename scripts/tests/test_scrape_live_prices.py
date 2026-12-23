@@ -434,6 +434,29 @@ class TestShopifyExactVariant(unittest.TestCase):
         )
         self.assertIn("variant=11", evidence["url"])
 
+    def test_scrapingant_html_wrapped_json_is_decoded_without_variant_fallback(self):
+        class HtmlWrappedResp:
+            status_code = 200
+            text = '<html><body>{&quot;product&quot;:{&quot;title&quot;:&quot;Brand Serum&quot;,&quot;url&quot;:&quot;/products/serum&quot;,&quot;variants&quot;:[{&quot;id&quot;:7,&quot;title&quot;:&quot;30 ml&quot;,&quot;price&quot;:&quot;300&quot;,&quot;compare_at_price&quot;:&quot;450&quot;,&quot;available&quot;:true}]}}</body></html>'
+            def json(self):
+                raise ValueError("response is HTML")
+        from scrape_live_prices import _shopify_json_fallback
+        evidence, note = _shopify_json_fallback(HtmlWrappedResp(), "https://example.com/products/serum", "30 ml")
+        self.assertIsNone(note)
+        self.assertEqual((evidence["price"], evidence["originalPrice"], evidence["variant"]), (300.0, 450.0, "30 ml"))
+        self.assertIn("variant=7", evidence["url"])
+
+    def test_html_wrapped_payload_keeps_exact_variant_gate(self):
+        class HtmlWrappedResp:
+            status_code = 200
+            text = '<html><body>{"product":{"title":"Brand Serum","variants":[{"id":7,"title":"15 ml","price":"300","compare_at_price":"450","available":true}]}}</body></html>'
+            def json(self):
+                raise ValueError("response is HTML")
+        from scrape_live_prices import _shopify_json_fallback
+        evidence, note = _shopify_json_fallback(HtmlWrappedResp(), "https://example.com/products/serum", "30 ml")
+        self.assertIsNone(evidence)
+        self.assertIn("no variant matching", note)
+
 
 class TestVariantDiscoveryGate(unittest.TestCase):
     def test_size_omission_is_only_discovery_compatible(self):
