@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-22T18:54:57.416687Z",
-  "updatedLabel": "23 Dec 2026, 12:24 AM IST",
+  "updatedAt": "2026-12-23T17:36:18Z",
+  "updatedLabel": "23 Dec 2026, 11:06 PM IST",
   "totalProducts": 31,
-  "totalOffers": 2,
-  "scrapedSuccessCount": 2,
+  "totalOffers": 5,
+  "scrapedSuccessCount": 5,
   "preservedCount": 0,
-  "fallbackCount": 29,
+  "fallbackCount": 26,
   "officialStoreTotal": 0,
   "officialStoreSuccessCount": 0,
   "providerPolicy": [
@@ -18,7 +18,7 @@
       "productName": "1% Hyaluronic Sunscreen Aqua Gel SPF 50 PA++++",
       "brand": "The Derma Co",
       "offers": [],
-      "blocker": "No exact-variant direct product offer verified by SerpApi and ScrapingAnt: variant mismatch: found 1% Hyaluronic Sunscreen SPF 50 Aqua Gel Pack Of 2 By The Derma Co., catalogue 50 g (1); shopping title mismatch (8); variant mismatch: found The Derma Co 1% Hyaluronic Gel Sunscreen SPF 50 for Face, UVA/UVB Protection Lightweight Aqua Gel Face Sun Cream, No White Cast, Non-Greasy Daily SPF, catalogue 50 g (2); variant mismatch: found The Derma Co 1% Hyaluronic Gel Sunscreen SPF 50 for Face, UVA/UVB Protection – Lightweight Aqua Gel Face Sun Cream, No White Cast, Non-Greasy Daily, catalogue 50 g (1); shopping variant mismatch (17); variant mismatch: found The Derma Co 1% Hyaluronic SPF 50 Sunscreen Aqua Gel, catalogue 50 g (2); variant mismatch: found The Derma Co 1% Hyaluronic Sunscreen Aqua Ultra Light Gel with SPF 50 PA++++ For Broad Spectrum, UV A, UV B & Blue Light Protection | No White Cast |, catalogue 50 g (1); variant mismatch: found The Derma Co 1% Hyaluronic Sunscreen Aqua Ultra Light Gel With Spf 50 Pa++++ For Broad Spectrum, Uv A, Uv B & Blue Light Protection | 50G | Pack Of 2, catalogue 50 g (1); variant mismatch: found The Derma Co 1% Hyaluronic Sunscreen Spf 50 Pa+++ Aqua Gel For Normal To Oily Skin Combo 90 g, catalogue 50 g (1); variant mismatch: found The Derma Co 1% Hyaluronic Sunscreen Aqua Gel SPF 50 80g at Rs587, catalogue 50 g (1); variant mismatch: found The Derma Co 1% Hyaluronic Sunscreen SPF 50 Aqua Gel, PA++++, Lightweight, No white-cast for Broad Spectrum & Blue Light Protection for Oily, Dry,, catalogue 50 g (1); variant mismatch: found The Derma Co 1% Hyaluronic Sunscreen SPF 50 Aqua Gel, PA++++, Lightweight, No white-cast for Broad Spectrum & Blue Light Protection for Oily, Dry, Acn, catalogue 50 g (1); Shopify product JSON was not parseable (1); direct PDP has no explicit MRP/original price (1)"
+      "blocker": "Official The Derma Co Shopify JSON via ScrapingAnt returned HTTP 200; exact size is only in product title, variant option is Default Title and compare_at_price is missing; variant-bound MRP unavailable."
     },
     "prod-24": {
       "productId": "prod-24",
@@ -80,8 +80,26 @@
       "productId": "prod-03",
       "productName": "10% Niacinamide Face Serum with Zinc PCA",
       "brand": "Minimalist",
-      "offers": [],
-      "blocker": "No exact-variant direct product offer verified by SerpApi and ScrapingAnt: shopping variant mismatch (2); shopping title mismatch (32); variant mismatch: found Minimalist Niacinamide 10% + Zinc Face Serum, catalogue 30 ml (1); variant mismatch: found Minimalist 10% Niacinamide Face Serum for Acne Marks, Blemishes & Oil Balancing with Zinc | Skin Clarifying Anti Acne Serum for Oily & Acne Prone Skin, catalogue 30 ml (1); variant mismatch: found MyFair 10% Niacinamide with Zinc PCA Face Serum | For Acne Marks, Dark Spots, Glowing Skin & Oil Control | 30ml | Pack of 1, catalogue 30 ml (1); retailer PDP has no parseable product title (1); Shopify product JSON was not parseable (1); direct PDP has no explicit MRP/original price (1)"
+      "offers": [
+        {
+          "storeId": "minimalist_official",
+          "storeName": "Minimalist Official Store",
+          "price": 569,
+          "originalPrice": 599,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "matchedTitle": "Niacinamide 10% Face Serum",
+          "matchedVariant": "30ml",
+          "variantEvidence": "Official Shopify variant title/option: 30ml",
+          "purchaseUrl": "https://beminimalist.co/products/niacinamide-10-with-matmarine?variant=44802331148449",
+          "resolvedUrl": "https://beminimalist.co/products/niacinamide-10-with-matmarine?variant=44802331148449",
+          "sourceType": "live",
+          "status": "success",
+          "lastChecked": "23 Dec 2026, 11:06 PM IST",
+          "lastCheckedAt": "2026-12-23T17:36:18Z",
+          "evidenceSource": "ScrapingAnt API official Shopify variant JSON"
+        }
+      ]
     },
     "prod-04": {
       "productId": "prod-04",
@@ -102,7 +120,7 @@
       "productName": "Barrier Repair Ceramides & Hyaluronic Moisturizer",
       "brand": "Dot & Key",
       "offers": [],
-      "blocker": "No exact-variant shopping candidates: variant mismatch: found DOT & KEY Set Of 2 Barrier Repair Ceramides & Hyaluronic Moisturizer - 175g Each (Pack) by Myntra, catalogue 100 g (1); variant mismatch: found Dot & Key Ceramides & Hyaluronic Barrier Repair Moisturizer, catalogue 100 g (2); variant mismatch: found DOT & KEY Set of 2 Ceramides+Hyaluronic Skin Barrier Repair Face Cream - 100g Each (Pack) by Myntra, catalogue 100 g (1); shopping title mismatch (20); variant mismatch: found Dot &' Key Ceramides Moisturizer (Pack of 2, 100 gms each) with Hyaluronic for Intense Moisturizing | With Probiotic & Rice Water I Barrier Repair, catalogue 100 g (1); variant mismatch: found Dot & Key Ceramides & Hyaluronic Skin Barrier Repair Face Cream (100gm)(Pack of 2), catalogue 100 g (1); variant mismatch: found Dot & Key Skincare Ceramides & Hyaluronic Skin Barrier Repair Face Cream 100g Pack of 4, catalogue 100 g (1); variant mismatch: found Dot & Key Skincare Ceramides & Hyaluronic Skin Barrier Repair Face Cream 100g Pack of 3, catalogue 100 g (1); variant mismatch: found DOT & KEY Set of 2 Ceramides+Hyaluronic Skin Barrier Repair Face Cream - 100g Each, catalogue 100 g (2); variant mismatch: found Dot & Key Skincare Ceramides & Hyaluronic Skin Barrier Repair Face Cream 100g Pack of 2, catalogue 100 g (1); variant mismatch: found Dot & Key Barrier Repair Moisturizer For Normal, Dry, Combination & Sensitive Skin | 120 Hrs Moisturization, With 5 Ceramides & Hyaluronic | Repairs D, catalogue 100 g (2); variant mismatch: found Dot & Key Ceramides & Hyaluronic Skin Barrier Repair + Face Cream by Trendia Foods, catalogue 100 g (1); variant mismatch: found Dot & Key Barrier Repair Moisturizer with Ceramides & Hyaluronic (175 gm) (175 gm), catalogue 100 g (2); variant mismatch: found DOT & KEY Set Of 2 Barrier Repair Ceramides & Hyaluronic Moisturizer - 175g Each, catalogue 100 g (1); variant mismatch: found DOT & KEY Ceramides Moisturizer (Pack of 2,175 gms each) with Hyaluronic for Intense Moisturizing|With Probiotic&Rice Water I Barrier Repair Cream|For, catalogue 100 g (1); variant mismatch: found Skincare Ceramides & Hyaluronic Barrier Repair Moisturizer 100gm |Dot & Key Blueberry Hydrate Barrier Repair Sunscreen SPF 50+ PA++++ 50g, catalogue 100 g (1); variant mismatch: found DOT.&KEY Ceramides & Hyaluronic Moisturizing for Skin Strengthening | With Probiotic & Rice Water I Barrier Repair Cream | For DRY, NORMAL, SENSITIVE, catalogue 100 g (1)"
+      "blocker": "Official Dot & Key PDP via ScrapingAnt returned HTTP 200; Shopify variant endpoint returned HTTP 423; exact variant-bound offer evidence unavailable."
     },
     "prod-07": {
       "productId": "prod-07",
@@ -170,8 +188,26 @@
       "productId": "prod-11",
       "productName": "Green Tea Alcohol-Free Toner with Glycolic Acid",
       "brand": "Plum",
-      "offers": [],
-      "blocker": "No exact-variant shopping candidates: shopping title mismatch (40)"
+      "offers": [
+        {
+          "storeId": "plum_official",
+          "storeName": "Plum Official Store",
+          "price": 378,
+          "originalPrice": 420,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "matchedTitle": "Green Tea Alcohol-Free Pore Tightening Face Toner For Oily & Acne-Prone Skin",
+          "matchedVariant": "200 ml",
+          "variantEvidence": "Official Shopify variant title/option: 200 ml",
+          "purchaseUrl": "https://plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1?variant=46050859778108",
+          "resolvedUrl": "https://plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1?variant=46050859778108",
+          "sourceType": "live",
+          "status": "success",
+          "lastChecked": "23 Dec 2026, 11:06 PM IST",
+          "lastCheckedAt": "2026-12-23T17:36:18Z",
+          "evidenceSource": "ScrapingAnt API official Shopify variant JSON"
+        }
+      ]
     },
     "prod-12": {
       "productId": "prod-12",
@@ -281,8 +317,26 @@
       "productId": "prod-22",
       "productName": "Maleic Bond Repair Complex 5% Hair Serum",
       "brand": "Minimalist",
-      "offers": [],
-      "blocker": "No exact-variant shopping candidates: shopping variant mismatch (2); variant mismatch: found Minimalist Maleic Bond Repair Complex Hair Serum, catalogue 50 ml (3); variant mismatch: found Minimalist Maleic Bond Repair Complex 05% Hair Serum For Strengthening And Repairing Damaged Hairpatent Pending Formulawith Amino Acids Argan Oil And, catalogue 50 ml (1); variant mismatch: found Minimalist Maleic Bond Repair Complex 05% Hair Serum for Strengthening & Repa..., catalogue 50 ml (1); variant mismatch: found Minimalist Maleic Bond Repair Complex 05% Hair Serum, catalogue 50 ml (1); variant mismatch: found Combo Pack Of Minimalist 18 Hair Growth Actives Hair Serum 30Ml 5 Maleic Bond Repair Complex Hair Serum 50Ml, catalogue 50 ml (1); variant mismatch: found Minimalist Serum for Repairing Damaged Hair | Maleic Bond Repair Complex 05% Hair Serum with Amino Acids, Argan Oil & Squalane | For Women & Men | For, catalogue 50 ml (1); variant mismatch: found Minimalist Hair Serum for Repairing Damaged Hair | Maleic Bond Repair Complex 05% Hair Serum with Amino Acids, Argan Oil & Squalane | For Women & Men, catalogue 50 ml (1); shopping title mismatch (15); variant mismatch: found Minimalist Hair Serum For Strengthening & Repairing Damaged Hair | Patent Pending Formula | Maleic Bond Repair Complex 05% | With Amino Acids Argan, catalogue 50 ml (1); variant mismatch: found Minimalist Hair Serum Combo - Hair Growth Actives 30ml & Maleic Bond Repair Complex 50ml, catalogue 50 ml (2); variant mismatch: found Minimalist Maleic Bond Repair Complex Hair Mask, catalogue 50 ml (1); variant mismatch: found Minimalist Serum for Repairing Damaged Hair | Maleic Bond Repair Complex 05% Hair Serum with Amino Acids, Argan Oil & Squalane | For Women & Men |, catalogue 50 ml (1); variant mismatch: found Minimalist Maleic Bond Repair Complex 05% Hair Mask For Repairing Dry, Damaged & Dull Hair | With Transglutaminase, For Damaged & Controls Frizzy Hair, catalogue 50 ml (1); variant mismatch: found Seru_m for Repairing Damaged Hair | Maleic Bond Repair Complex 05% Hair Serum with Amino Acids, Argan Oil & Squalane | For Women & Men | For All Hair, catalogue 50 ml (1); variant mismatch: found Minimalist 5% Maleic Bond Repair Complex Hair Mask With Transglutaminase, Amino Acids 200g Combo of 2, catalogue 50 ml (1); variant mismatch: found Maleic Bond Repair Complex Hair Serum & Shampoo Duo, catalogue 50 ml (2); variant mismatch: found Minimalist Maleic Bond Repair Complex Shampoo & Conditioner Combo, Hair Care Kit, catalogue 50 ml (1); variant mismatch: found Minimalist 5% Maleic Bond Repair Complex Hair Mask With Transglutaminase, Amino Acids 200g Combo of 3, catalogue 50 ml (1); variant mismatch: found Minimalist Maleic Bond Repair Complex 3.5 Percent Hair Shampoo For Dry Damaged And Frizzy Hair With Argan Oil Ceramides And Coconut Oil For, catalogue 50 ml (1); variant mismatch: found Minimalist Maleic Bond Repair Complex 3.5% Hair Shampoo for Dry, Damaged & Frizzy Hair | | With Argan Oil, Ceramides & Coconut Oil | For Women & Men |, catalogue 50 ml (1)"
+      "offers": [
+        {
+          "storeId": "minimalist_official",
+          "storeName": "Minimalist Official Store",
+          "price": 474,
+          "originalPrice": 499,
+          "inStock": true,
+          "stockStatus": "In Stock",
+          "matchedTitle": "Maleic Bond Repair Complex 5% Hair Serum",
+          "matchedVariant": "50ml",
+          "variantEvidence": "Official Shopify variant title/option: 50ml",
+          "purchaseUrl": "https://beminimalist.co/products/maleic-bond-repair-complex-05?variant=45880086757537",
+          "resolvedUrl": "https://beminimalist.co/products/maleic-bond-repair-complex-05?variant=45880086757537",
+          "sourceType": "live",
+          "status": "success",
+          "lastChecked": "23 Dec 2026, 11:06 PM IST",
+          "lastCheckedAt": "2026-12-23T17:36:18Z",
+          "evidenceSource": "ScrapingAnt API official Shopify variant JSON"
+        }
+      ]
     },
     "prod-23": {
       "productId": "prod-23",
@@ -290,6 +344,11 @@
       "brand": "Chemist at Play",
       "offers": [],
       "blocker": "No exact-variant shopping candidates: variant mismatch: found Chemist at Play Exfoliating Body Wash with Ceramides | 2% Lactic Acid + 2% Zemea + 0.5% Vitamin E | For rough, bumpy skin. Gently exfoliates and makes, catalogue 250 ml (1); variant mismatch: found Chemist at Play Exfoliating Body Wash - Lactic Acid, Salicylic Acid | Shower Gel for Women & Men (236 ml), catalogue 250 ml (1); variant mismatch: found Chemist At Play Exfoliating Body Wash with Salicylic Acid & Lactic Acid for Tan & Bumpy Skin – 236 ml | Pack of 3, catalogue 250 ml (1); shopping title mismatch (30); variant mismatch: found Chemist At Play Exfoliating Body Wash 236 ml | Brightening Body Wash 236 ml | | With Lactic Acid, Salicylic Acid, Vitamin C, Niacinamide, Glycolic, catalogue 250 ml (1); variant mismatch: found Chemist At Play Body Wash Exfoliating For Dry Rough Bumpy Strawberry Skin With 1 Percent Salicylic Acid 2 Percent Lactic Acid And Ceramides, catalogue 250 ml (1); variant mismatch: found Chemist At Play Exfoliating Body Wash | 4% (Salicylic Acid, Vitamin E & Lactic Acid) | Paraben & SLS Free | Gentle Exfoliating Shower Gel | Unisex (, catalogue 250 ml (1); variant mismatch: found Chemist at Play Exfoliating Body Wash with 4% Lactic Acid & Salicylic Acid Combo At Nykaa, Best Beauty Products Online, catalogue 250 ml (1); variant mismatch: found Chemist at Play Exfoliating Body Wash with 1% Salicylic Acid, 2% Lactic Acid, and Ceramides for Dry, Rough, Bumpy Strawberry Skin, for Men and Women (, catalogue 250 ml (1); variant mismatch: found Chemist at Play Body Wash Exfoliating for Dry Rough Bumpy Strawberry Skin with 1% Salicylic Acid 2% Lactic Acid and Ceramides for Men and Women | 236, catalogue 250 ml (1); variant mismatch: found Exfoliating Body Wash With Ceramides & Underam Roll-On With 5% Latic Acid By Chemist at Play, catalogue 250 ml (1)"
+    },
+    "prod-01": {
+      "productId": "prod-01",
+      "offers": [],
+      "blocker": "Official Dot & Key PDP via ScrapingAnt returned HTTP 200; exact Shopify variants are 80ml and 50ml, while catalogue quantity is 50 g (unit mismatch); no exact catalogue variant accepted."
     }
   }
 }
