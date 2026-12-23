@@ -160,7 +160,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       slug={product.id} productName={product.name} brand={product.brand} targetVariant={product.quantity}
       fallbackOffers={[{storeId:'tira',storeName:'Tira Beauty',price:359,originalPrice:399,inStock:true,shippingFee:null,deliveryDays:'Check retailer',purchaseUrl:url,evidence:'retailer_api',sourceType:'verified_live',verificationStatus:'verified_live',matchClassification:'verified_match',lastUpdated:checked}]}
     /></AppTestProviders>);
-    await screen.findByText('Retrieved 1 Indian retailer offers.');
+    await screen.findByText('Retailer listings checked; only fresh, exact-variant verified prices are shown.');
     expect(screen.getByRole('link', { name:'Buy' })).toHaveAttribute('href', url);
     expect(screen.getAllByText('₹359')).toHaveLength(2);
     expect(screen.queryByText('₹339')).not.toBeInTheDocument();
@@ -168,7 +168,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
     fetchMock.mockImplementation(async (input) => String(input).includes('/api/compare')
       ? Response.json({results:[{...quote, evidence:'retailer_api', inStock:false}]}) : Response.json({}));
     fireEvent.click(screen.getByRole('button', { name:'Refresh Live Prices' }));
-    await screen.findByText('Out of Stock');
+    await screen.findByText(/No verified exact-variant price yet/i);
     expect(screen.queryByRole('link', { name:'Buy' })).not.toBeInTheDocument();
   });
 

@@ -135,18 +135,16 @@ export function LiveRetailerPriceComparison({
         setRetailerStatuses(res.retailerStatuses);
         const cacheNote = res.fromCache ? ' (cached)' : '';
         setWorkerStatusMsg(
-          res.rejectedCount > 0
-            ? `Retrieved ${res.offers.length} Indian retailer offers${cacheNote} (${res.rejectedCount} mismatched offers filtered out).`
-            : res.offers.length > 0
-              ? `Retrieved ${res.offers.length} Indian retailer offers${cacheNote}.`
-              : 'No additional live retailer offers returned; showing local catalogue observations.'
+          res.offers.length > 0
+            ? `Retailer listings checked${cacheNote}; only fresh, exact-variant verified prices are shown.`
+            : 'No additional verified live retailer offers returned.'
         );
       } catch {
         if (signal?.aborted || reqId !== requestSeqRef.current) return;
         setHistoricalOnly(true);
         setWorkerOffers(previous => cachedObservations(previous || []));
         resolvedRef.current?.([], true);
-        setWorkerStatusMsg('Live Worker sync unavailable; displaying local catalogue observations.');
+        setWorkerStatusMsg('Live retailer sync unavailable; unverified prices are hidden.');
       } finally {
         if (!signal?.aborted && reqId === requestSeqRef.current) {
           setIsSyncingWorker(false);
@@ -250,11 +248,17 @@ export function LiveRetailerPriceComparison({
       chosen.set(key, preferRetailerObservation(existing, offer));
     }
 
-    const list = acceptedPriceRows([...chosen.values()]);
+    const list = acceptedPriceRows([...chosen.values()]).filter(
+      (offer) =>
+        isVerifiedLiveOffer(offer) &&
+        isComparableVariant(offer, targetVariant) &&
+        sanitizePrice(offer.originalPrice) !== null &&
+        offer.originalPrice! > offer.price,
+    );
     return sortOrder === 'price-asc'
       ? sortOffersCheapestFirst(list)
       : sortOffersCheapestFirst(list).reverse();
-  }, [fallbackOffers, historicalOnly, storedObservations, workerOffers, sortOrder, productName]);
+  }, [fallbackOffers, historicalOnly, storedObservations, workerOffers, sortOrder, productName, targetVariant]);
 
   const allRetailerOptions = useMemo(() => {
     const map = new Map<string, string>();
