@@ -3,9 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { normalizeCompareResults, rankSearchProducts, extractPricesFromText } from '../src/index.ts';
 import { fetchRetailer } from '../src/retailers.ts';
+import { coversProductName } from '../src/feedQuality.ts';
 
 const title = 'Minimalist Niacinamide Serum 30 ml';
 const checked = new Date().toISOString();
+test('only official product-page formulation evidence completes the Minimalist title match', () => {
+  const product = '10% Niacinamide Face Serum with Zinc PCA';
+  const retailerTitle = 'Minimalist Niacinamide 10% Face Serum';
+  assert.equal(coversProductName(product, `Minimalist ${retailerTitle}`), false);
+  assert.equal(coversProductName(product, `Minimalist ${retailerTitle} Official product-page All Ingredients: Niacinamide, Zinc PCA`), true);
+});
 const row = (retailer, price, mrp = null) => ({
   retailer, title, price, mrp, inStock: true, source: 'live', evidence: 'retailer_api',
   url: 'https://' + retailer + '.in/products/minimalist-niacinamide-serum',

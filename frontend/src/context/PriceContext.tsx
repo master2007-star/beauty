@@ -156,7 +156,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               url: rawUrl,
             });
 
-            if (!matchResult.compatible || matchPrice === null || !coversProductName(product.name, [liveEntry.brand, match.productTitle || liveEntry.productName].join(' '))) {
+            if (!matchResult.compatible || matchPrice === null || !coversProductName(product.name, [liveEntry.brand, match.productTitle || liveEntry.productName, match.productEvidence || ''].join(' '))) {
               continue;
             }
 
