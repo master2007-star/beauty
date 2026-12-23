@@ -18,11 +18,14 @@ it('shows only verified image-approved products in home and local search', async
   vi.stubGlobal('fetch', vi.fn(async () => Response.json(snapshot)));
   vi.stubGlobal('scrollTo', vi.fn());
   render(<App />);
-  expect(await screen.findByRole('heading', { name: 'The shelf edit' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'The shelf edit', level: 2 })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Save 10% Niacinamide Face Serum with Zinc PCA' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save Clear Face Cleansing Foam with pH 5.5' })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Save Green Tea Alcohol-Free Toner with Glycolic Acid' }).length).toBeGreaterThan(0);
   expect(screen.getByRole('button', { name: 'Save Maleic Bond Repair Complex 5% Hair Serum' })).toBeInTheDocument();
+  expect(screen.queryByText(/catalogue fallback offers/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Catalogue retailer comparison; not live-verified/i)).not.toBeInTheDocument();
+  expect(screen.getAllByText('4', { selector: '.catalogue-stats strong' })).toHaveLength(2);
   expect(screen.queryByText(/Studio Fix Fluid/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Watermelon Cooling Sunscreen/)).not.toBeInTheDocument();
 

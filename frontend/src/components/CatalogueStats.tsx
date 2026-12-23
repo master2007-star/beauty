@@ -1,6 +1,4 @@
-import { useMemo, useRef } from 'react';
-import { useInView, useReducedMotion } from 'framer-motion';
-import { RollingNumber } from './ui/rolling-number';
+import { useMemo } from 'react';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { getVerifiedLowestOffer } from '../lib/validation';
 
@@ -10,10 +8,6 @@ import { getVerifiedLowestOffer } from '../lib/validation';
  */
 export function CatalogueStats() {
   const { products } = useCatalogue();
-  const root = useRef<HTMLDivElement>(null);
-  const inView = useInView(root, { once: true, margin: '-40px' });
-  const reduced = useReducedMotion();
-
   const stats = useMemo(() => {
     const retailers = new Set<string>();
     let verified = 0;
@@ -31,16 +25,10 @@ export function CatalogueStats() {
   if (!products.length) return null;
 
   return (
-    <div ref={root} className="catalogue-stats" aria-label="Catalogue at a glance">
+    <div className="catalogue-stats" aria-label="Catalogue at a glance">
       {stats.map((stat) => (
         <div key={stat.label}>
-          <strong>
-            {reduced ? (
-              stat.value
-            ) : (
-              <RollingNumber value={inView ? stat.value : 0} mass={1} stiffness={70} damping={18} />
-            )}
-          </strong>
+          <strong>{stat.value}</strong>
           <span>{stat.label}</span>
         </div>
       ))}

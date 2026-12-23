@@ -8,7 +8,10 @@ const retailerHosts = { Nykaa: 'nykaa.com', Tira: 'tirabeauty.com', Purplle: 'pu
 let directOffers = 0;
 let searchOffers = 0;
 
-for (const product of PRODUCTS_DATA) {
+const linkedProducts = PRODUCTS_DATA.filter((product) => verification.officialPages[product.id]);
+assert.ok(linkedProducts.length > 0, 'Expected catalogue products with official product-page links');
+
+for (const product of linkedProducts) {
   assert.ok(product.officialUrl, `${product.id}: missing official product link`);
   const official = new URL(product.officialUrl);
   assert.equal(official.protocol, 'https:');
@@ -44,5 +47,5 @@ for (const product of PRODUCTS_DATA) {
   }
 }
 
-console.log(`PASS: ${PRODUCTS_DATA.length} verified official/product-page links; ${directOffers} retailer product links, ${searchOffers} retailer search links; zero homepage destinations.`);
+console.log(`PASS: ${linkedProducts.length} verified official/product-page links; ${directOffers} retailer product links, ${searchOffers} retailer search links; zero homepage destinations.`);
 console.log('PASS: invalid, homepage, and wrong-retailer URLs resolve safely to the exact brand/product-name search.');

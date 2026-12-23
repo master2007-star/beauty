@@ -132,7 +132,7 @@ export const AppContent: React.FC = () => {
   const priceFeedStatus = (
     <p role="status" className="price-feed-status text-sm text-amber-900">
       {liveFeedError ?? (isLiveLoaded
-        ? `${liveSnapshotCounts?.totalOffers ? 'Price feed checked' : 'Price feed empty'}${liveUpdatedLabel ? ` · ${liveUpdatedLabel}` : ''}: ${liveSnapshotCounts?.scrapedSuccessCount ?? 0} scraped-success, ${liveSnapshotCounts?.preservedCount ?? 0} preserved, ${liveSnapshotCounts?.fallbackCount ?? 0} catalogue fallback offers. Retailer entries: ${Object.entries(liveSnapshotCounts?.retailerCounts ?? {}).map(([retailer, count]) => `${retailer} ${count}`).join(', ') || 'none'}.`
+        ? `${liveSnapshotCounts?.scrapedSuccessCount ? 'Verified price feed checked' : 'No verified price offers currently available'}${liveUpdatedLabel ? ` · ${liveUpdatedLabel}` : ''}.`
         : 'Checking the price feed… catalogue prices are not verified live prices.')}
     </p>
   );

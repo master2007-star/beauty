@@ -7,7 +7,6 @@ import { ProductImage } from './ProductImage';
 import { ReferencePrice } from './ReferencePrice';
 import type { Product } from '../types';
 import { PRICE_ALERTS_EVENT, readPriceAlerts } from '../utils/priceAlerts';
-import { detectFakeDiscount } from '../lib/fakeDiscountDetector';
 
 interface ProductCardProps {
   product: Product;
@@ -27,7 +26,6 @@ export function ProductCard({ product, saved, onSave, searchQuery, onOpen }: Pro
   }, [product.id]);
   const best = getVerifiedLowestOffer(product.storeOffers);
   const discount = computeVerifiedDiscount(best?.price, best?.originalPrice);
-  const discountWarning = detectFakeDiscount(product.storeOffers);
   const route = product.slug || product.id;
   const query = searchQuery === undefined ? '' : `?q=${encodeURIComponent(product.brand + ' ' + product.name)}`;
   return (
@@ -49,10 +47,6 @@ export function ProductCard({ product, saved, onSave, searchQuery, onOpen }: Pro
             </> : <ReferencePrice product={product} />}</div>
             <span className="card-arrow" aria-label="View offers"><ArrowUpRight size={19} /></span>
           </div>
-          {discountWarning && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-4 text-amber-950" title={discountWarning.explanation}>
-            <strong>{discountWarning.kind === 'inflated_mrp' ? 'Discount looks inflated' : 'MRP higher than other stores'}</strong>
-            <span className="block">{discountWarning.explanation} Catalogue retailer comparison; not live-verified.</span>
-          </p>}
         </div>
       </Link>
     </article>
