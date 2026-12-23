@@ -58,6 +58,19 @@ describe('matching.ts — Exact Product Matching Engine', () => {
     expect(explicitBrandMismatch.verdict).toBe('brand_mismatch');
   });
 
+  it('accepts an exact canonical official product URL with exact product identity and size', () => {
+    const minimalist = PRODUCTS_DATA.find((p) => p.id === 'prod-03')!;
+    const result = evaluateProductMatch(minimalist, {
+      productId: minimalist.id,
+      brand: minimalist.brand,
+      name: '10% Niacinamide Face Serum with Zinc PCA',
+      quantity: '30ml',
+      url: `${minimalist.officialUrl}?variant=44802331148449`,
+    });
+    expect(result.compatible).toBe(true);
+    expect(result.verdict).toBe('verified_match');
+  });
+
   it('rejects incompatible sizes and units', () => {
     const wrongSize = evaluateProductMatch(dotAndKeySunscreen, {
       productId: 'prod-01',

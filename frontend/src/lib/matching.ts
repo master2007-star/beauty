@@ -173,7 +173,18 @@ export function evaluateProductMatch(
       reasons: [`Brand mismatch: expected "${product.brand}", got "${candidate.brand}"`],
     };
   }
-  if (candidate.url && !urlMatchesProductBrand(candidate.url, product.brand, product.name)) {
+  const isCanonicalOfficialUrl = (() => {
+    if (!candidate.url || !product.officialUrl) return false;
+    try {
+      const official = new URL(product.officialUrl);
+      const listed = new URL(candidate.url);
+      return official.hostname === listed.hostname
+        && official.pathname.replace(/\/+$/, '') === listed.pathname.replace(/\/+$/, '');
+    } catch {
+      return false;
+    }
+  })();
+  if (candidate.url && !isCanonicalOfficialUrl && !urlMatchesProductBrand(candidate.url, product.brand, product.name)) {
     return {
       verdict: 'brand_mismatch',
       compatible: false,
