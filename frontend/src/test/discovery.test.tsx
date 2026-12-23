@@ -26,6 +26,7 @@ it('shows only verified image-approved products in home and local search', async
   expect(screen.queryByText(/catalogue fallback offers/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/Catalogue retailer comparison; not live-verified/i)).not.toBeInTheDocument();
   expect(screen.getAllByText('3', { selector: '.catalogue-stats strong' })).toHaveLength(2);
+  expect(screen.queryByRole('heading', { name: 'Sunscreen, compared' })).not.toBeInTheDocument();
   expect(screen.queryByText(/Studio Fix Fluid/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Watermelon Cooling Sunscreen/)).not.toBeInTheDocument();
 

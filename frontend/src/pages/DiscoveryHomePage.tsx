@@ -32,7 +32,9 @@ export function DiscoveryHomePage({ toggleWishlist, isWishlisted, onOpenUniversa
   const featured = useMemo(() => [...products].sort((a, b) =>
     Number(Boolean(getVerifiedLowestOffer(b.storeOffers))) - Number(Boolean(getVerifiedLowestOffer(a.storeOffers)))
   ).slice(0, 8), [products]);
-  const sunscreen = useMemo(() => searchProductsLocal(products, 'sunscreen'), [products]);
+  const sunscreen = useMemo(() => searchProductsLocal(products, 'sunscreen').filter((product) =>
+    product.subcategory.toLocaleLowerCase() === 'sunscreen' || product.name.toLocaleLowerCase().includes('sunscreen'),
+  ), [products]);
   const home = useRef<HTMLDivElement>(null);
   const pose = useRef<BottlePose>({ lift: 0, macro: 0, gather: 0, fall: 0, ripple: 0 });
   const [sceneReady, setSceneReady] = useState(false);
