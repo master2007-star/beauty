@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-23T17:36:18Z",
-  "updatedLabel": "23 Dec 2026, 11:06 PM IST",
+  "updatedAt": "2026-12-24T08:39:58Z",
+  "updatedLabel": "24 Dec 2026, 2:09 PM IST",
   "totalProducts": 31,
   "totalOffers": 5,
   "scrapedSuccessCount": 5,
@@ -9,8 +9,7 @@
   "officialStoreTotal": 0,
   "officialStoreSuccessCount": 0,
   "providerPolicy": [
-    "SerpApi Google Shopping India",
-    "ScrapingAnt API"
+    "ScrapingAnt API used for this refresh; retained records preserve their original evidenceSource"
   ],
   "products": {
     "prod-02": {
@@ -90,15 +89,15 @@
           "stockStatus": "In Stock",
           "matchedTitle": "Niacinamide 10% Face Serum",
           "matchedVariant": "30ml",
-          "variantEvidence": "Official Shopify variant title/option: 30ml; official PDP All Ingredients explicitly lists Zinc PCA.",
+          "variantEvidence": "Exact Shopify variant 30ml; JSON variant id/URL bound to official JSON-LD in-stock offer SKU 8906128100030.",
           "productEvidence": "Official product-page All Ingredients: Water/Aqua, Niacinamide, Dimethyl Isosorbide, Ethoxydiglycol, Propanediol, Zinc PCA, Pentylene Glycol, Glycerin, Pseudoalteromonas Ferment Extract, Zinc Glycinate, Acetyl Glucosamine, Allantoin, Sodium Hyaluronate, Hydroxyethylcellulose, Phenoxyethanol, Xanthan Gum, Lecithin, Sclerotium Gum, Pullulan, Sodium Lactate, PEG/PPG-17/6 copolymer.",
           "purchaseUrl": "https://beminimalist.co/products/niacinamide-10-with-matmarine?variant=44802331148449",
           "resolvedUrl": "https://beminimalist.co/products/niacinamide-10-with-matmarine?variant=44802331148449",
           "sourceType": "live",
           "status": "success",
-          "lastChecked": "23 Dec 2026, 11:06 PM IST",
-          "lastCheckedAt": "2026-12-23T17:36:18Z",
-          "evidenceSource": "ScrapingAnt API official Shopify variant JSON",
+          "lastChecked": "24 Dec 2026, 2:09 PM IST",
+          "lastCheckedAt": "2026-12-24T08:39:58Z",
+          "evidenceSource": "ScrapingAnt API official Shopify variant JSON + JSON-LD (variant URL, INR price, InStock)",
           "productTitle": "10% Niacinamide Face Serum with Zinc PCA"
         }
       ]
@@ -148,6 +147,7 @@
     "prod-10": {
       "productId": "prod-10",
       "productName": "Clear Face Cleansing Foam with pH 5.5",
+      "blocker": "Not public: retained Biddano observation is stale; its title omits catalogue name tokens 'pH 5.5' and is rejected by the exact name matcher. Sebamed official-domain ScrapingAnt request resolved to the brand homepage without product/price evidence.",
       "brand": "Sebamed",
       "offers": [
         {
@@ -200,14 +200,14 @@
           "stockStatus": "In Stock",
           "matchedTitle": "Green Tea Alcohol-Free Pore Tightening Face Toner For Oily & Acne-Prone Skin",
           "matchedVariant": "200 ml",
-          "variantEvidence": "Official Shopify variant title/option: 200 ml",
+          "variantEvidence": "Exact Shopify variant 200 ml; JSON variant id/URL bound to official JSON-LD in-stock offer SKU 737534800058.",
           "purchaseUrl": "https://plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1?variant=46050859778108",
           "resolvedUrl": "https://plumgoodness.com/products/green-tea-alcohol-free-pore-tightening-face-toner-for-oily-acne-prone-skin-1?variant=46050859778108",
           "sourceType": "live",
           "status": "success",
-          "lastChecked": "23 Dec 2026, 11:06 PM IST",
-          "lastCheckedAt": "2026-12-23T17:36:18Z",
-          "evidenceSource": "ScrapingAnt API official Shopify variant JSON"
+          "lastChecked": "24 Dec 2026, 2:09 PM IST",
+          "lastCheckedAt": "2026-12-24T08:39:58Z",
+          "evidenceSource": "ScrapingAnt API official Shopify variant JSON + ProductGroup JSON-LD (variant id, INR price, InStock)"
         }
       ]
     },
@@ -329,14 +329,14 @@
           "stockStatus": "In Stock",
           "matchedTitle": "Maleic Bond Repair Complex 5% Hair Serum",
           "matchedVariant": "50ml",
-          "variantEvidence": "Official Shopify variant title/option: 50ml",
+          "variantEvidence": "Exact Shopify variant 50ml; JSON variant id/URL bound to official JSON-LD in-stock offer SKU 8906128100788.",
           "purchaseUrl": "https://beminimalist.co/products/maleic-bond-repair-complex-05?variant=45880086757537",
           "resolvedUrl": "https://beminimalist.co/products/maleic-bond-repair-complex-05?variant=45880086757537",
           "sourceType": "live",
           "status": "success",
-          "lastChecked": "23 Dec 2026, 11:06 PM IST",
-          "lastCheckedAt": "2026-12-23T17:36:18Z",
-          "evidenceSource": "ScrapingAnt API official Shopify variant JSON"
+          "lastChecked": "24 Dec 2026, 2:09 PM IST",
+          "lastCheckedAt": "2026-12-24T08:39:58Z",
+          "evidenceSource": "ScrapingAnt API official Shopify variant JSON + JSON-LD (variant URL, INR price, InStock)"
         }
       ]
     },
