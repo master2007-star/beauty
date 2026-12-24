@@ -23,10 +23,12 @@ it('shows only verified image-approved products in home and local search', async
   expect(screen.queryByRole('button', { name: 'Save Clear Face Cleansing Foam with pH 5.5' })).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Save Green Tea Alcohol-Free Toner with Glycolic Acid' }).length).toBeGreaterThan(0);
   expect(screen.getByRole('button', { name: 'Save Maleic Bond Repair Complex 5% Hair Serum' })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'Save Ultra UV Hydrating Sunscreen' }).length).toBeGreaterThan(0);
   expect(screen.queryByText(/catalogue fallback offers/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/Catalogue retailer comparison; not live-verified/i)).not.toBeInTheDocument();
-  expect(screen.getAllByText('3', { selector: '.catalogue-stats strong' })).toHaveLength(2);
-  expect(screen.queryByRole('heading', { name: 'Sunscreen, compared' })).not.toBeInTheDocument();
+  expect(screen.getAllByText('15', { selector: '.catalogue-stats strong' })).toHaveLength(2);
+  expect(screen.getByRole('heading', { name: 'Sunscreen, compared' })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'Save Oxybenzone & OMC Free Sunscreen' }).length).toBeGreaterThan(0);
   expect(screen.queryByText(/Studio Fix Fluid/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Watermelon Cooling Sunscreen/)).not.toBeInTheDocument();
 
@@ -78,7 +80,12 @@ it('does not surface unverified universal-search discoveries', async () => {
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'unverified sunscreen', level: 1 })).toBeInTheDocument();
   expect(screen.queryByText('Unverified Sunscreen')).not.toBeInTheDocument();
-  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  const verifiedCards = screen.getAllByRole('article');
+  expect(verifiedCards.length).toBeGreaterThan(0);
+  for (const card of verifiedCards) {
+    expect(card.textContent).toContain("Re'equil Official Store");
+    expect(card.textContent).toContain('Best Price');
+  }
 });
 
 it('does not classify verified toner as a sunscreen search result', async () => {
@@ -87,9 +94,9 @@ it('does not classify verified toner as a sunscreen search result', async () => 
   vi.stubGlobal('scrollTo', vi.fn());
   history.replaceState(null, '', '/search?q=sunscreen');
   render(<App />);
-  expect(await screen.findByText('0 products · 0 brands')).toBeInTheDocument();
+  expect(await screen.findByText('4 products · 1 brands')).toBeInTheDocument();
   expect(screen.queryByText('Green Tea Alcohol-Free Toner with Glycolic Acid')).not.toBeInTheDocument();
-  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('article')).toHaveLength(4);
 });
 
 it('keeps the rebuilt homepage feature destinations reachable from its tools and navigation', async () => {

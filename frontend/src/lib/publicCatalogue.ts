@@ -2,7 +2,11 @@ import imageSources from '../../public/images/products/sources.json';
 import type { Product } from '../types';
 import { getVerifiedLowestOffer, sanitizePrice } from './validation';
 
-const verifiedImageIds = new Set(['prod-03', 'prod-10', 'prod-11', 'prod-22']);
+const verifiedImageIds = new Set([
+  'prod-03', 'prod-10', 'prod-11', 'prod-22',
+  'prod-32', 'prod-33', 'prod-34', 'prod-35', 'prod-36', 'prod-37',
+  'prod-38', 'prod-39', 'prod-40', 'prod-41', 'prod-42', 'prod-43',
+]);
 const imageRecords = imageSources.images as Record<string, { src: string; kind: string; title: string }>;
 
 /** Public eligibility is intentionally stricter than internal candidate retention. */

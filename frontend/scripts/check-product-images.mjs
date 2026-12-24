@@ -8,7 +8,11 @@ const catalogue = await readFile(new URL('src/data/products.ts', root), 'utf8');
 const alternatives = await readFile(new URL('src/data/alternatives.ts', root), 'utf8');
 const app = await readFile(new URL('src/App.tsx', root), 'utf8');
 const productImages = [...catalogue.matchAll(/id: '(prod-\d+)',[\s\S]*?image: ['"]([^'"]+)['"]/g)];
-const publicIds = new Set(['prod-03', 'prod-10', 'prod-11', 'prod-22']);
+const publicIds = new Set([
+  'prod-03', 'prod-10', 'prod-11', 'prod-22',
+  'prod-32', 'prod-33', 'prod-34', 'prod-35', 'prod-36', 'prod-37',
+  'prod-38', 'prod-39', 'prod-40', 'prod-41', 'prod-42', 'prod-43',
+]);
 const publicProductImages = productImages.filter(([, id]) => publicIds.has(id));
 const entries = Object.entries(provenance.images);
 const baseArg = process.argv.find((arg) => arg.startsWith('--base-url='));
@@ -26,7 +30,7 @@ assert.ok(!alternatives.includes('images.unsplash.com'), 'Generic dupe images re
 
 for (const [, id, src] of publicProductImages) {
   assert.equal(provenance.images[id]?.src, src, `Missing provenance for ${id}`);
-  assert.ok(['prod-03', 'prod-10', 'prod-11', 'prod-22'].includes(id), `${id}: not explicitly image-approved for public use`);
+  assert.ok(publicIds.has(id), `${id}: not explicitly image-approved for public use`);
 }
 for (const match of alternatives.matchAll(/image: ['"]([^'"]+)['"]/g)) {
   assert.ok(entries.some(([, image]) => image.src === match[1]), `Missing dupe asset ${match[1]}`);
