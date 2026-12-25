@@ -5,7 +5,8 @@ import { ArrowRight, Search } from 'lucide-react';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { useWishlist } from '../hooks/useWishlist';
 import { searchProductsLocal } from '../lib/matching';
-import { searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
+import { correctBeautyTypos } from '../../../worker/src/feedQuality';
+import { searchUniversalProducts, convertWorkerSearchProduct, saveDiscoveredProductsLocally } from '../lib/searchEngine';
 import { getVerifiedLowestOffer, formatINR, computeVerifiedDiscount } from '../lib/validation';
 import { ProductCard } from '../components/ProductCard';
 import { Button } from '../components/ui/button';
@@ -31,7 +32,12 @@ export function SearchResultsPage() {
     let active = true;
     const controller = new AbortController();
     void searchUniversalProducts(query, { signal: controller.signal })
-      .then(results => { if (active) setRemote(results.map(convertWorkerSearchProduct).filter(isPublicCatalogueProduct)); })
+      .then(results => {
+        if (!active) return;
+        const verified = results.map(convertWorkerSearchProduct).filter(isPublicCatalogueProduct);
+        if (verified.length) saveDiscoveredProductsLocally(verified);
+        setRemote(verified);
+      })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
@@ -42,20 +48,32 @@ export function SearchResultsPage() {
     for (const product of [...searchProductsLocal(products.filter(isPublicCatalogueProduct), query), ...remote]) {
       const key = `${product.brand}|${product.name}|${product.quantity}`.toLowerCase();
       const local = unique.get(key);
-      unique.set(key, local ? { ...local, storeOffers: [...local.storeOffers, ...product.storeOffers] } : product);
+      unique.set(key, local ? {
+        ...local,
+        image: local.image || product.image,
+        storeOffers: [...local.storeOffers, ...product.storeOffers],
+      } : product);
     }
     return [...unique.values()];
   }, [products, remote, query]);
 
   const strictCategory = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase();
+    const term = correctBeautyTypos(query.trim()).toLocaleLowerCase();
     const categories: Record<string, string> = {
       sunscreen: 'sunscreen',
       toner: 'toners',
       serum: 'serums',
       'face wash': 'face wash',
+      cleanser: 'cleanser',
       moisturiser: 'moisturiser',
       moisturizer: 'moisturiser',
+      shampoo: 'shampoo',
+      conditioner: 'conditioner',
+      perfume: 'perfume',
+      fragrance: 'perfume',
+      lipstick: 'lipstick',
+      foundation: 'foundation',
+      mascara: 'mascara',
     };
     return Object.entries(categories).find(([keyword]) => term === keyword || term.startsWith(`${keyword} `))?.[1];
   }, [query]);

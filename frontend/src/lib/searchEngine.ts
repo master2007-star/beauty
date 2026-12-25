@@ -1,4 +1,4 @@
-import { coversProductName } from '../../../worker/src/feedQuality';
+import { correctBeautyTypos, coversProductName, isValidProductImageUrl } from '../../../worker/src/feedQuality';
 import { evaluateProductMatch } from './matching';
 import {
   detectQueryIntent,
@@ -21,6 +21,8 @@ import type { Product, RetailerOffer } from '../types';
 
 export const DEFAULT_WORKER_URL = 'https://pricewise-compare.a4megaboi.workers.dev';
 const SEARCH_HISTORY_KEY = 'pricewise:search-history';
+const SEARCH_CACHE_PREFIX = 'pricewise:search-cache:v1:';
+const DISCOVERED_CATALOGUE_STORAGE_KEY = 'pricewise:discovered-catalogue:v1';
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export interface WorkerSearchProduct {
@@ -80,10 +82,18 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
     const reg = registerDiscoveredRetailer(offer.url || '', offer.retailer, intent.category);
     const evidence = verifiedEvidence(offer.evidence, offer.url);
     const variant = parseQuantityUnit(offer.variantDetected);
-    const verified = coversProductName(item.title, [offer.title, offer.variantDetected].join(' ')) && evidence && offer.source === 'live' && offer.verificationStatus === 'verified_live'
-      && offer.matchClassification === 'verified_match' && intent.category !== 'makeup'
-      && size && variant && size.amount === variant.amount && size.unit === variant.unit
-      && isDirectProductUrl(offer.url) && toIsoOrNull(offer.updatedAt)
+    const hasStructuredMakeupVariant = evidence === 'retailer_api' && Boolean(offer.variantDetected && offer.variantDetected.trim());
+    const sizeMatches = Boolean(size && variant && size.amount === variant.amount && size.unit === variant.unit)
+      || (intent.category === 'makeup' && hasStructuredMakeupVariant);
+    const verified = coversProductName(item.title, [offer.title, offer.variantDetected].join(' '))
+      && evidence
+      && offer.source === 'live'
+      && offer.verificationStatus === 'verified_live'
+      && offer.matchClassification === 'verified_match'
+      && (intent.category !== 'makeup' || hasStructuredMakeupVariant)
+      && sizeMatches
+      && isDirectProductUrl(offer.url)
+      && toIsoOrNull(offer.updatedAt)
       && Date.parse(toIsoOrNull(offer.updatedAt)!) <= Date.now() + 60_000
       && Date.now() - Date.parse(toIsoOrNull(offer.updatedAt)!) <= 24 * 60 * 60 * 1000
       && typeof offer.inStock === 'boolean';
@@ -92,8 +102,9 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       storeName: offer.retailer,
       retailerDomain: reg?.domain,
       title: offer.title,
+      variant: offer.variantDetected || (size ? size.raw : undefined),
       price: offer.price,
-      originalPrice: offer.mrp && offer.mrp > offer.price ? offer.mrp : undefined,
+      originalPrice: offer.mrp && offer.mrp >= offer.price ? offer.mrp : undefined,
       shippingFee: null,
       isShippingDisclosed: false,
       deliveryDays: 'Check retailer',
@@ -109,6 +120,7 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
   }));
   const best = getVerifiedLowestOffer(offers);
   const displayPrice = best?.price ?? 0;
+  const safeImage = isValidProductImageUrl(item.imageUrl) ? item.imageUrl!.trim() : '';
   return {
     id: slugId,
     slug: slugId,
@@ -120,10 +132,11 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
     quantity,
     price: displayPrice,
     originalPrice: best?.originalPrice,
-    image: item.imageUrl || '',
-    officialUrl: item.productUrl || undefined,
-    officialUrlKind: item.productUrl ? 'retailer' : undefined,
+    image: safeImage,
+    officialUrl: best?.purchaseUrl || item.productUrl || undefined,
+    officialUrlKind: (best?.purchaseUrl || item.productUrl) ? 'retailer' : undefined,
     priceStatus: displayPrice ? 'live' : 'unavailable',
+    liveCheckedAt: best?.lastUpdated,
     description: `Compare Indian retailer listings for ${query} in INR. Confirm exact variant, seller, and delivery with the retailer.`,
     keyIngredients: [],
     howToUse: {
@@ -270,6 +283,69 @@ async function fetchJsonWithRetry(url: string, signal?: AbortSignal, timeoutMs =
   throw lastError;
 }
 
+/** Save verified discovered products locally so reloads and product pages resolve instantly. */
+export function saveDiscoveredProductsLocally(items: Product[]): void {
+  if (!items.length) return;
+  try {
+    const existing = loadDiscoveredProductsLocally();
+    const byId = new Map<string, Product>();
+    for (const prod of [...existing, ...items]) {
+      byId.set(prod.id, prod);
+    }
+    const merged = [...byId.values()].slice(-200);
+    localStorage.setItem(DISCOVERED_CATALOGUE_STORAGE_KEY, JSON.stringify(merged));
+  } catch {
+    // Storage quota or unavailable
+  }
+}
+
+export function loadDiscoveredProductsLocally(): Product[] {
+  try {
+    const raw = localStorage.getItem(DISCOVERED_CATALOGUE_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Product[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Fetch fresh verified auto-discovered products from Worker /api/catalogue. */
+export async function fetchDiscoveredCatalogue(options: { signal?: AbortSignal; workerUrl?: string } = {}): Promise<WorkerSearchProduct[]> {
+  const base = (options.workerUrl || getWorkerBaseUrl()).replace(/\/+$/, '');
+  try {
+    const payload = await fetchJsonWithRetry(`${base}/api/catalogue`, options.signal, 8000);
+    return Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function readSessionSearchCache(cacheKey: string): WorkerSearchProduct[] | null {
+  try {
+    const raw = sessionStorage.getItem(SEARCH_CACHE_PREFIX + cacheKey);
+    if (!raw) return null;
+    const entry = JSON.parse(raw) as CacheEntry<WorkerSearchProduct[]>;
+    if (entry && entry.expiresAt > Date.now() && Array.isArray(entry.value)) return entry.value;
+    sessionStorage.removeItem(SEARCH_CACHE_PREFIX + cacheKey);
+  } catch {
+    // Storage optional
+  }
+  return null;
+}
+
+function writeSessionSearchCache(cacheKey: string, products: WorkerSearchProduct[]): void {
+  try {
+    const entry: CacheEntry<WorkerSearchProduct[]> = {
+      value: products,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    };
+    sessionStorage.setItem(SEARCH_CACHE_PREFIX + cacheKey, JSON.stringify(entry));
+  } catch {
+    // Storage optional
+  }
+}
+
 /**
  * Search universal Indian products via the Worker with caching, deduplication, and cancellation.
  */
@@ -277,7 +353,7 @@ export async function searchUniversalProducts(
   query: string,
   options: { signal?: AbortSignal; forceRefresh?: boolean; workerUrl?: string } = {}
 ): Promise<WorkerSearchProduct[]> {
-  const trimmed = query.trim();
+  const trimmed = correctBeautyTypos(query.trim());
   if (trimmed.length < 2 || isNonBeautyQuery(trimmed)) return [];
 
   const base = (options.workerUrl || getWorkerBaseUrl()).replace(/\/+$/, '');
@@ -287,6 +363,11 @@ export async function searchUniversalProducts(
     const cached = searchCache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
       return cached.value;
+    }
+    const sessionCached = readSessionSearchCache(cacheKey);
+    if (sessionCached) {
+      searchCache.set(cacheKey, { value: sessionCached, expiresAt: now + CACHE_TTL_MS });
+      return sessionCached;
     }
   }
 
@@ -315,6 +396,7 @@ export async function searchUniversalProducts(
         }
       }
       searchCache.set(cacheKey, { value: products, expiresAt: Date.now() + CACHE_TTL_MS });
+      writeSessionSearchCache(cacheKey, products);
       return products;
     } finally {
       if (!options.signal) inflightSearch.delete(cacheKey);
@@ -337,7 +419,7 @@ export async function fetchLiveRetailerOffers(params: {
   signal?: AbortSignal;
   forceRefresh?: boolean;
 }): Promise<LiveCompareFetchResult> {
-  const trimmed = decodeHtmlEntities(params.query.trim());
+  const trimmed = decodeHtmlEntities(correctBeautyTypos(params.query.trim()));
   const cacheKey = `${(params.productId || '').toLowerCase()}::${trimmed.toLowerCase()}::${(params.targetVariant || params.product?.quantity || '').toLowerCase()}`;
   const now = Date.now();
 
@@ -402,7 +484,7 @@ export async function fetchLiveRetailerOffers(params: {
         }
 
         const cleanMrp = sanitizePrice(row.mrp);
-        const mrp = cleanMrp !== null && cleanMrp > cleanPrice ? cleanMrp : undefined;
+        const mrp = cleanMrp !== null && cleanMrp >= cleanPrice ? cleanMrp : undefined;
         const direct = isDirectProductUrl(url);
         const evidence = verifiedEvidence(row.evidence, rawUrl);
         const expectedSize = parseQuantityUnit(params.targetVariant || params.product?.quantity || trimmed);
@@ -422,6 +504,7 @@ export async function fetchLiveRetailerOffers(params: {
           storeName: displayName,
           retailerDomain: domain,
           title: cleanTitle,
+          variant: row.variantDetected || (observedSize ? observedSize.raw : undefined),
           price: cleanPrice,
           originalPrice: mrp,
           shippingFee: null,

@@ -39,9 +39,37 @@ jobs:
           command: deploy
 
       - name: Sync GEMINI_API_KEY secret to Cloudflare Worker
-        if: ${{ env.GEMINI_API_KEY != '' }}
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY
+          else
+            echo "GEMINI_API_KEY secret not set; skipping sync."
+          fi
+
+      - name: Sync SERPAPI_KEY secret to Cloudflare Worker
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: |
+          if [ -n "$SERPAPI_KEY" ]; then
+            printf '%s' "$SERPAPI_KEY" | npx wrangler secret put SERPAPI_KEY
+          else
+            echo "SERPAPI_KEY secret not set; skipping sync."
+          fi
+
+      - name: Sync SCRAPINGANT_KEY secret to Cloudflare Worker
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SCRAPINGANT_KEY: ${{ secrets.SCRAPINGANT_KEY }}
+        run: |
+          if [ -n "$SCRAPINGANT_KEY" ]; then
+            printf '%s' "$SCRAPINGANT_KEY" | npx wrangler secret put SCRAPINGANT_KEY
+          else
+            echo "SCRAPINGANT_KEY secret not set; skipping sync."
+          fi

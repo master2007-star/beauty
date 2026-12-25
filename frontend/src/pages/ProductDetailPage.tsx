@@ -1,7 +1,7 @@
 import { SearchFallback } from '../components/SearchFallback';
 import { canWishlistProduct } from '../context/wishlistContextValue';
 import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
-import { cachedObservations, searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
+import { cachedObservations, loadDiscoveredProductsLocally, searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Heart,
@@ -74,6 +74,8 @@ export const ProductDetailPage: React.FC = () => {
     if (catalogueProduct) return catalogueProduct;
     if (routeProduct && (routeProduct.slug === slugOrId || routeProduct.id === slugOrId)) return routeProduct;
     if (discoveredProduct && (discoveredProduct.slug === slugOrId || discoveredProduct.id === slugOrId)) return discoveredProduct;
+    const cachedDiscovered = loadDiscoveredProductsLocally().find((p) => p.slug === slugOrId || p.id === slugOrId);
+    if (cachedDiscovered) return cachedDiscovered;
     try {
       const saved = localStorage.getItem(`pricewise:search-product:${slugOrId}`) || sessionStorage.getItem(`pricewise:search-product:${slugOrId}`);
       if (saved) {
@@ -284,8 +286,8 @@ export const ProductDetailPage: React.FC = () => {
                       {formatINR(displayPrice)}
                     </span>
 
-                    {discount && displayMrp && (
-                      <span className="text-base price-numeric text-olive-500 line-through">
+                    {displayMrp && displayMrp >= displayPrice && (
+                      <span className={`text-base price-numeric text-olive-500 ${discount ? 'line-through' : ''}`}>
                         MRP {formatINR(displayMrp)}
                       </span>
                     )}

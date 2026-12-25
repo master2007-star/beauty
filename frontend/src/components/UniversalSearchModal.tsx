@@ -32,6 +32,7 @@ import {
   getSearchHistory,
   getWorkerBaseUrl,
   recordSearchHistory,
+  saveDiscoveredProductsLocally,
   searchUniversalProducts,
   setWorkerBaseUrl,
   type WorkerSearchProduct,
@@ -145,6 +146,8 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
         });
         if (!controller.signal.aborted && currentSeq === seqRef.current) {
           setRemoteProducts(results);
+          const verified = results.map(convertWorkerSearchProduct).filter(isPublicCatalogueProduct);
+          if (verified.length) saveDiscoveredProductsLocally(verified);
           setHistory(recordSearchHistory(trimmed));
         }
       } catch {

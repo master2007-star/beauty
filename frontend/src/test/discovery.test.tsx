@@ -5,7 +5,33 @@ import { ProductCard } from '../components/ProductCard';
 import { PRODUCTS_DATA } from '../data/products';
 import type { RetailerOffer } from '../types';
 import { App } from '../App';
-import snapshot from '../../public/data/live-prices.json';
+import rawSnapshot from '../../public/data/live-prices.json';
+// Shift fixture timestamps uniformly so relative ages (e.g. intentionally stale prod-10) stay identical.
+const snapshotShiftMs = Date.now() - Date.parse(rawSnapshot.updatedAt);
+const shiftIso = (value: unknown) => {
+  if (typeof value !== 'string') return value;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed + snapshotShiftMs).toISOString() : value;
+};
+const snapshot = {
+  ...rawSnapshot,
+  updatedAt: shiftIso(rawSnapshot.updatedAt),
+  products: Object.fromEntries(
+    Object.entries(rawSnapshot.products).map(([id, entry]) => [
+      id,
+      {
+        ...entry,
+        offers: Array.isArray(entry.offers)
+          ? entry.offers.map((offer) => ({
+              ...offer,
+              ...(offer.lastCheckedAt ? { lastCheckedAt: shiftIso(offer.lastCheckedAt) } : {}),
+              ...(offer.lastUpdated ? { lastUpdated: shiftIso(offer.lastUpdated) } : {}),
+            }))
+          : entry.offers,
+      },
+    ]),
+  ),
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();

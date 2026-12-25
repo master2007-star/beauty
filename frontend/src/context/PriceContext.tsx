@@ -31,6 +31,7 @@ import type { LocalPriceObservation, Product, RetailerOffer } from '../types';
 import { PriceContext } from './priceContextValue';
 import { isFreshSnapshot, livePriceSnapshotUrl, snapshotCounts, snapshotFailureLabel } from './livePriceSnapshot';
 import { publicCatalogue } from '../lib/publicCatalogue';
+import { convertWorkerSearchProduct, fetchDiscoveredCatalogue, loadDiscoveredProductsLocally } from '../lib/searchEngine';
 
 function normalizeCatalogProducts(baseProducts: Product[]): Product[] {
   return baseProducts.map((product) => {
@@ -259,6 +260,30 @@ export function PriceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { void syncLocalSnapshot(); }, [syncLocalSnapshot]);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const mergeDiscovered = (incoming: Product[]) => {
+      const valid = publicCatalogue(incoming);
+      if (!valid.length || !active) return;
+      setProducts((prev) => {
+        const seen = new Set(prev.map((p) => `${p.brand}|${p.name}|${p.quantity}`.toLowerCase()));
+        const additions = valid.filter((p) => {
+          const key = `${p.brand}|${p.name}|${p.quantity}`.toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        return additions.length ? [...prev, ...additions] : prev;
+      });
+    };
+    mergeDiscovered(loadDiscoveredProductsLocally());
+    void fetchDiscoveredCatalogue({ signal: controller.signal })
+      .then((rows) => mergeDiscovered(rows.map(convertWorkerSearchProduct)))
+      .catch(() => {});
+    return () => { active = false; controller.abort(); };
+  }, []);
 
   const recordObservation = useCallback(
     async (input: {

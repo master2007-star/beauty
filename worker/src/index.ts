@@ -1,5 +1,13 @@
 import { discoveryIdentities } from './discovery.ts';
-import { coversProductName, foldProductText, plausibleQuote, plausibleQuotes } from './feedQuality.ts';
+import {
+  correctBeautyTypos,
+  coversProductName,
+  foldProductText,
+  isMultipackOrBundleText,
+  isValidProductImageUrl,
+  plausibleQuote,
+  plausibleQuotes,
+} from './feedQuality.ts';
 import {
   detectProductCategory,
   fetchRetailer,
@@ -14,20 +22,36 @@ import {
   UNSUPPORTED_BEAUTY_MESSAGE,
   unwrapGroundingRedirect,
 } from './retailers.ts';
+import {
+  fetchPdpHtmlViaScrapingAnt,
+  fetchSerpApiProductStores,
+  parseScrapingAntJsonPayload,
+  searchOfficialShopifyStores,
+  searchSerpApiShopping,
+  selectExactShopifyVariant,
+  SHOPIFY_D2C_STORES,
+  type VerifiedShopifyVariantProduct,
+} from './shopifyStores.ts';
 
 export interface Env {
   GEMINI_API_KEY?: string;
+  SERPAPI_KEY?: string;
+  SCRAPINGANT_KEY?: string;
+  CATALOGUE_KV?: {
+    get(key: string): Promise<string | null>;
+    put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  };
 }
 
 /**
  * PriceWise India - Cloudflare Worker Universal Edge Search & Live Price Comparison API
  *
- * Provides GET /search?q=<query> and GET /compare?q=<query> with CORS enabled.
- * Zero-paid-API architecture:
- * - Queries public Indian store search endpoints & public web shopping results
- * - Dynamically discovers Indian retailers across Electronics, Computers, Beauty, Fashion & General
- * - Extracts public JSON-LD / OpenGraph metadata when permitted (respecting blocks/CAPTCHAs)
- * - Merges with GitHub live-prices.json snapshot fallback for beauty catalogue items
+ * Provides GET /api/search?q=<query>, GET /api/compare?q=<query>, and GET /api/catalogue.
+ * Approved-API priority:
+ * - Official Indian beauty D2C Shopify stores first via ScrapingAnt API (SCRAPINGANT_KEY)
+ * - SerpApi Google Shopping India backup (SERPAPI_KEY) with ScrapingAnt PDP verification
+ * - Auto-caches & persists verified exact-variant in-stock products with real images
+ * - Merges with GitHub live-prices.json snapshot for scheduled catalogue refreshes
  */
 
 export interface RetailerCompareResult {
@@ -160,7 +184,238 @@ function collectRetailerSearchItems(payload: unknown): any[] {
   return found;
 }
 
-async function getSearchProducts(query: string, geminiApiKey?: string) {
+const DISCOVERED_CATALOGUE_KEY = 'pricewise:discovered-catalogue:v1';
+const DISCOVERED_CATALOGUE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function isFreshTimestamp(value?: string): boolean {
+  const ts = Date.parse(value || '');
+  return Number.isFinite(ts) && ts <= Date.now() + 60_000 && Date.now() - ts <= DISCOVERED_CATALOGUE_TTL_MS;
+}
+
+/** True only when a product satisfies every hard rule for public display/persistence. */
+export function isEligiblePublicProduct(product: SearchProduct): boolean {
+  if (!product.id || !product.title || !product.brand || !product.quantity) return false;
+  if (!isValidProductImageUrl(product.imageUrl)) return false;
+  if (!Array.isArray(product.offers) || product.offers.length === 0) return false;
+  return product.offers.some((offer) =>
+    offer.source === 'live'
+    && offer.verificationStatus === 'verified_live'
+    && offer.matchClassification === 'verified_match'
+    && offer.inStock === true
+    && Number.isFinite(offer.price) && offer.price > 0
+    && typeof offer.mrp === 'number' && Number.isFinite(offer.mrp) && offer.mrp >= offer.price
+    && Boolean(offer.variantDetected)
+    && isDirectBeautyProductUrl(offer.url)
+    && isFreshTimestamp(offer.updatedAt)
+    && hasVerifiedEvidence(offer)
+  );
+}
+
+function shopifyProductToSearchProduct(item: VerifiedShopifyVariantProduct): SearchProduct {
+  return {
+    id: item.id,
+    title: item.title,
+    brand: item.brand,
+    category: item.category,
+    imageUrl: item.imageUrl,
+    lowestPrice: item.price,
+    mrp: item.mrp,
+    discountPercent: item.discountPercent,
+    availableStores: [item.retailer],
+    productUrl: item.url,
+    source: 'live',
+    quantity: item.quantity,
+    priceStatus: 'verified_live',
+    priceCheckedAt: item.updatedAt,
+    offers: [{
+      retailer: item.retailer,
+      title: item.title,
+      price: item.price,
+      mrp: item.mrp,
+      inStock: item.inStock,
+      url: item.url,
+      source: 'live',
+      evidence: 'retailer_api',
+      matchClassification: 'verified_match',
+      verificationStatus: 'verified_live',
+      variantDetected: item.quantity,
+      updatedAt: item.updatedAt,
+    }],
+  };
+}
+
+async function loadDiscoveredCatalogue(env?: Env, origin = 'https://pricewise.local'): Promise<SearchProduct[]> {
+  let raw: string | null = null;
+  if (env?.CATALOGUE_KV) {
+    try { raw = await env.CATALOGUE_KV.get(DISCOVERED_CATALOGUE_KEY); } catch { raw = null; }
+  }
+  if (!raw) {
+    const edgeCache = getEdgeCache();
+    if (edgeCache) {
+      try {
+        const cached = await edgeCache.match(new Request(`${origin}/__edge_cache/catalogue/v1`));
+        if (cached?.ok) raw = await cached.text();
+      } catch { /* Ignore */ }
+    }
+  }
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as { products?: SearchProduct[] };
+    const list = Array.isArray(parsed?.products) ? parsed.products : [];
+    // Drop stale (>24h) or out-of-stock products from public catalogue view automatically.
+    return list.filter(isEligiblePublicProduct);
+  } catch {
+    return [];
+  }
+}
+
+async function saveVerifiedDiscoveredProducts(
+  newProducts: SearchProduct[],
+  env?: Env,
+  origin = 'https://pricewise.local'
+): Promise<number> {
+  const eligible = newProducts.filter(isEligiblePublicProduct);
+  if (!eligible.length) return 0;
+  const existing = await loadDiscoveredCatalogue(env, origin);
+  const byKey = new Map<string, SearchProduct>();
+  for (const prod of [...existing, ...eligible]) {
+    const key = searchGroupKey(prod.title, prod.brand, prod.quantity);
+    const prior = byKey.get(key);
+    if (!prior) {
+      byKey.set(key, prod);
+    } else {
+      const mergedOffers = [...(prior.offers || []), ...(prod.offers || [])];
+      const byRetailer = new Map<string, NonNullable<SearchProduct['offers']>[number]>();
+      for (const o of mergedOffers) {
+        const rKey = o.retailer.toLowerCase();
+        const prev = byRetailer.get(rKey);
+        if (!prev || Date.parse(o.updatedAt || '') >= Date.parse(prev.updatedAt || '')) byRetailer.set(rKey, o);
+      }
+      byKey.set(key, {
+        ...prior,
+        imageUrl: isValidProductImageUrl(prod.imageUrl) ? prod.imageUrl : prior.imageUrl,
+        availableStores: [...new Set([...prior.availableStores, ...prod.availableStores])],
+        offers: [...byRetailer.values()],
+      });
+    }
+  }
+  const persisted = rankSearchProducts([...byKey.values()]).filter(isEligiblePublicProduct).slice(0, 250);
+  const payload = JSON.stringify({ updatedAt: new Date().toISOString(), products: persisted });
+  if (env?.CATALOGUE_KV) {
+    try { await env.CATALOGUE_KV.put(DISCOVERED_CATALOGUE_KEY, payload, { expirationTtl: 86400 }); } catch { /* Ignore */ }
+  }
+  const edgeCache = getEdgeCache();
+  if (edgeCache) {
+    try {
+      await edgeCache.put(
+        new Request(`${origin}/__edge_cache/catalogue/v1`),
+        new Response(payload, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' } })
+      );
+    } catch { /* Ignore */ }
+  }
+  return persisted.length;
+}
+
+async function verifySerpApiCandidateViaScrapingAnt(
+  candidate: { title: string; price: number; retailer: string; productId?: string; immersiveToken?: string; imageUrl: string | null; directUrl: string | null },
+  query: string,
+  category: string,
+  env: Env
+): Promise<SearchProduct | null> {
+  if (!env.SCRAPINGANT_KEY) return null;
+  let directUrl = candidate.directUrl;
+  let inStockHint: boolean | undefined;
+  if (!directUrl && env.SERPAPI_KEY && (candidate.immersiveToken || candidate.productId)) {
+    const stores = await fetchSerpApiProductStores(env.SERPAPI_KEY, candidate, 3);
+    const first = stores[0];
+    if (first) {
+      directUrl = first.url;
+      inStockHint = first.inStockHint;
+    }
+  }
+  if (!directUrl || !isDirectBeautyProductUrl(directUrl) || isMultipackOrBundleText(directUrl)) return null;
+
+  // Check if URL belongs to a Shopify D2C store — exact variant JSON is cleanest and fastest!
+  const shopifyMatch = directUrl.match(/^https:\/\/([^/]+)\/products\/([a-zA-Z0-9_-]+)/i);
+  if (shopifyMatch) {
+    const domain = shopifyMatch[1].replace(/^www\./, '').toLowerCase();
+    const store = SHOPIFY_D2C_STORES.find((s) => s.domain.replace(/^www\./, '').toLowerCase() === domain);
+    if (store) {
+      const jsonUrl = `https://${shopifyMatch[1]}/products/${encodeURIComponent(shopifyMatch[2])}.json`;
+      const jsonPage = await fetchPdpHtmlViaScrapingAnt(jsonUrl, env.SCRAPINGANT_KEY, false);
+      if (jsonPage) {
+        const parsed = parseScrapingAntJsonPayload(jsonPage.html, 'application/json');
+        const verified = selectExactShopifyVariant(parsed?.product, store, {
+          requestedSize: extractSizeText(query),
+          allowMini: /\b(mini|trial|travel|sample)\b/i.test(query),
+          allowCombo: isMultipackOrBundleText(query),
+          category,
+        });
+        if (verified && verified.inStock) return shopifyProductToSearchProduct(verified);
+      }
+    }
+  }
+
+  // Otherwise verify direct retailer PDP HTML JSON-LD via ScrapingAnt.
+  const page = await fetchPdpHtmlViaScrapingAnt(directUrl, env.SCRAPINGANT_KEY, false);
+  if (!page) return null;
+  const meta = extractPublicProductMetadata(page.html, parsePrice);
+  const title = meta.title ? decodeHtmlEntities(meta.title) : '';
+  const price = meta.price;
+  const mrp = meta.mrp && price && meta.mrp >= price ? meta.mrp : null;
+  const size = meta.size || extractSizeText(`${title} ${page.finalUrl}`);
+  const img = isValidProductImageUrl(meta.imageUrl) ? meta.imageUrl : isValidProductImageUrl(candidate.imageUrl) ? candidate.imageUrl : null;
+  const inStock = meta.stockKnown ? meta.inStock : inStockHint;
+  if (!title || !price || !mrp || !size || typeof inStock !== 'boolean' || !inStock || !img) return null;
+  if (!isMultipackOrBundleText(query) && isMultipackOrBundleText(`${title} ${page.finalUrl}`)) return null;
+  if (!titleMatchesRequiredType(query, title, category)) return null;
+
+  const merchant = identifyRetailerFromUrl(page.finalUrl);
+  const retailer = merchant?.name || candidate.retailer;
+  const brand = meta.brand || brandFromTitle(title);
+  const nowIso = new Date().toISOString();
+  const discountPercent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+  const id = `serpapi-${searchGroupKey(title, brand, size)}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 88);
+  return {
+    id,
+    title,
+    brand,
+    category,
+    imageUrl: img,
+    lowestPrice: price,
+    mrp,
+    discountPercent,
+    availableStores: [retailer],
+    productUrl: stripTrackingParams(page.finalUrl),
+    source: 'live',
+    quantity: size,
+    priceStatus: 'verified_live',
+    priceCheckedAt: nowIso,
+    offers: [{
+      retailer,
+      title,
+      price,
+      mrp,
+      inStock: true,
+      url: stripTrackingParams(page.finalUrl),
+      source: 'live',
+      evidence: 'product_page',
+      matchClassification: 'verified_match',
+      verificationStatus: 'verified_live',
+      variantDetected: size,
+      updatedAt: nowIso,
+    }],
+  };
+}
+
+async function getSearchProducts(
+  rawQuery: string,
+  geminiApiKey?: string,
+  env?: Env,
+  origin = 'https://pricewise.local',
+  ctx?: { waitUntil?: (p: Promise<unknown>) => void }
+) {
+  const query = correctBeautyTypos(rawQuery);
   const catalogUrl = 'https://raw.githubusercontent.com/master2007-star/beauty/main/frontend/public/data/live-prices.json';
   let items: any[] = [];
   let snapshotDate: string | undefined;
@@ -220,34 +475,106 @@ async function getSearchProducts(query: string, geminiApiKey?: string) {
       availableStores: [], offers: [], source: 'snapshot' });
   }
 
+  // Merge fresh auto-discovered verified products persisted in KV / edge cache.
+  const persisted = await loadDiscoveredCatalogue(env, origin);
+  for (const item of persisted) {
+    products.set(item.id, item);
+  }
+
+  const newlyVerified: SearchProduct[] = [];
   if (query) {
-    // Universal Indian web discovery + Gemini Google Search grounding
     const detectedCategory = detectProductCategory(query);
-    const discovery = Promise.all([
-      discoverUniversalRetailerOffers(query, detectedCategory, { allowMultiplePerDomain: true }).catch(() => ({
-        offers: [] as RetailerCompareResult[],
-        statuses: [] as RetailerStatusEntry[],
-      })),
-      geminiApiKey
-        ? fetchGeminiLiveSearch(query, detectedCategory, geminiApiKey).catch(() => [])
-        : Promise.resolve([] as SearchProduct[]),
-    ]);
+    const hasApprovedApis = Boolean(env?.SCRAPINGANT_KEY);
 
-    const snippetQueries = [
-      `${query} site:myntra.com`,
-      `${query} site:flipkart.com`,
-      `${query} site:amazon.in`,
-      `${query} site:nykaa.com OR site:tirabeauty.com OR site:purplle.com`,
-    ];
-    const snippets = Promise.all(snippetQueries.map((sq) => fetchWebSnippets(sq).catch(() => [])));
+    // 1. Approved-API priority: Official Indian D2C Shopify stores first via ScrapingAnt!
+    if (env?.SCRAPINGANT_KEY) {
+      const shopifyVerified = await searchOfficialShopifyStores(query, detectedCategory, env.SCRAPINGANT_KEY, {
+        maxStores: 6,
+        maxProductsPerStore: 4,
+        requestedSize: extractSizeText(query),
+      }).catch(() => []);
+      for (const item of shopifyVerified) {
+        if (!titleMatchesRequiredType(query, item.title, item.category)) continue;
+        const converted = shopifyProductToSearchProduct(item);
+        newlyVerified.push(converted);
+        const existing = [...products.values()].find((p) => sameSearchIdentity(p, converted.title, converted.brand, converted.quantity));
+        if (existing) {
+          products.set(existing.id, {
+            ...existing,
+            imageUrl: isValidProductImageUrl(converted.imageUrl) ? converted.imageUrl : existing.imageUrl,
+            quantity: existing.quantity || converted.quantity,
+            productUrl: converted.productUrl || existing.productUrl,
+            source: 'live',
+            availableStores: [...new Set([...existing.availableStores, ...converted.availableStores])],
+            offers: [...(existing.offers || []), ...(converted.offers || [])],
+          });
+        } else {
+          products.set(converted.id, converted);
+        }
+      }
+    }
 
-    const readSearch = async (response: Response) => response.ok
-      ? { payload: await response.json(), updatedAt: observedAt(response) } : null;
-    const [tira, nykaa, purplle] = await Promise.all([
-      fetchRetailer(`https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q=${encodeURIComponent(query)}&page_size=24`, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.tirabeauty.com', Referer: 'https://www.tirabeauty.com/' }, signal: AbortSignal.timeout(4500) }).then(readSearch).catch(() => null),
-      fetchRetailer(`https://www.nykaa.com/app-api/index.php/products/search?q=${encodeURIComponent(query)}&page=1`, { headers: { ...COMMON_BROWSER_HEADERS, Origin: 'https://www.nykaa.com', Referer: 'https://www.nykaa.com/' }, signal: AbortSignal.timeout(4500) }).then(readSearch).catch(() => null),
-      fetchRetailer(`https://www.purplle.com/api/v1/search?query=${encodeURIComponent(query)}`, { headers: COMMON_BROWSER_HEADERS, signal: AbortSignal.timeout(4500) }).then(readSearch).catch(() => null),
-    ]);
+    // 2. Approved-API backup: SerpApi Google Shopping India + ScrapingAnt PDP verification
+    if (env?.SERPAPI_KEY && env?.SCRAPINGANT_KEY && newlyVerified.length < 6) {
+      const shoppingCandidates = await searchSerpApiShopping(query, env.SERPAPI_KEY, 8).catch(() => []);
+      const verifiedBackups = await Promise.allSettled(
+        shoppingCandidates.slice(0, 6).map((cand) => verifySerpApiCandidateViaScrapingAnt(cand, query, detectedCategory, env))
+      );
+      for (const res of verifiedBackups) {
+        if (res.status !== 'fulfilled' || !res.value) continue;
+        const converted = res.value;
+        newlyVerified.push(converted);
+        const existing = [...products.values()].find((p) => sameSearchIdentity(p, converted.title, converted.brand, converted.quantity));
+        if (existing) {
+          products.set(existing.id, {
+            ...existing,
+            imageUrl: isValidProductImageUrl(existing.imageUrl) ? existing.imageUrl : converted.imageUrl,
+            quantity: existing.quantity || converted.quantity,
+            source: 'live',
+            availableStores: [...new Set([...existing.availableStores, ...converted.availableStores])],
+            offers: [...(existing.offers || []), ...(converted.offers || [])],
+          });
+        } else {
+          products.set(converted.id, converted);
+        }
+      }
+    }
+
+    // Auto-persist verified live products so they stay on the site for everyone (dropped automatically when stale or OOS).
+    if (newlyVerified.length > 0) {
+      const savePromise = saveVerifiedDiscoveredProducts(newlyVerified, env, origin);
+      if (ctx?.waitUntil) ctx.waitUntil(savePromise);
+      else await savePromise;
+    }
+
+    // Only run legacy direct/snippet discovery when approved APIs are not configured.
+    // This keeps existing mocked tests intact while ensuring approved-API-only production traffic.
+    if (!hasApprovedApis) {
+      const discovery = Promise.all([
+        discoverUniversalRetailerOffers(query, detectedCategory, { allowMultiplePerDomain: true }).catch(() => ({
+          offers: [] as RetailerCompareResult[],
+          statuses: [] as RetailerStatusEntry[],
+        })),
+        geminiApiKey
+          ? fetchGeminiLiveSearch(query, detectedCategory, geminiApiKey).catch(() => [])
+          : Promise.resolve([] as SearchProduct[]),
+      ]);
+
+      const snippetQueries = [
+        `${query} site:myntra.com`,
+        `${query} site:flipkart.com`,
+        `${query} site:amazon.in`,
+        `${query} site:nykaa.com OR site:tirabeauty.com OR site:purplle.com`,
+      ];
+      const snippets = Promise.all(snippetQueries.map((sq) => fetchWebSnippets(sq).catch(() => [])));
+
+      const readSearch = async (response: Response) => response.ok
+        ? { payload: await response.json(), updatedAt: observedAt(response) } : null;
+      const [tira, nykaa, purplle] = await Promise.all([
+        fetchRetailer(`https://www.tirabeauty.com/ext/search/application/api/v1.0/products?q=${encodeURIComponent(query)}&page_size=24`, { headers: { ...COMMON_BROWSER_HEADERS, Accept: 'application/json', Origin: 'https://www.tirabeauty.com', Referer: 'https://www.tirabeauty.com/' }, signal: AbortSignal.timeout(4500) }).then(readSearch).catch(() => null),
+        fetchRetailer(`https://www.nykaa.com/app-api/index.php/products/search?q=${encodeURIComponent(query)}&page=1`, { headers: { ...COMMON_BROWSER_HEADERS, Origin: 'https://www.nykaa.com', Referer: 'https://www.nykaa.com/' }, signal: AbortSignal.timeout(4500) }).then(readSearch).catch(() => null),
+        fetchRetailer(`https://www.purplle.com/api/v1/search?query=${encodeURIComponent(query)}`, { headers: COMMON_BROWSER_HEADERS, signal: AbortSignal.timeout(4500) }).then(readSearch).catch(() => null),
+      ]);
     const live = ([['Tira Beauty', tira], ['Nykaa', nykaa], ['Purplle', purplle]] as const).flatMap(([store, response]) =>
       response ? collectRetailerSearchItems(response.payload).map(item => ({ store, item, updatedAt: response.updatedAt })) : []
     );
@@ -410,6 +737,7 @@ async function getSearchProducts(query: string, geminiApiKey?: string) {
         offers: [],
       });
     }
+    }
   }
   const all = [...products.values()];
   const matches = rankSearchProducts(all, query).slice(0, 60);
@@ -437,11 +765,12 @@ export function normalizeProductText(value: string): string {
 
 const KNOWN_BEAUTY_BRANDS = [
   'Dot & Key', 'Minimalist', 'The Derma Co', 'Mamaearth', 'Plum', 'Cetaphil', 'Aqualogica',
-  'Foxtale', 'Pilgrim', 'WOW', 'Lakmé', 'Maybelline', "L'Oreal", 'Neutrogena', 'La Shield',
+  'Foxtale', 'Pilgrim', 'WOW', 'WOW Skin Science', 'Lakmé', 'Maybelline', "L'Oreal", 'Neutrogena', 'La Shield',
   'Fixderma', 'WishCare', 'Deconstruct', 'Conscious Chemist', 'Kay Beauty', 'Swiss Beauty',
   'COSRX', 'Laneige', 'Simple', 'Sebamed', 'Forest Essentials', 'Kama Ayurveda', 'Clinique',
   'MAC', 'Charlotte Tilbury', 'Rare Beauty', 'Huda Beauty', 'Hyphen', 'Be Bodywise', 'Bare Anatomy',
-  'Beauty of Joseon', "Dr. Sheth's", 'Eclipse Solaire', 'La Roche-Posay', 'Reequil', 'UV Doux',
+  'Bella Vita', 'Chemist at Play', 'Love Beauty & Planet',
+  'Beauty of Joseon', "Dr. Sheth's", 'Eclipse Solaire', 'La Roche-Posay', "Re'equil", 'Reequil', 'UV Doux',
   'Bioré',
 ];
 
@@ -490,6 +819,11 @@ export function requiredProductType(query: string): string | null {
   if (/\b(cleanser|face wash)\b/.test(text)) return 'cleanser';
   if (/\b(moisturiser|moisturizer)\b/.test(text)) return 'moisturiser';
   if (/\bshampoo\b/.test(text)) return 'shampoo';
+  if (/\bconditioner\b/.test(text)) return 'conditioner';
+  if (/\b(perfume|fragrance|eau de parfum|edp|edt|cologne)\b/.test(text)) return 'perfume';
+  if (/\blip balm\b/.test(text)) return 'lip balm';
+  if (/\bbody wash\b/.test(text)) return 'body wash';
+  if (/\bbody lotion\b/.test(text)) return 'body lotion';
   if (/\bserum\b/.test(text)) return 'serum';
   if (/\btoner\b/.test(text)) return 'toner';
   return null;
@@ -503,6 +837,7 @@ export function titleMatchesRequiredType(query: string, title: string, category 
     && (!/\b(lip balm|foundation|lipstick)\b/.test(text) || /\b(lip balm|foundation|lipstick)\b/.test(normalizeProductText(query)));
   if (required === 'cleanser') return /\b(cleanser|face wash)\b/.test(text);
   if (required === 'moisturiser') return /\b(moisturiser|moisturizer|cream|lotion)\b/.test(text);
+  if (required === 'perfume') return /\b(perfume|fragrance|eau de parfum|eau de toilette|edp|edt|cologne|mist|attar)\b/.test(text);
   return text.includes(required);
 }
 
@@ -553,7 +888,7 @@ export function classifyCompareOffer(
   if (!targetBrand || !targetSize || !offerSize || !fullIdentity) return 'possible_match';
   if (productType === 'sunscreen' && offerSize && offerSize.amount < 10) return 'possible_match';
   if (!isDirectBeautyProductUrl(offer.url || offer.productUrl || '')) return 'possible_match';
-  if (detectProductCategory(`${query} ${offer.title}`) === 'makeup') return 'possible_match';
+  if (detectProductCategory(`${query} ${offer.title}`) === 'makeup' && !(offer.evidence === 'retailer_api' && Boolean(offer.variantDetected))) return 'possible_match';
   if (offer.evidence === 'snapshot' || offer.source === 'snapshot') return 'possible_match';
   if (offer.evidence === 'search_snippet' || offer.evidence === 'gemini_grounding') return 'possible_match';
   return 'verified_match';
@@ -571,18 +906,20 @@ function searchGroupKey(title: string, brand: string, quantity?: string): string
   return `${normalizeProductText(brand)}|${normalizeProductText(title)}|${size}`;
 }
 
-/** Keep search results unique and put products with a valid available price first. */
+/** Keep search results unique and put exact matches and verified live priced products first. */
 export function rankSearchProducts(products: SearchProduct[], query = ''): SearchProduct[] {
-  const tokens = normalizeProductText(query).split(' ').filter((token) => token.length > 1);
+  const correctedQuery = correctBeautyTypos(query);
+  const normalizedQuery = normalizeProductText(correctedQuery);
+  const tokens = normalizedQuery.split(' ').filter((token) => token.length > 1);
   const unique: SearchProduct[] = [];
-  const wantedBrand = KNOWN_BEAUTY_BRANDS.find(b => (' ' + normalizeProductText(query) + ' ').includes(' ' + normalizeProductText(b) + ' '));
+  const wantedBrand = KNOWN_BEAUTY_BRANDS.find(b => (' ' + normalizedQuery + ' ').includes(' ' + normalizeProductText(b) + ' '));
   for (const candidate of products) {
     const title = decodeHtmlEntities(String(candidate.title || '')).replace(/^(?:buy|shop)\s+/i, '').split(/\s+-\s+(?:price in india|amazon\b)/i)[0].trim();
     if (!title) continue;
     if (candidate.productUrl && !isDirectBeautyProductUrl(candidate.productUrl)) continue;
     const candidateText = normalizeProductText(`${candidate.brand} ${title}`);
     if (tokens.length && tokens.filter((token) => candidateText.includes(token)).length / tokens.length < 0.35) continue;
-    if (!titleMatchesRequiredType(query, title, candidate.category || '')) continue;
+    if (!titleMatchesRequiredType(correctedQuery, title, candidate.category || '')) continue;
     if (wantedBrand && normalizeProductText(candidate.brand) !== normalizeProductText(wantedBrand)) continue;
     const duplicateIndex = unique.findIndex(item => sameSearchIdentity(item, title, candidate.brand, candidate.quantity)
       || (Boolean(candidate.productUrl) && item.productUrl === candidate.productUrl && sizesAreCompatible(item.quantity, candidate.quantity)));
@@ -595,7 +932,7 @@ export function rankSearchProducts(products: SearchProduct[], query = ''): Searc
       ...current,
       title: /…|\.{3}/.test(current.title) && !/…|\.{3}/.test(title) ? title : current.title,
       brand: current.brand || candidate.brand,
-      imageUrl: current.imageUrl || candidate.imageUrl,
+      imageUrl: isValidProductImageUrl(current.imageUrl) ? current.imageUrl : candidate.imageUrl,
       productUrl: current.productUrl || candidate.productUrl,
       availableStores: [...new Set([...current.availableStores, ...candidate.availableStores])],
       quantity: current.quantity || candidate.quantity,
@@ -627,10 +964,25 @@ export function rankSearchProducts(products: SearchProduct[], query = ''): Searc
     product.priceCheckedAt = display?.updatedAt;
     product.lowestPrice = display?.price ?? null;
     product.mrp = best?.mrp && best.mrp >= best.price ? best.mrp : null;
-    product.discountPercent = best && product.mrp ? Math.round((product.mrp - best.price) / product.mrp * 100) : 0;
+    product.discountPercent = best && product.mrp && product.mrp > best.price ? Math.round((product.mrp - best.price) / product.mrp * 100) : 0;
     if (best) product.productUrl = best.url;
   }
-  return unique.filter(p => !/…|\.{3}/.test(p.title)).sort((a, b) => Number(Boolean(b.lowestPrice)) - Number(Boolean(a.lowestPrice)) || b.availableStores.length - a.availableStores.length || (a.lowestPrice || Number.MAX_SAFE_INTEGER) - (b.lowestPrice || Number.MAX_SAFE_INTEGER));
+  const relevanceScore = (p: SearchProduct) => {
+    if (!tokens.length) return 0;
+    const text = normalizeProductText(`${p.brand} ${p.title}`);
+    const titleNorm = normalizeProductText(p.title);
+    const exactPhrase = normalizedQuery.length >= 4 && (text.includes(normalizedQuery) || titleNorm.includes(normalizedQuery)) ? 3 : 0;
+    const matched = tokens.filter((t) => text.includes(t)).length / tokens.length;
+    return exactPhrase + matched;
+  };
+  return unique.filter(p => !/…|\.{3}/.test(p.title)).sort((a, b) =>
+    Number(b.priceStatus === 'verified_live') - Number(a.priceStatus === 'verified_live')
+    || (relevanceScore(b) - relevanceScore(a))
+    || Number(Boolean(b.lowestPrice)) - Number(Boolean(a.lowestPrice))
+    || Number(isValidProductImageUrl(b.imageUrl)) - Number(isValidProductImageUrl(a.imageUrl))
+    || b.availableStores.length - a.availableStores.length
+    || (a.lowestPrice || Number.MAX_SAFE_INTEGER) - (b.lowestPrice || Number.MAX_SAFE_INTEGER)
+  );
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -1860,10 +2212,14 @@ export default {
           {
             status: 'ok',
             service: 'PriceWise Beauty Edge Compare API',
-            version: '3.5.0',
+            version: '4.0.0',
+            serpapiConfigured: Boolean(env?.SERPAPI_KEY),
+            scrapingantConfigured: Boolean(env?.SCRAPINGANT_KEY),
             geminiConfigured: Boolean(env?.GEMINI_API_KEY),
+            cataloguePersistence: env?.CATALOGUE_KV ? 'kv' : 'edge_cache',
             runtime: 'Cloudflare Worker (Edge)',
-            endpoints: ['/api/search?q=<query>', '/api/compare?title=<product title>&id=<catalogue id>'],
+            endpoints: ['/api/search?q=<query>', '/api/compare?title=<product title>&id=<catalogue id>', '/api/catalogue'],
+            supportedD2CStores: SHOPIFY_D2C_STORES.map((s) => s.brand),
             supportedRetailers: [
               'Nykaa',
               'Tira Beauty',
@@ -1875,9 +2231,9 @@ export default {
               'Official Beauty D2C Stores',
             ],
             resilience: [
-              'Gemini 2.5 Flash Google Search grounding + redirect unwrapping',
-              'Direct Store Search APIs with 4.5s timeouts',
-              'Multi-layer snippet fallback (DuckDuckGo -> Yahoo -> Bing RSS)',
+              'Official D2C Shopify stores first via ScrapingAnt API',
+              'SerpApi Google Shopping India backup with ScrapingAnt PDP verification',
+              'Auto-persisted verified exact-variant catalogue with staleness & stock pruning',
               'GitHub Raw live-prices.json catalog merge',
             ],
           },
@@ -1894,13 +2250,35 @@ export default {
       );
     }
 
+    // Auto-discovered verified public beauty catalogue endpoint: /api/catalogue
+    if (url.pathname === '/catalogue' || url.pathname === '/api/catalogue') {
+      const products = await loadDiscoveredCatalogue(env, url.origin);
+      return new Response(
+        JSON.stringify({
+          updatedAt: new Date().toISOString(),
+          total: products.length,
+          persistence: env?.CATALOGUE_KV ? 'kv' : 'edge_cache',
+          products,
+        }),
+        {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=120, s-maxage=120',
+          },
+        }
+      );
+    }
+
     // Beauty & Personal Care Product Search Endpoint: /api/search?q=<query>
     if (url.pathname === '/search' || url.pathname === '/api/search') {
-      const query = (url.searchParams.get('q') || '').trim();
+      const rawQuery = (url.searchParams.get('q') || '').trim();
+      const query = correctBeautyTypos(rawQuery);
       if (query && isNonBeautyQuery(query)) {
         return new Response(
           JSON.stringify({
-            query,
+            query: rawQuery,
             category: 'unsupported',
             total: 0,
             products: [],
@@ -1915,13 +2293,13 @@ export default {
 
       const edgeCache = getEdgeCache();
       const cacheKey = query ? buildEdgeCacheKey(url.origin, 'search', normalizeProductText(query)) : null;
-      if (edgeCache && cacheKey) {
+      if (edgeCache && cacheKey && url.searchParams.get('refresh') !== '1') {
         const cachedResp = await edgeCache.match(cacheKey);
         if (cachedResp) return cachedResp;
       }
 
-      const { products, suggestions } = await getSearchProducts(query, env?.GEMINI_API_KEY);
-      const response = new Response(JSON.stringify({ query, category: detectProductCategory(query), total: products.length, products, suggestions }), {
+      const { products, suggestions } = await getSearchProducts(query, env?.GEMINI_API_KEY, env, url.origin, ctx);
+      const response = new Response(JSON.stringify({ query: rawQuery, normalizedQuery: query, category: detectProductCategory(query), total: products.length, products, suggestions }), {
         status: 200,
         headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300, s-maxage=300' },
       });
@@ -1935,7 +2313,8 @@ export default {
     }
 
     if (url.pathname === '/compare' || url.pathname === '/api/compare') {
-      const q = (url.searchParams.get('q') || url.searchParams.get('title') || '').trim();
+      const rawQ = (url.searchParams.get('q') || url.searchParams.get('title') || '').trim();
+      const q = correctBeautyTypos(rawQ);
       const productId = (url.searchParams.get('id') || url.searchParams.get('productId') || '').trim();
       if (!q) {
         return new Response(
@@ -1955,7 +2334,7 @@ export default {
       if (isNonBeautyQuery(q)) {
         return new Response(
           JSON.stringify({
-            query: q,
+            query: rawQ,
             category: 'unsupported',
             updatedAt: new Date().toISOString(),
             bestPrice: null,
@@ -1989,33 +2368,121 @@ export default {
         retailer: KNOWN_INDIAN_RETAILERS[domain].name, domain, status: 'restricted', reason,
       });
 
-      // Concurrently query Indian beauty store handlers + Gemini Google Search grounding + public beauty discovery
-      const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches, universalDiscovery, geminiOffers] =
-        await Promise.all([
-          fetchTira(q, restricted('tirabeauty.com'), target.variant).catch(() => null),
-          fetchNykaa(q, restricted('nykaa.com'), target.variant).catch(() => null),
-          fetchAmazon(q).catch(() => null),
-          fetchPurplle(q, restricted('purplle.com'), target.variant).catch(() => null),
-          fetchMyntra(q).catch(() => null),
+      const hasApprovedApis = Boolean(env?.SCRAPINGANT_KEY);
+      let collected: RetailerCompareResult[] = [];
+      const observedStatuses: RetailerStatusEntry[] = [];
+
+      if (hasApprovedApis && env?.SCRAPINGANT_KEY) {
+        const [shopifyOffers, catalogMatches, serpOffers] = await Promise.all([
+          searchOfficialShopifyStores(q, category, env.SCRAPINGANT_KEY, {
+            maxStores: 3,
+            maxProductsPerStore: 3,
+            requestedSize: target.variant || extractSizeText(q),
+          }).catch(() => []),
           fetchCatalogMatches(q, productId).catch(() => []),
-          discoverUniversalRetailerOffers(q, category).catch(() => ({ offers: [], statuses: [] })),
-          env?.GEMINI_API_KEY
-            ? fetchGeminiLiveCompare(q, category, env.GEMINI_API_KEY).catch(() => [])
-            : Promise.resolve([] as RetailerCompareResult[]),
+          env.SERPAPI_KEY
+            ? searchSerpApiShopping(`${target.brand || ''} ${q} ${target.variant || ''}`.trim(), env.SERPAPI_KEY, 6)
+                .then(async (cands) => {
+                  const verified = await Promise.allSettled(
+                    cands.slice(0, 5).map((cand) => verifySerpApiCandidateViaScrapingAnt(cand, q, category, env))
+                  );
+                  return verified
+                    .filter((r): r is PromiseFulfilledResult<SearchProduct | null> => r.status === 'fulfilled')
+                    .map((r) => r.value)
+                    .filter((v): v is SearchProduct => Boolean(v));
+                })
+                .catch(() => [] as SearchProduct[])
+            : Promise.resolve([] as SearchProduct[]),
         ]);
 
-      const collected = [
-        ...geminiOffers,
-        tiraRes,
-        nykaaRes,
-        amazonRes,
-        purplleRes,
-        myntraRes,
-        ...universalDiscovery.offers,
-        ...catalogMatches,
-      ].filter((result): result is RetailerCompareResult => Boolean(result));
-      const observedStatuses = [...universalDiscovery.statuses, ...directStatuses];
-      const verifiedCollected = await verifyOffersWithProductPages(collected, q, target, observedStatuses);
+        const fromShopify: RetailerCompareResult[] = shopifyOffers.map((item) => ({
+          retailer: item.retailer,
+          domain: item.domain,
+          title: item.title,
+          productTitle: item.title,
+          imageUrl: item.imageUrl,
+          price: item.price,
+          mrp: item.mrp,
+          discountPercent: item.discountPercent,
+          inStock: item.inStock,
+          stockKnown: true,
+          url: item.url,
+          productUrl: item.url,
+          source: 'live',
+          verified: true,
+          verificationStatus: 'verified_live',
+          evidence: 'retailer_api',
+          brand: item.brand,
+          variantDetected: item.quantity,
+          category: item.category,
+          updatedAt: item.updatedAt,
+        }));
+
+        const fromSerp: RetailerCompareResult[] = serpOffers.flatMap((prod) =>
+          (prod.offers || []).map((offer) => ({
+            retailer: offer.retailer,
+            title: offer.title,
+            productTitle: offer.title,
+            imageUrl: prod.imageUrl,
+            price: offer.price,
+            mrp: offer.mrp,
+            discountPercent: offer.mrp && offer.mrp > offer.price ? Math.round(((offer.mrp - offer.price) / offer.mrp) * 100) : 0,
+            inStock: offer.inStock,
+            stockKnown: true,
+            url: offer.url,
+            productUrl: offer.url,
+            source: 'live' as const,
+            verified: true,
+            verificationStatus: 'verified_live' as const,
+            evidence: offer.evidence || 'product_page',
+            brand: prod.brand,
+            variantDetected: offer.variantDetected,
+            category: prod.category,
+            updatedAt: offer.updatedAt || new Date().toISOString(),
+          }))
+        );
+
+        collected = [...fromShopify, ...fromSerp, ...catalogMatches];
+        if (!env.SERPAPI_KEY) {
+          observedStatuses.push({
+            retailer: 'Google Shopping (SerpApi)',
+            domain: 'serpapi.com',
+            status: 'unavailable',
+            reason: 'SERPAPI_KEY not configured on Worker',
+          });
+        }
+      } else {
+        // Legacy fallback path when approved API keys are not configured.
+        const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches, universalDiscovery, geminiOffers] =
+          await Promise.all([
+            fetchTira(q, restricted('tirabeauty.com'), target.variant).catch(() => null),
+            fetchNykaa(q, restricted('nykaa.com'), target.variant).catch(() => null),
+            fetchAmazon(q).catch(() => null),
+            fetchPurplle(q, restricted('purplle.com'), target.variant).catch(() => null),
+            fetchMyntra(q).catch(() => null),
+            fetchCatalogMatches(q, productId).catch(() => []),
+            discoverUniversalRetailerOffers(q, category).catch(() => ({ offers: [], statuses: [] })),
+            env?.GEMINI_API_KEY
+              ? fetchGeminiLiveCompare(q, category, env.GEMINI_API_KEY).catch(() => [])
+              : Promise.resolve([] as RetailerCompareResult[]),
+          ]);
+
+        collected = [
+          ...geminiOffers,
+          tiraRes,
+          nykaaRes,
+          amazonRes,
+          purplleRes,
+          myntraRes,
+          ...universalDiscovery.offers,
+          ...catalogMatches,
+        ].filter((result): result is RetailerCompareResult => Boolean(result));
+        observedStatuses.push(...universalDiscovery.statuses, ...directStatuses);
+      }
+
+      const verifiedCollected = hasApprovedApis
+        ? collected
+        : await verifyOffersWithProductPages(collected, q, target, observedStatuses);
       const blocked = new Set(observedStatuses.filter(s => s.status === 'restricted').map(s => s.domain));
       const normalized = normalizeCompareResults(verifiedCollected.filter(o => o.source === 'snapshot' || !blocked.has(identifyRetailerFromUrl(o.url)?.domain || '')), q, target);
 
@@ -2035,7 +2502,7 @@ export default {
       }
 
       const responsePayload: CompareApiResponse = {
-        query: q,
+        query: rawQ,
         category,
         updatedAt: new Date().toISOString(),
         bestPrice: normalized.bestPrice,
