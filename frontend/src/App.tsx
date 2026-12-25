@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 
 import { PriceProvider } from './context/PriceContext';
@@ -189,6 +189,7 @@ export const AppContent: React.FC = () => {
             <Route path="/watchlist" element={<WatchlistPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/routines" element={<RoutinesPage />} />
+            <Route path="/categories" element={<Navigate to="/#categories" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

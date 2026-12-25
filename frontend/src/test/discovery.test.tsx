@@ -55,7 +55,10 @@ it('shows only verified image-approved products in home and local search', async
   expect(screen.getAllByRole('button', { name: 'Save Ultra UV Hydrating Sunscreen' }).length).toBeGreaterThan(0);
   expect(screen.queryByText(/catalogue fallback offers/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/Catalogue retailer comparison; not live-verified/i)).not.toBeInTheDocument();
-  expect(screen.getAllByText('15', { selector: '.catalogue-stats strong' })).toHaveLength(2);
+  // 16 on the shelf (stale-but-verified prod-10 included), 15 with a
+  // fresh verified best price.
+  expect(screen.getAllByText('16', { selector: '.catalogue-stats strong' })).toHaveLength(1);
+  expect(screen.getAllByText('15', { selector: '.catalogue-stats strong' })).toHaveLength(1);
   expect(screen.getByRole('heading', { name: 'Sunscreen, compared' })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Save Oxybenzone & OMC Free Sunscreen' }).length).toBeGreaterThan(0);
   expect(screen.queryByText(/Studio Fix Fluid/)).not.toBeInTheDocument();

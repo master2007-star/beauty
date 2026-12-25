@@ -7,7 +7,7 @@ import { useWishlist } from '../hooks/useWishlist';
 import { searchProductsLocal } from '../lib/matching';
 import { correctBeautyTypos } from '../../../worker/src/feedQuality';
 import { searchUniversalProducts, convertWorkerSearchProduct, saveDiscoveredProductsLocally } from '../lib/searchEngine';
-import { getVerifiedLowestOffer, formatINR, computeVerifiedDiscount } from '../lib/validation';
+import { getPublicVerifiedOffer, formatINR, computeVerifiedDiscount } from '../lib/validation';
 import { ProductCard } from '../components/ProductCard';
 import { Button } from '../components/ui/button';
 import type { Product } from '../types';
@@ -85,12 +85,12 @@ export function SearchResultsPage() {
   const brand = params.get('brand'), category = params.get('category'), retailer = params.get('retailer');
   const budget = Number(params.get('price') || 0), sort = params.get('sort');
   const rows = relevantPool.filter(p => {
-    const best = getVerifiedLowestOffer(p.storeOffers);
+    const best = getPublicVerifiedOffer(p.storeOffers);
     return (!brand || p.brand === brand)
       && (!category || p.subcategory === category || p.category === category)
       && (!retailer || p.storeOffers.some(o => o.storeName === retailer)) && (!budget || Boolean(best && best.price <= budget));
   }).sort((a, b) => {
-    const first = getVerifiedLowestOffer(a.storeOffers), second = getVerifiedLowestOffer(b.storeOffers);
+    const first = getPublicVerifiedOffer(a.storeOffers), second = getPublicVerifiedOffer(b.storeOffers);
     if (sort === 'price-asc') return (first?.price ?? Infinity) - (second?.price ?? Infinity);
     if (sort === 'price-desc') return (second?.price ?? -Infinity) - (first?.price ?? -Infinity);
     if (sort === 'rating') return (b.rating ?? -1) - (a.rating ?? -1);
