@@ -22,11 +22,14 @@ const snapshot = {
       {
         ...entry,
         offers: Array.isArray(entry.offers)
-          ? entry.offers.map((offer) => ({
-              ...offer,
-              ...(offer.lastCheckedAt ? { lastCheckedAt: shiftIso(offer.lastCheckedAt) } : {}),
-              ...(offer.lastUpdated ? { lastUpdated: shiftIso(offer.lastUpdated) } : {}),
-            }))
+          ? entry.offers.map((offer) => {
+              const row = offer as Record<string, unknown>;
+              return {
+                ...row,
+                ...(row.lastCheckedAt ? { lastCheckedAt: shiftIso(row.lastCheckedAt) } : {}),
+                ...(row.lastUpdated ? { lastUpdated: shiftIso(row.lastUpdated) } : {}),
+              };
+            })
           : entry.offers,
       },
     ]),
