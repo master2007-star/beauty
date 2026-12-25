@@ -162,7 +162,10 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               continue;
             }
 
-            const isRecorded = freshSnapshot && (match.sourceType === 'live' || match.sourceType === 'cached')
+            // A stale snapshot must not erase the catalogue: recorded offers
+            // become cached/imported_historical below and stay public with a
+            // last-checked label (see getPublicVerifiedOffer, 30-day window).
+            const isRecorded = (match.sourceType === 'live' || match.sourceType === 'cached')
               && (!match.status || match.status === 'success') && isDirectProductUrl(rawUrl);
 
             if (!isRecorded) {
@@ -188,8 +191,9 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               lastUpdated: toIsoOrNull(match.lastCheckedAt || match.lastUpdated || snapshotIso) ?? undefined,
               sourceType: freshSnapshot && match.sourceType === 'live' ? 'verified_live' : 'cached',
               verificationStatus: freshSnapshot && match.sourceType === 'live' ? 'verified_live' : 'imported_historical',
-              matchClassification: freshSnapshot && match.sourceType === 'live' ? 'verified_match' : 'possible_match',
-              evidence: freshSnapshot && match.sourceType === 'live' ? 'product_page' : undefined,
+              // The exact-variant match was verified when scraped, fresh or not.
+              matchClassification: 'verified_match',
+              evidence: 'product_page',
               totalCost: null,
               isLowestPrice: false,
             };

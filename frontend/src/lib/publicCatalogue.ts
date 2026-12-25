@@ -1,7 +1,7 @@
 import { isValidProductImageUrl } from '../../../worker/src/feedQuality';
 import imageSources from '../../public/images/products/sources.json';
 import type { Product } from '../types';
-import { getVerifiedLowestOffer, isDirectProductUrl, sanitizePrice } from './validation';
+import { getPublicVerifiedOffer, isDirectProductUrl, sanitizePrice } from './validation';
 
 const verifiedImageIds = new Set([
   'prod-03', 'prod-10', 'prod-11', 'prod-22',
@@ -30,7 +30,9 @@ export function hasVerifiedPublicImage(product: Product): boolean {
 }
 
 export function isPublicCatalogueProduct(product: Product): boolean {
-  const offer = getVerifiedLowestOffer(product.storeOffers);
+  // Stale-but-verified (<=30d) offers stay public with a last-checked label;
+  // the 24h live gate only controls the "Verified live price" claim.
+  const offer = getPublicVerifiedOffer(product.storeOffers);
   return Boolean(
     offer
     && sanitizePrice(offer.originalPrice) !== null
