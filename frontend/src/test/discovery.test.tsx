@@ -5,7 +5,36 @@ import { ProductCard } from '../components/ProductCard';
 import { PRODUCTS_DATA } from '../data/products';
 import type { RetailerOffer } from '../types';
 import { App } from '../App';
-import snapshot from '../../public/data/live-prices.json';
+import rawSnapshot from '../../public/data/live-prices.json';
+// Shift fixture timestamps uniformly so relative ages (e.g. intentionally stale prod-10) stay identical.
+const snapshotShiftMs = Date.now() - Date.parse(rawSnapshot.updatedAt);
+const shiftIso = (value: unknown) => {
+  if (typeof value !== 'string') return value;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed + snapshotShiftMs).toISOString() : value;
+};
+const snapshot = {
+  ...rawSnapshot,
+  updatedAt: shiftIso(rawSnapshot.updatedAt),
+  products: Object.fromEntries(
+    Object.entries(rawSnapshot.products).map(([id, entry]) => [
+      id,
+      {
+        ...entry,
+        offers: Array.isArray(entry.offers)
+          ? entry.offers.map((offer) => {
+              const row = offer as Record<string, unknown>;
+              return {
+                ...row,
+                ...(row.lastCheckedAt ? { lastCheckedAt: shiftIso(row.lastCheckedAt) } : {}),
+                ...(row.lastUpdated ? { lastUpdated: shiftIso(row.lastUpdated) } : {}),
+              };
+            })
+          : entry.offers,
+      },
+    ]),
+  ),
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -26,7 +55,10 @@ it('shows only verified image-approved products in home and local search', async
   expect(screen.getAllByRole('button', { name: 'Save Ultra UV Hydrating Sunscreen' }).length).toBeGreaterThan(0);
   expect(screen.queryByText(/catalogue fallback offers/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/Catalogue retailer comparison; not live-verified/i)).not.toBeInTheDocument();
-  expect(screen.getAllByText('15', { selector: '.catalogue-stats strong' })).toHaveLength(2);
+  // 16 on the shelf (stale-but-verified prod-10 included), 15 with a
+  // fresh verified best price.
+  expect(screen.getAllByText('16', { selector: '.catalogue-stats strong' })).toHaveLength(1);
+  expect(screen.getAllByText('15', { selector: '.catalogue-stats strong' })).toHaveLength(1);
   expect(screen.getByRole('heading', { name: 'Sunscreen, compared' })).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Save Oxybenzone & OMC Free Sunscreen' }).length).toBeGreaterThan(0);
   expect(screen.queryByText(/Studio Fix Fluid/)).not.toBeInTheDocument();

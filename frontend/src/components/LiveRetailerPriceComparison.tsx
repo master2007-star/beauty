@@ -126,7 +126,8 @@ export function LiveRetailerPriceComparison({
         });
         if (signal?.aborted || reqId !== requestSeqRef.current) return;
 
-        const historical = res.fromCache || res.offers.length === 0 || (res.retailerStatuses.length > 0 && res.retailerStatuses.every(s => s.status !== 'retrieved'));
+        const hasFreshVerified = res.offers.some((o) => isVerifiedLiveOffer(o));
+        const historical = !hasFreshVerified && (res.offers.length === 0 || (res.retailerStatuses.length > 0 && res.retailerStatuses.every(s => s.status !== 'retrieved')));
         setHistoricalOnly(historical);
         const rows = historical ? cachedObservations(res.offers) : res.offers;
         setWorkerOffers(rows);
@@ -253,7 +254,7 @@ export function LiveRetailerPriceComparison({
         isVerifiedLiveOffer(offer) &&
         isComparableVariant(offer, targetVariant) &&
         sanitizePrice(offer.originalPrice) !== null &&
-        offer.originalPrice! > offer.price,
+        offer.originalPrice! >= offer.price,
     );
     return sortOrder === 'price-asc'
       ? sortOffersCheapestFirst(list)
@@ -467,6 +468,9 @@ export function LiveRetailerPriceComparison({
       {!visibleOffers.length && offers.length > 0 && <button type="button" onClick={() => { setRetailerFilter('all'); setInStockOnly(false); }}>Show all observations</button>}
 
       <div className="space-y-3">
+        {isSyncingWorker && visibleOffers.length === 0 && Array.from({ length: 3 }, (_, idx) => (
+          <div key={idx} className="h-24 rounded-2xl border border-watermelon-100 bg-white/70 p-4 animate-pulse" aria-hidden="true" />
+        ))}
         {visibleOffers.map((offer) => {
           const cleanPrice = isVerifiedLiveOffer(offer) || historicalOffer([offer]) ? sanitizePrice(offer.price) : null;
           const discount = computeVerifiedDiscount(isVerifiedLiveOffer(offer) ? cleanPrice : null, offer.originalPrice);
@@ -564,8 +568,8 @@ export function LiveRetailerPriceComparison({
                     )}
                   </div>
                   <div className="flex items-center justify-end gap-2 text-[11px] text-forest-600 price-numeric">
-                    {discount && offer.originalPrice && (
-                      <span className="line-through">MRP {formatINR(offer.originalPrice)}</span>
+                    {offer.originalPrice && offer.originalPrice >= (cleanPrice ?? 0) && (
+                      <span className={discount ? 'line-through' : ''}>MRP {formatINR(offer.originalPrice)}</span>
                     )}
                     {unitCost && <span>{unitCost.formatted}</span>}
                   </div>

@@ -1,4 +1,4 @@
-import { foldProductText } from '../../../worker/src/feedQuality';
+import { correctBeautyTypos, foldProductText } from '../../../worker/src/feedQuality';
 import Fuse from 'fuse.js';
 import type { Product } from '../types';
 import { extractGtinFromProduct, isDirectProductUrl, normalizeGtinForMatch, parseGtinInput, parseQuantityUnit } from './validation';
@@ -407,7 +407,7 @@ export function findProductByBarcode(products: Product[], rawCode: string): Prod
 }
 
 function requiredLocalType(query: string): string | null {
-  const text = normalizeText(query);
+  const text = normalizeText(correctBeautyTypos(query));
   if (/\b(sunscreen|spf)\b/.test(text)) return 'sunscreen';
   if (/\blipstick\b/.test(text)) return 'lipstick';
   if (/\bfoundation\b/.test(text)) return 'foundation';
@@ -416,6 +416,7 @@ function requiredLocalType(query: string): string | null {
   if (/\b(moisturiser|moisturizer)\b/.test(text)) return 'moisturiser';
   if (/\bserum\b/.test(text)) return 'serum';
   if (/\btoner\b/.test(text)) return 'toner';
+  if (/\b(perfume|fragrance|edp|edt|cologne)\b/.test(text)) return 'perfume';
   if (/\b(shampoo|haircare|hair care|conditioner)\b/.test(text)) return 'haircare';
   if (/\b(bodycare|body care|body wash|body lotion)\b/.test(text)) return 'bodycare';
   if (/\b(lip care|lip balm|lip mask)\b/.test(text)) return 'lipcare';
@@ -427,6 +428,7 @@ function productMatchesLocalType(product: Product, type: string): boolean {
   if (type === 'sunscreen') return /\b(sunscreen|spf)\b/.test(text);
   if (type === 'cleanser') return /\b(cleanser|face wash)\b/.test(text);
   if (type === 'moisturiser') return /\b(moisturiser|moisturizer|cream|lotion)\b/.test(text);
+  if (type === 'perfume') return /\b(perfume|fragrance|edp|edt|eau de parfum|mist|cologne)\b/.test(text);
   if (type === 'haircare') return /\b(shampoo|haircare|hair|conditioner)\b/.test(text);
   if (type === 'bodycare') return /\b(bodycare|body|lotion|wash)\b/.test(text);
   if (type === 'lipcare') return /\b(lip care|lip balm|lip mask)\b/.test(text);
@@ -434,7 +436,7 @@ function productMatchesLocalType(product: Product, type: string): boolean {
 }
 
 export function searchProductsLocal(products: Product[], query: string): Product[] {
-  const trimmed = normalizeText(query)
+  const trimmed = normalizeText(correctBeautyTypos(query))
     .replace(/\bsunblock\b|\bsun protection\b/g, 'sunscreen')
     .replace(/\bface wash\b/g, 'cleanser')
     .replace(/\bmoisturizer\b/g, 'moisturiser');

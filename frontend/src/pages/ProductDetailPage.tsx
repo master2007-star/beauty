@@ -1,7 +1,7 @@
 import { SearchFallback } from '../components/SearchFallback';
 import { canWishlistProduct } from '../context/wishlistContextValue';
 import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
-import { cachedObservations, searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
+import { cachedObservations, loadDiscoveredProductsLocally, searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Heart,
@@ -27,7 +27,7 @@ import { LiveRetailerPriceComparison } from '../components/LiveRetailerPriceComp
 import { PriceHistoryPanel } from '../components/PriceHistoryPanel';
 import { useWishlist } from '../hooks/useWishlist';
 import { usePriceTracker } from '../hooks/usePriceTracker';
-import { computePricePerUnit, computeVerifiedDiscount, formatINR, getVerifiedLowestOffer, preferRetailerObservation } from '../lib/validation';
+import { computePricePerUnit, computeVerifiedDiscount, formatINR, formatObservationDate, getPublicVerifiedOffer, getVerifiedLowestOffer, preferRetailerObservation } from '../lib/validation';
 import type { Product, RetailerOffer } from '../types';
 import { removePriceAlert, savePriceAlert } from '../utils/priceAlerts';
 
@@ -74,6 +74,8 @@ export const ProductDetailPage: React.FC = () => {
     if (catalogueProduct) return catalogueProduct;
     if (routeProduct && (routeProduct.slug === slugOrId || routeProduct.id === slugOrId)) return routeProduct;
     if (discoveredProduct && (discoveredProduct.slug === slugOrId || discoveredProduct.id === slugOrId)) return discoveredProduct;
+    const cachedDiscovered = loadDiscoveredProductsLocally().find((p) => p.slug === slugOrId || p.id === slugOrId);
+    if (cachedDiscovered) return cachedDiscovered;
     try {
       const saved = localStorage.getItem(`pricewise:search-product:${slugOrId}`) || sessionStorage.getItem(`pricewise:search-product:${slugOrId}`);
       if (saved) {
@@ -131,10 +133,13 @@ export const ProductDetailPage: React.FC = () => {
 
   const isBeautyProduct = ['skincare', 'makeup', 'haircare', 'bodycare'].includes(product.category);
   const verifiedOffer = getVerifiedLowestOffer(product.storeOffers);
+  // Stale-but-verified snapshot offer: shown with its last-checked date,
+  // never labelled live (the 24h gate above controls the live claim).
+  const publicOffer = verifiedOffer ?? getPublicVerifiedOffer(product.storeOffers);
   const hasVerifiedLivePrice = Boolean(verifiedOffer);
   const hasLiveInStockPrice = hasVerifiedLivePrice;
-  const displayPrice = verifiedOffer?.price ?? 0;
-  const displayMrp = verifiedOffer?.originalPrice;
+  const displayPrice = publicOffer?.price ?? 0;
+  const displayMrp = publicOffer?.originalPrice;
   const isTracked = isTracking(product.id);
   const trackingRecord = getTrackedRecord(product.id);
   const wishlisted = isWishlisted(product.id);
@@ -273,19 +278,21 @@ export const ProductDetailPage: React.FC = () => {
               )}
 
               <span className="text-xs font-bold uppercase tracking-wider text-olive-600 block">
-                {displayPrice > 0 ? `Verified live price${computePricePerUnit(displayPrice, product.quantity)?.formatted ? ` · ${computePricePerUnit(displayPrice, product.quantity)?.formatted}` : ''}` : 'Catalogue baseline · not a verified live price'}
+                {displayPrice > 0
+                  ? `${hasVerifiedLivePrice ? 'Verified live price' : `Last checked ${formatObservationDate(publicOffer?.lastUpdated)} · confirm current price with the retailer`}${computePricePerUnit(displayPrice, product.quantity)?.formatted ? ` · ${computePricePerUnit(displayPrice, product.quantity)?.formatted}` : ''}`
+                  : 'Catalogue baseline · not a verified live price'}
               </span>
 
               {displayPrice > 0 ? (() => {
-                const discount = hasVerifiedLivePrice ? computeVerifiedDiscount(displayPrice, displayMrp) : null;
+                const discount = publicOffer ? computeVerifiedDiscount(displayPrice, displayMrp) : null;
                 return (
                   <div className="flex items-baseline space-x-3">
                     <span className="text-3xl sm:text-4xl price-numeric font-extrabold text-olive-950">
                       {formatINR(displayPrice)}
                     </span>
 
-                    {discount && displayMrp && (
-                      <span className="text-base price-numeric text-olive-500 line-through">
+                    {displayMrp && displayMrp >= displayPrice && (
+                      <span className={`text-base price-numeric text-olive-500 ${discount ? 'line-through' : ''}`}>
                         MRP {formatINR(displayMrp)}
                       </span>
                     )}

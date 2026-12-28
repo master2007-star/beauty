@@ -5,8 +5,9 @@ import { ArrowRight, Search } from 'lucide-react';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { useWishlist } from '../hooks/useWishlist';
 import { searchProductsLocal } from '../lib/matching';
-import { searchUniversalProducts, convertWorkerSearchProduct } from '../lib/searchEngine';
-import { getVerifiedLowestOffer, formatINR, computeVerifiedDiscount } from '../lib/validation';
+import { correctBeautyTypos } from '../../../worker/src/feedQuality';
+import { searchUniversalProducts, convertWorkerSearchProduct, saveDiscoveredProductsLocally } from '../lib/searchEngine';
+import { getPublicVerifiedOffer, formatINR, computeVerifiedDiscount } from '../lib/validation';
 import { ProductCard } from '../components/ProductCard';
 import { Button } from '../components/ui/button';
 import type { Product } from '../types';
@@ -31,7 +32,13 @@ export function SearchResultsPage() {
     let active = true;
     const controller = new AbortController();
     void searchUniversalProducts(query, { signal: controller.signal })
-      .then(results => { if (active) setRemote(results.map(convertWorkerSearchProduct).filter(isSearchResultProduct)); })
+      .then(results => {
+        if (!active) return;
+        const converted = results.map(convertWorkerSearchProduct);
+        const verified = converted.filter(isPublicCatalogueProduct);
+        if (verified.length) saveDiscoveredProductsLocally(verified);
+        setRemote(converted.filter(isSearchResultProduct));
+      })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
@@ -42,20 +49,32 @@ export function SearchResultsPage() {
     for (const product of [...searchProductsLocal(products.filter(isPublicCatalogueProduct), query), ...remote]) {
       const key = `${product.brand}|${product.name}|${product.quantity}`.toLowerCase();
       const local = unique.get(key);
-      unique.set(key, local ? { ...local, storeOffers: [...local.storeOffers, ...product.storeOffers] } : product);
+      unique.set(key, local ? {
+        ...local,
+        image: local.image || product.image,
+        storeOffers: [...local.storeOffers, ...product.storeOffers],
+      } : product);
     }
     return [...unique.values()];
   }, [products, remote, query]);
 
   const strictCategory = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase();
+    const term = correctBeautyTypos(query.trim()).toLocaleLowerCase();
     const categories: Record<string, string> = {
       sunscreen: 'sunscreen',
       toner: 'toners',
       serum: 'serums',
       'face wash': 'face wash',
+      cleanser: 'cleanser',
       moisturiser: 'moisturiser',
       moisturizer: 'moisturiser',
+      shampoo: 'shampoo',
+      conditioner: 'conditioner',
+      perfume: 'perfume',
+      fragrance: 'perfume',
+      lipstick: 'lipstick',
+      foundation: 'foundation',
+      mascara: 'mascara',
     };
     return Object.entries(categories).find(([keyword]) => term === keyword || term.startsWith(`${keyword} `))?.[1];
   }, [query]);
@@ -67,12 +86,12 @@ export function SearchResultsPage() {
   const brand = params.get('brand'), category = params.get('category'), retailer = params.get('retailer');
   const budget = Number(params.get('price') || 0), sort = params.get('sort');
   const rows = relevantPool.filter(p => {
-    const best = getVerifiedLowestOffer(p.storeOffers);
+    const best = getPublicVerifiedOffer(p.storeOffers);
     return (!brand || p.brand === brand)
       && (!category || p.subcategory === category || p.category === category)
       && (!retailer || p.storeOffers.some(o => o.storeName === retailer)) && (!budget || Boolean(best && best.price <= budget));
   }).sort((a, b) => {
-    const first = getVerifiedLowestOffer(a.storeOffers), second = getVerifiedLowestOffer(b.storeOffers);
+    const first = getPublicVerifiedOffer(a.storeOffers), second = getPublicVerifiedOffer(b.storeOffers);
     if (sort === 'price-asc') return (first?.price ?? Infinity) - (second?.price ?? Infinity);
     if (sort === 'price-desc') return (second?.price ?? -Infinity) - (first?.price ?? -Infinity);
     if (sort === 'rating') return (b.rating ?? -1) - (a.rating ?? -1);

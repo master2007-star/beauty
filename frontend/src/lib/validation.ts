@@ -393,6 +393,42 @@ export function getVerifiedLowestOffer(offers: RetailerOffer[]): RetailerOffer |
     .sort((a, b) => a.price - b.price)[0];
 }
 
+/**
+ * Public-catalogue eligibility for a once-verified exact-variant offer.
+ * Unlike isVerifiedLiveOffer (24h, backs the "Verified live price" claim),
+ * a stale-but-verified snapshot offer stays public for up to 30 days and
+ * must be labelled with its last-checked time, never as live. Exact
+ * variant, in-stock, MRP >= price, direct product URL and product-page /
+ * retailer-API evidence are still mandatory; demo or possible-match rows
+ * never qualify.
+ */
+export function isPublicVerifiedOffer(offer: RetailerOffer): boolean {
+  const checked = parseValidDate(offer.lastUpdated)?.getTime();
+  const withinWindow = checked !== undefined
+    && checked <= Date.now() + 60000
+    && Date.now() - checked <= 30 * 24 * 60 * 60 * 1000;
+  const mrp = sanitizePrice(offer.originalPrice);
+  const price = sanitizePrice(offer.price);
+  return Boolean(
+    withinWindow
+    && offer.inStock === true
+    && offer.matchClassification === 'verified_match'
+    && (offer.evidence === 'retailer_api' || offer.evidence === 'product_page')
+    && (offer.sourceType === 'verified_live' || offer.sourceType === 'cached')
+    && (offer.verificationStatus === 'verified_live' || offer.verificationStatus === 'imported_historical')
+    && Boolean(offer.variant)
+    && price !== null && mrp !== null && mrp >= price
+    && offer.storeName.trim()
+    && isDirectProductUrl(sanitizeExternalUrl(offer.purchaseUrl))
+  );
+}
+
+export function getPublicVerifiedOffer(offers: RetailerOffer[]): RetailerOffer | undefined {
+  return acceptedPriceRows(offers)
+    .filter(isPublicVerifiedOffer)
+    .sort((a, b) => a.price - b.price)[0];
+}
+
 export function verifiedOfferTotal(offer: RetailerOffer): number | null {
   if (!isVerifiedLiveOffer(offer)) return null;
   const price = sanitizePrice(offer.price);
