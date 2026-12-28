@@ -115,6 +115,19 @@ function sizeFromTitle(title: string): string | undefined {
   return match ? `${match[1]} ${match[2].toLowerCase() === 'gm' ? 'g' : match[2].toLowerCase()}` : undefined;
 }
 
+function destination(value: unknown) {
+  const raw = httpsUrl(value);
+  if (!raw) return null;
+  const url = new URL(raw);
+  if (/^(?:www\.)?google\.(?:com|co\.in)$/.test(url.hostname)) {
+    for (const key of ['url', 'q', 'redirect', 'adurl']) {
+      const direct = httpsUrl(url.searchParams.get(key));
+      if (direct) return direct;
+    }
+  }
+  return raw;
+}
+
 /** Parse SerpApi google_shopping results. Only INR-priced rows with a
  * direct retailer link survive; Google redirect links are dropped so a
  * price is never shown without a real destination. */
@@ -127,7 +140,8 @@ export function parseSerpApiShopping(payload: unknown, now = new Date()): Shoppi
     const retailer = cleanText(row?.source);
     if (/[$€£]|\b(?:USD|GBP|EUR)\b/i.test(row?.price || '')) continue;
     const price = parseInrPrice(row?.extracted_price ?? row?.price);
-    const url = httpsUrl(row?.link) || httpsUrl(row?.product_link);
+    const links = [destination(row?.link), destination(row?.product_link)];
+    const url = links.find(link => link && !/(^|\.)google\./i.test(new URL(link).hostname)) || links.find(Boolean);
     if (!title || !retailer || !price || !url) continue;
     const isGoogleLink = /(^|\.)google\./i.test(new URL(url).hostname);
     const pageToken = cleanText(row?.immersive_product_page_token) || undefined;
@@ -158,7 +172,7 @@ export function parseSerperShopping(payload: unknown, now = new Date()): Shoppin
     const title = cleanText(row?.title);
     const retailer = cleanText(row?.source);
     const price = parseInrPrice(row?.price);
-    const url = httpsUrl(row?.link);
+    const url = destination(row?.link);
     if (!title || !retailer || !price || !url) continue;
     if (/(^|\.)google\./i.test(new URL(url).hostname)) continue;
     out.push({
@@ -179,7 +193,7 @@ export function parseSerperShopping(payload: unknown, now = new Date()): Shoppin
 async function resolveSerpApiDirectLinks(offers: ShoppingOffer[], apiKey: string, limit: number): Promise<ShoppingOffer[]> {
   const seen = new Set<string>();
   const unique = offers.filter(offer => {
-    const key = `${offer.retailer}|${offer.title}|${offer.price}`.toLowerCase();
+    const key = `${offer.url}|${offer.retailer}|${offer.title}|${offer.price}`.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -205,18 +219,18 @@ async function resolveSerpApiDirectLinks(offers: ShoppingOffer[], apiKey: string
       const product = data?.product_results || {};
       const stores = Array.isArray(product.stores) ? product.stores : [];
       for (const store of stores) {
-        let url = httpsUrl(store?.link);
-        if (url) {
-          try {
-            const redirect = new URL(url).searchParams.get('redirect');
-            if (redirect && /^https:\/\//i.test(redirect)) url = redirect;
-          } catch { /* keep original link */ }
-        }
+        const url = destination(store?.link);
         if (!cleanText(store?.name) || /[$€£]|\b(?:USD|GBP|EUR)\b/i.test(store?.price || '')) continue;
         const price = parseInrPrice(store?.extracted_price ?? store?.price);
         if (!price || !url || /(^|\.)google\./i.test(new URL(url).hostname)) continue;
         const title = cleanText(store.title) || cleanText(product.title) || offer.title;
-        if (!coversProductName(offer.title, title) || !coversProductName(title, offer.title)) continue;
+        if (isMultipackOrBundleText(title)) continue;
+        const size = sizeFromTitle(title);
+        if (size && offer.variantDetected && size !== offer.variantDetected) continue;
+        // Seller copy often adds benefits or shipping text. Preserve its actual
+        // title and size so downstream matching can check the selected variant.
+        const base = (text: string) => text.replace(/\b\d+(?:\.\d+)?\s*(?:gm?|ml|kg|l)\b/gi, '');
+        if (!coversProductName(base(offer.title), [product.brand, base(title)].join(' '))) continue;
         resolved.push({
           ...offer,
           mrp: null,
@@ -225,7 +239,7 @@ async function resolveSerpApiDirectLinks(offers: ShoppingOffer[], apiKey: string
           brand: cleanText(product.brand) || offer.brand,
           price,
           url,
-          variantDetected: sizeFromTitle(title) || offer.variantDetected,
+          variantDetected: size,
           pageToken: undefined,
         });
       }

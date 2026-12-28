@@ -70,6 +70,9 @@ test('Minimalist suggestion miss uses official product JSON and shares Shopping 
   const product = search.products.find(p => p.offers.length === 3);
   assert.equal(product?.lowestPrice, 379);
   assert.equal(product.priceStatus, 'verified_live');
+  const catalogue = await request('catalogue', env);
+  assert.equal(catalogue.products[0].qualifies, true);
+  assert.equal(catalogue.products[0].offers.length, 3);
   assert.deepEqual([searches, details], [1,1]);
 });
 
@@ -113,4 +116,45 @@ test('three distinct direct prices outrank a cheaper two-store match with a dupl
     make('Minimalist', 500, [...pair, 'https://beminimalist.co/products/shampoo']),
   ], 'shampoo');
   assert.deepEqual(rows.map(p => [p.brand, p.qualifies]), [['Minimalist', true], ['Plum', false]]);
+});
+
+test('one Shopping feed ranks three distinct sellers first and keeps mismatched sizes tentative', async t => {
+  const saved = new Map();
+  const env = {SCRAPINGANT_KEY:'mock', SERPAPI_KEY:'mock', CATALOGUE_KV:{
+    get: async key => saved.get(key), put: async (key,value) => saved.set(key,value),
+  }};
+  const title = 'Minimalist Sunscreen SPF 50 50 g';
+  const thumbnail = 'https://images.example/minimalist.jpg';
+  let searches = 0, details = 0;
+  t.mock.method(globalThis, 'fetch', async input => {
+    const engine = new URL(input).searchParams.get('engine');
+    if (engine === 'google_shopping') {
+      searches++;
+      return Response.json({shopping_results:[
+        {title:'Minimalist Sunscreen SPF 30 40 g', thumbnail},
+        {title, thumbnail, source:'Nykaa', price:'₹399', product_link:'https://www.google.com/shopping/product/1', immersive_product_page_token:'token'},
+        {title, source:'Tira', price:'₹410', link:'https://www.google.com/url?q=https%3A%2F%2Fwww.tirabeauty.com%2Fproduct%2Fminimalist'},
+        {title, source:'Tira Beauty', price:'₹410', link:'https://www.tirabeauty.com/product/minimalist'},
+        {title:title.replace('50 g','100 g'), source:'Amazon', price:'₹499', link:'https://www.amazon.in/dp/B09XYZ1234'},
+      ]});
+    }
+    if (engine === 'google_immersive_product') {
+      details++;
+      return Response.json({product_results:{title, stores:[
+        {name:'Nykaa', price:'₹399', link:'https://www.nykaa.com/minimalist/p/123'},
+        {name:'Purplle', title:'Minimalist SPF50 Sunscreen 50g Online', price:'₹399',
+          link:'https://www.google.com/url?url=https%3A%2F%2Fwww.purplle.com%2Fproduct%2Fminimalist'},
+      ]}});
+    }
+    return Response.json({});
+  });
+  const search = await request('search?q=Minimalist+Sunscreen', env);
+  assert.equal(search.products[0].qualifies, true);
+  assert.equal(search.products[0].offers.length, 3);
+  assert.equal(search.products.at(-1).qualifies, false);
+  const result = await request('compare?q=Minimalist+Sunscreen', env);
+  assert.equal(result.results.length, 4);
+  assert.ok(result.results.every(row => !row.verified && row.verificationStatus === 'cached_live'));
+  assert.equal(result.bestPrice, null);
+  assert.deepEqual([searches,details], [1,1]);
 });
