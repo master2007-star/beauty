@@ -11,7 +11,7 @@ import { getPublicVerifiedOffer, formatINR, computeVerifiedDiscount } from '../l
 import { ProductCard } from '../components/ProductCard';
 import { Button } from '../components/ui/button';
 import type { Product } from '../types';
-import { isPublicCatalogueProduct, isSearchResultProduct } from '../lib/publicCatalogue';
+import { hasVerifiedPublicImage, isPublicCatalogueProduct, isSearchResultProduct } from '../lib/publicCatalogue';
 
 export function SearchResultsPage() {
   const [params, setParams] = useSearchParams();
@@ -37,7 +37,7 @@ export function SearchResultsPage() {
         const converted = results.map(convertWorkerSearchProduct);
         const verified = converted.filter(isPublicCatalogueProduct);
         if (verified.length) saveDiscoveredProductsLocally(verified);
-        setRemote(converted.filter(isSearchResultProduct));
+        setRemote(converted.filter(p => hasVerifiedPublicImage(p) && p.storeOffers.length > 0));
       })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
@@ -80,12 +80,12 @@ export function SearchResultsPage() {
   }, [query]);
   const relevantPool = strictCategory
     ? pool.filter((product) => product.subcategory.toLocaleLowerCase() === strictCategory
-      || product.name.toLocaleLowerCase().includes(strictCategory))
+      || correctBeautyTypos(product.name).toLocaleLowerCase().includes(strictCategory.replace(/^(serum|toner)s$/, '$1')))
     : pool;
 
   const brand = params.get('brand'), category = params.get('category'), retailer = params.get('retailer');
   const budget = Number(params.get('price') || 0), sort = params.get('sort');
-  const rows = relevantPool.filter(p => {
+  const filteredPool = relevantPool.filter(p => {
     const best = getPublicVerifiedOffer(p.storeOffers);
     return (!brand || p.brand === brand)
       && (!category || p.subcategory === category || p.category === category)
@@ -99,6 +99,10 @@ export function SearchResultsPage() {
       - (computeVerifiedDiscount(first?.price, first?.originalPrice)?.percent ?? -1);
     return 0;
   });
+  // Least-preference rule: >=3 retailer prices + image first/main;
+  // fewer retailer rows only in the bottom section, never above qualifying.
+  const rows = filteredPool.filter(isSearchResultProduct);
+  const leastRows = filteredPool.filter(p => !isSearchResultProduct(p));
 
   function filter(key: string, value: string) {
     const next = new URLSearchParams(params);
@@ -146,10 +150,17 @@ export function SearchResultsPage() {
     <div className="pw-results-grid">{rows.map(p =>
       <ProductCard key={p.id} product={p} saved={isWishlisted(p.id)} onSave={toggleWishlist} searchQuery={query} onOpen={remember} />
     )}{loading && !rows.length && Array.from({ length: 4 }, (_, i) => <div className="pw-skeleton" key={i} aria-hidden="true" />)}</div>
-    {!loading && !rows.length && <>
+    {leastRows.length > 0 && <>
+      <h2>More results</h2>
+      <p role="status">These have prices from fewer than 3 retailers, so they are shown last.</p>
+      <div className="pw-results-grid">{leastRows.map(p =>
+        <ProductCard key={p.id} product={p} saved={isWishlisted(p.id)} onSave={toggleWishlist} searchQuery={query} onOpen={remember} />
+      )}</div>
+    </>}
+    {!loading && !rows.length && !leastRows.length && <>
       {(brand || category || retailer || budget > 0) && pool.length > 0
         ? <p role="status">No products match these filters. Adjust or clear filters to see results.</p>
-        : <><SearchFallback query={query} products={products} />
+        : <><p role="status">No matching products found.</p><SearchFallback query={query} products={[]} />
           <p>Try a popular search: {popularSearches.map((term, index) => <span key={term}>{index > 0 && ' · '}<button type="button" className="underline" onClick={() => setParams({ q: term })}>{term}</button></span>)}</p></>}
     </>}
   </section>;

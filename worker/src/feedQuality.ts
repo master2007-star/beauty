@@ -59,7 +59,7 @@ export function isValidProductImageUrl(url: unknown): boolean {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
-  if (/placeholder|no[-_]?image|default[-_]?product|fallback|unsplash\.com|pexels\.com|shutterstock|via\.placeholder|^data:/i.test(trimmed)) {
+  if (/placeholder|(?:^|[/_.-])(?:generic|demo|logo|banner|missing|default|dummy)(?:[/_.?-]|$)|no[-_]?image|default[-_]?product|fallback|unsplash\.com|pexels\.com|shutterstock|via\.placeholder|^data:/i.test(trimmed)) {
     return false;
   }
   if (trimmed.startsWith('/images/products/')) return true;

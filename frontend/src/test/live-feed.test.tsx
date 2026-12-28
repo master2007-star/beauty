@@ -14,7 +14,7 @@ const quote = (retailer: string, price: number, mrp: number | null = null) => ({
   verificationStatus: 'verified_live' as const, matchClassification: 'verified_match' as const, evidence: 'retailer_api',
 });
 const item = { id: 'audit', title, brand: 'Minimalist', category: 'skincare', quantity: '30 ml',
-  imageUrl: null, lowestPrice: null, mrp: null, discountPercent: 0, availableStores: [] };
+  imageUrl: 'https://img.example/serum.jpg', lowestPrice: null, mrp: null, discountPercent: 0, availableStores: [] };
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -54,4 +54,17 @@ it.each(['/product/missing-beauty-slug', '/search?q=zzzzzzzz'])('keeps %s naviga
   const searches = within(screen.getByRole('navigation', { name: 'Retailer searches' }));
   expect(searches.getByRole('link', { name: 'Search on Nykaa' })).toHaveAttribute('href', expect.stringContaining('/search/result/?q='));
   expect(document.querySelector('.pw-empty a[href^="/product/"]')).toBeNull();
+});
+
+it('links three distinct dated sellers and excludes a conflicting size', () => {
+  const offers = ['one','two','three','four'].map((name, i) => ({
+    ...quote(name, 420 + i, 500), variantDetected: i === 3 ? '50 ml' : '30 ml',
+    verificationStatus: 'cached_live' as const, matchClassification: 'possible_match' as const,
+    evidence: 'google_shopping',
+  }));
+  const product = convertWorkerSearchProduct({...item, offers});
+  render(<MemoryRouter><ProductCard product={product} saved={false} onSave={vi.fn()} /></MemoryRouter>);
+  expect(screen.getAllByRole('link').filter(link => link.getAttribute('target') === '_blank')).toHaveLength(3);
+  expect(screen.queryByText(/Best Price|Fewer than 3|₹423/)).toBeNull();
+  expect(screen.getAllByText(/Possible match · Last checked/).length).toBeGreaterThanOrEqual(3);
 });

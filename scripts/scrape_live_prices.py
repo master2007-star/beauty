@@ -529,7 +529,8 @@ def _load_secret_file(path: Path, name: str) -> Optional[str]:
 
 
 def scrape_google_shopping(
-    client: ScraperClient, product: Dict[str, Any], serpapi_key: str, scrapingant_key: Optional[str]
+    client: ScraperClient, product: Dict[str, Any], serpapi_key: str, scrapingant_key: Optional[str],
+    *, verified_stores: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
     """Resolve Google Shopping offers through SerpApi, then validate direct PDP via ScrapingAnt."""
     query = f"{product.get('brand', '')} {product.get('name', '')} {product.get('quantity', '')}".strip()
@@ -571,7 +572,8 @@ def scrape_google_shopping(
                 "offer_view": "true",
             }
             if item.get("immersive_product_page_token"):
-                params["page_token"] = item["immersive_product_page_token"]
+                params = {"engine": "google_immersive_product", "api_key": serpapi_key,
+                          "page_token": item["immersive_product_page_token"]}
             else:
                 params["product_id"] = item["product_id"]
             product_response = client.session.get(
@@ -585,7 +587,7 @@ def scrape_google_shopping(
             for store in stores:
                 if not isinstance(store, dict):
                     continue
-                title = str(store.get("title") or "")
+                title = str(store.get("title") or product_data.get("title") or "")
                 direct_url = str(store.get("link") or "")
                 price = parse_numeric_price(store.get("extracted_price") or store.get("price"))
                 if (
@@ -742,10 +744,23 @@ def scrape_google_shopping(
                 if not exact_variant_text(evidence["variant"], product.get("quantity")):
                     reject("final matched variant is not exact")
                     continue
-                return evidence, variant_url or final_url, None
+                url = variant_url or final_url
+                if verified_stores is None:
+                    return evidence, url, None
+                if parsed.scheme != "https" or not evidence["seller"] or pdp_mrp < pdp_price:
+                    continue
+                host = parsed.hostname.removeprefix("www.")
+                verified_stores.setdefault(host, dict(evidence, url=url))
+                if len(verified_stores) >= 3:
+                    break
         except Exception as exc:
             reject(f"candidate processing error: {type(exc).__name__}")
             continue
+        if verified_stores and len(verified_stores) >= 3:
+            break
+    if verified_stores:
+        first = next(iter(verified_stores.values()))
+        return first, first["url"], None
     details = "; ".join(f"{reason} ({count})" for reason, count in rejection_reasons.items())
     if results and not candidates:
         return None, None, f"No exact-variant shopping candidates: {details}"
@@ -1797,9 +1812,9 @@ def api_only_main() -> None:
     output: Dict[str, Any] = {}
     live_count = cached_count = miss_count = 0
 
-    # One daily rotation. At most two searches plus two detail calls each.
-    start = (now.toordinal() * 2) % len(products)
-    shopping_ids = {products[(start + n) % len(products)]["id"] for n in range(2)}
+    # Reserve most of the shared 250 monthly calls for interactive searches.
+    # One rotating product, one search and at most two detail calls per day.
+    shopping_ids = {products[now.toordinal() % len(products)]["id"]}
     if previous.get("shoppingDay") == checked[:10]:
         shopping_ids.clear()
     shopping_day = previous.get("shoppingDay")
@@ -1807,7 +1822,8 @@ def api_only_main() -> None:
     for product in products:
         pid = product["id"]
         entry = previous_products.get(pid, {})
-        old = next((o for o in entry.get("offers", []) if (
+        shopping_rows: Dict[str, Dict[str, Any]] = {}
+        old_rows = [o for o in entry.get("offers", []) if (
             entry.get("brand") == product["brand"]
             and entry.get("productName") == product["name"]
             and o.get("sourceType") in {"live", "cached"}
@@ -1819,7 +1835,8 @@ def api_only_main() -> None:
             and not re.search(r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+", str(o.get("resolvedUrl") or o.get("purchaseUrl")), re.I)
             and exact_variant_text(o.get("matchedVariant"), product["quantity"])
             and str(o.get("resolvedUrl") or o.get("purchaseUrl")).startswith("https://")
-        )), None)
+        )]
+        old = next(iter(old_rows), None)
         evidence = None
         direct_url = None
         note = None
@@ -1837,11 +1854,13 @@ def api_only_main() -> None:
             cached_count += 1
         else:
             evidence, direct_url, note = scrape_official_shopify_via_scrapingant(client, product, scrapingant_key)
-            if not evidence and serpapi_key and pid in shopping_ids:
+            if serpapi_key and pid in shopping_ids:
                 shopping_day = checked[:10]
-                evidence, direct_url, note = scrape_google_shopping(
-                    client, product, serpapi_key, scrapingant_key
+                found, link, reason = scrape_google_shopping(
+                    client, product, serpapi_key, scrapingant_key, verified_stores=shopping_rows,
                 )
+                if not evidence:
+                    evidence, direct_url, note = found, link, reason
             if evidence and direct_url:
                 live_count += 1
             else:
@@ -1880,9 +1899,31 @@ def api_only_main() -> None:
             }
             if cached_item:
                 store_offer = dict(evidence, status="cached")
+            def merchant(row):
+                return (urllib.parse.urlsplit(row.get("resolvedUrl") or row.get("purchaseUrl")).hostname or "").removeprefix("www.")
+
+            if not cached_item:
+                store_offer["storeId"] = merchant(store_offer)
+            by_host = {merchant(store_offer): store_offer}
+            for host, row in shopping_rows.items():
+                by_host.setdefault(host, {
+                    "storeId": host, "storeName": row["seller"], "price": row["price"],
+                    "originalPrice": row["originalPrice"], "inStock": row["inStock"],
+                    "stockStatus": row["stockStatus"], "matchedTitle": row["title"],
+                    "matchedVariant": row["variant"], "purchaseUrl": row["url"], "resolvedUrl": row["url"],
+                    "sourceType": "live", "status": "success", "lastChecked": label, "lastCheckedAt": checked,
+                    "evidenceSource": "SerpApi Google Shopping + ScrapingAnt API",
+                })
+            for prior in old_rows:
+                try:
+                    age = now - datetime.fromisoformat(prior["lastCheckedAt"].replace("Z", "+00:00"))
+                except (KeyError, AttributeError, ValueError, TypeError):
+                    continue
+                if 0 <= age.total_seconds() <= 30 * 86400:
+                    by_host.setdefault(merchant(prior), dict(prior, sourceType="cached", status="cached"))
             output[pid] = {
                 "productId": pid, "productName": product["name"], "brand": product["brand"],
-                "offers": [store_offer], "google_shopping": store_offer,
+                "offers": list(by_host.values()), "google_shopping": store_offer,
             }
         else:
             miss_count += 1

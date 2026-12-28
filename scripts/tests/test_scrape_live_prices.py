@@ -151,6 +151,20 @@ class ScraperPolicyTests(unittest.TestCase):
         self.assertEqual(result["inStock"], True)
         self.assertEqual(client.session.get.call_count, 3)
 
+        # One paid detail response can supply multiple independently checked sellers.
+        stores = product.json()["product_results"]["stores"]
+        pages = [scrapingant]
+        for domain in ["second.example", "third.example"]:
+            stores.append(dict(stores[0], name=domain, link=f"https://{domain}/products/sunscreen"))
+            pages.append(Response(text=page_html.replace("shop.example", domain), headers=scrapingant.headers))
+        client.session.get.side_effect = [shopping, product, *pages]
+        verified = {}
+        scrape_google_shopping(
+            client, {"brand": "Dot & Key", "name": "Watermelon Cooling Sunscreen SPF 50+", "quantity": "50 g"},
+            "stub", "stub", verified_stores=verified,
+        )
+        self.assertEqual(set(verified), {"shop.example", "second.example", "third.example"})
+
     def test_variant_matching_normalizes_units_and_rejects_packs(self):
         self.assertEqual(normalized_variant("0.05 kg"), normalized_variant("50 g"))
         self.assertEqual(normalized_variant("30 ml"), (30.0, "ml"))
@@ -522,7 +536,7 @@ class SnapshotRefreshTest(unittest.TestCase):
             with patch.dict(os.environ, PW_SNAPSHOT_OUTPUT=str(output), PW_PRODUCT_LIMIT="0"):
                 scraper.api_only_main()
             result = json.loads(output.read_text())
-            self.assertLessEqual(shopping.call_count, 2)
+            self.assertLessEqual(shopping.call_count, 1)
             self.assertEqual(result["preservedCount"], snapshot["totalOffers"])
             for pid, entry in snapshot["products"].items():
                 for old in entry["offers"]:

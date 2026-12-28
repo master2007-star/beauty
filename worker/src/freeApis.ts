@@ -1,3 +1,4 @@
+import { coversProductName, isValidProductImageUrl, isMultipackOrBundleText } from './feedQuality.ts';
 /**
  * Free beauty data APIs for PriceWise.
  *
@@ -46,23 +47,25 @@ function cleanText(value: unknown): string {
 }
 
 function httpsUrl(value: unknown): string | null {
-  const url = cleanText(value);
-  return /^https:\/\//i.test(url) ? url : null;
+  try {
+    const url = new URL(cleanText(value));
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
 }
 
 /** Parse an Open Beauty Facts search payload. Only rows with a real name,
  * brand and the product's own front image survive — no image, no card. */
-export function parseOpenBeautyFacts(payload: unknown, limit = 24): CatalogueProduct[] {
+export function parseOpenBeautyFacts(payload: unknown, limit = 50): CatalogueProduct[] {
   const rows = (payload as any)?.products;
   if (!Array.isArray(rows)) return [];
   const out: CatalogueProduct[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
-    const title = cleanText(row?.product_name_en) || cleanText(row?.product_name) || cleanText(row?.generic_name);
+    const title = cleanText(row?.product_name_en) || cleanText(row?.product_name);
     const brand = cleanText(row?.brands).split(',')[0].trim();
     const imageUrl = httpsUrl(row?.image_front_url) || httpsUrl(row?.image_url);
     const code = cleanText(row?.code);
-    if (!title || title.length < 4 || !brand || !imageUrl || !code) continue;
+    if (!title || title.length < 4 || !brand || !imageUrl || !isValidProductImageUrl(imageUrl) || !code) continue;
     if (seen.has(code)) continue;
     seen.add(code);
     out.push({
@@ -80,7 +83,7 @@ export function parseOpenBeautyFacts(payload: unknown, limit = 24): CataloguePro
   return out;
 }
 
-export async function fetchOpenBeautyFacts(query: string, limit = 24): Promise<CatalogueProduct[]> {
+export async function fetchOpenBeautyFacts(query: string, limit = 50): Promise<CatalogueProduct[]> {
   const params = new URLSearchParams({
     search_terms: query,
     search_simple: '1',
@@ -122,24 +125,25 @@ export function parseSerpApiShopping(payload: unknown, now = new Date()): Shoppi
   for (const row of rows) {
     const title = cleanText(row?.title);
     const retailer = cleanText(row?.source);
+    if (/[$€£]|\b(?:USD|GBP|EUR)\b/i.test(row?.price || '')) continue;
     const price = parseInrPrice(row?.extracted_price ?? row?.price);
     const url = httpsUrl(row?.link) || httpsUrl(row?.product_link);
     if (!title || !retailer || !price || !url) continue;
     const isGoogleLink = /(^|\.)google\./i.test(new URL(url).hostname);
     const pageToken = cleanText(row?.immersive_product_page_token) || undefined;
     if (isGoogleLink && !pageToken) continue;
-    const oldPrice = parseInrPrice(row?.extracted_old_price ?? row?.old_price);
+    const mrp = parseInrPrice(row?.mrp); // A former selling price does not establish MRP.
     out.push({
       retailer,
       title,
       price,
-      mrp: oldPrice && oldPrice > price ? oldPrice : null,
+      mrp: mrp && mrp >= price ? mrp : null,
       imageUrl: httpsUrl(row?.thumbnail),
       url,
       variantDetected: sizeFromTitle(title),
       updatedAt: now.toISOString(),
       evidence: 'google_shopping',
-      pageToken,
+      pageToken: isGoogleLink ? pageToken : undefined,
     });
   }
   return out;
@@ -208,11 +212,14 @@ async function resolveSerpApiDirectLinks(offers: ShoppingOffer[], apiKey: string
             if (redirect && /^https:\/\//i.test(redirect)) url = redirect;
           } catch { /* keep original link */ }
         }
-        const price = parseInrPrice(store?.extracted_price ?? store?.price) ?? offer.price;
-        if (!url || /(^|\.)google\./i.test(new URL(url).hostname)) continue;
-        const title = cleanText(product.title) || offer.title;
+        if (!cleanText(store?.name) || /[$€£]|\b(?:USD|GBP|EUR)\b/i.test(store?.price || '')) continue;
+        const price = parseInrPrice(store?.extracted_price ?? store?.price);
+        if (!price || !url || /(^|\.)google\./i.test(new URL(url).hostname)) continue;
+        const title = cleanText(store.title) || cleanText(product.title) || offer.title;
+        if (!coversProductName(offer.title, title) || !coversProductName(title, offer.title)) continue;
         resolved.push({
           ...offer,
+          mrp: null,
           retailer: cleanText(store?.name) || offer.retailer,
           title,
           brand: cleanText(product.brand) || offer.brand,
@@ -227,11 +234,16 @@ async function resolveSerpApiDirectLinks(offers: ShoppingOffer[], apiKey: string
   return resolved;
 }
 
+export interface ShoppingFeed {
+  offers: ShoppingOffer[];
+  photos: Array<{ title: string; brand: string; imageUrl: string; quantity?: string }>;
+}
+
 export async function fetchGoogleShoppingIndia(
   query: string,
   keys: { serpApiKey?: string; serperApiKey?: string },
-  resolveLimit = 4,
-): Promise<ShoppingOffer[]> {
+  resolveLimit = 1,
+): Promise<ShoppingFeed> {
   if (keys.serpApiKey) {
     const params = new URLSearchParams({
       engine: 'google_shopping', q: query, gl: 'in', hl: 'en', api_key: keys.serpApiKey,
@@ -241,8 +253,20 @@ export async function fetchGoogleShoppingIndia(
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: 86400, cacheEverything: true },
     } as any);
-    if (!response.ok) return [];
-    return resolveSerpApiDirectLinks(parseSerpApiShopping(await response.json()), keys.serpApiKey, resolveLimit);
+    if (!response.ok) return { offers: [], photos: [] };
+    const data = await response.json() as { shopping_results?: any[] };
+    // Keep exact listing thumbnails even when the one-detail budget runs out.
+    // These identities never carry a price, Google URL or opaque page token.
+    const photos: ShoppingFeed['photos'] = [];
+    for (const row of Array.isArray(data?.shopping_results) ? data.shopping_results : []) {
+      const title = cleanText(row?.title);
+      const imageUrl = httpsUrl(row?.thumbnail);
+      if (!title || !imageUrl || !isValidProductImageUrl(imageUrl) || isMultipackOrBundleText(title)) continue;
+      photos.push({ title, brand: cleanText(row.brand), imageUrl, quantity: sizeFromTitle(title) });
+    }
+    const observed = new Date(Date.now() - (Number(response.headers.get('age')) || 0) * 1000);
+    const offers = await resolveSerpApiDirectLinks(parseSerpApiShopping(data, observed), keys.serpApiKey, resolveLimit);
+    return { offers, photos };
   }
   if (keys.serperApiKey) {
     const response = await fetch('https://google.serper.dev/shopping', {
@@ -251,8 +275,8 @@ export async function fetchGoogleShoppingIndia(
       body: JSON.stringify({ q: query, gl: 'in', hl: 'en' }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) return [];
-    return parseSerperShopping(await response.json());
+    if (!response.ok) return { offers: [], photos: [] };
+    return { offers: parseSerperShopping(await response.json()), photos: [] };
   }
-  return [];
+  return { offers: [], photos: [] };
 }

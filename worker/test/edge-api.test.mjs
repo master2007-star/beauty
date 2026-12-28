@@ -30,7 +30,7 @@ function installFetchMock() {
       { id: 'tira-lip', name: 'Dot & Key Gloss Boss Lip Tint', brand: { name: 'Dot & Key' }, slug: 'dot-key-lip-tint', price: { effective: { min: 299 }, marked: { min: 399 } }, sellable: true },
     ] });
     if (url.includes('nykaa.com/app-api/index.php/products/search')) return Response.json({ response: { products: [
-      { id: 123, title: 'Dot & Key Watermelon Sunscreen SPF 50 50 g', brand: 'Dot & Key', final_price: 359, mrp: 595, imageUrl: 'https://img.example/nykaa.jpg', is_saleable: true },
+      { id: 123, title: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', brand: 'Dot & Key', final_price: 359, mrp: 595, imageUrl: 'https://img.example/nykaa.jpg', is_saleable: true },
       { id: 124, title: 'The Derma Co 1% Hyaluronic Sunscreen SPF 50 50 g', brand: 'The Derma Co', final_price: 339, mrp: 499, imageUrl: 'https://img.example/dermaco.jpg', is_saleable: true },
       { id: 125, title: 'WishCare Niacinamide Sunscreen SPF 50 50 g', brand: 'WishCare', final_price: 299, mrp: 399, imageUrl: 'https://img.example/wishcare.jpg', is_saleable: true },
       { id: 126, title: 'Deconstruct Gel Sunscreen SPF 50 50 g', brand: 'Deconstruct', final_price: 349, mrp: 499, imageUrl: 'https://img.example/deconstruct.jpg', is_saleable: true },
@@ -57,13 +57,13 @@ test('extracts selling price separately from MRP and tolerates percent titles', 
 
 test('ranks and deduplicates product search results', () => {
   const products = rankSearchProducts([
-    { id: 'one', title: 'Watermelon Cooling Sunscreen SPF 50', brand: 'Dot & Key', category: 'beauty', imageUrl: null, lowestPrice: 399, mrp: 595, discountPercent: 33, availableStores: ['Nykaa'], productUrl: null, source: 'snapshot' },
+    { id: 'one', quantity: '50 g', title: 'Watermelon Cooling Sunscreen SPF 50', brand: 'Dot & Key', category: 'beauty', imageUrl: null, lowestPrice: 399, mrp: 595, discountPercent: 33, availableStores: ['Nykaa'], productUrl: null, source: 'snapshot' },
     { id: 'two', title: 'Dot & Key Watermelon Cooling Sunscreen SPF 50 PA++++', brand: 'Dot & Key', category: 'beauty', imageUrl: 'https://img.example/item.jpg', lowestPrice: 334, mrp: 595, discountPercent: 44, availableStores: ['Tira Beauty'], productUrl: 'https://www.tirabeauty.com/product/item', source: 'live', quantity: '50 g', offers: [{retailer:'Tira Beauty', title:'Dot & Key Watermelon Cooling Sunscreen SPF 50 50 g', price:334, mrp:595, inStock:true, url:'https://www.tirabeauty.com/product/item', source:'live', evidence:'retailer_api', matchClassification:'verified_match', verificationStatus:'verified_live', variantDetected:'50 g', updatedAt:new Date().toISOString()}] },
     { id: 'three', title: 'Laneige Lip Sleeping Mask', brand: 'Laneige', category: 'beauty', imageUrl: null, lowestPrice: 1200, mrp: 1400, discountPercent: 14, availableStores: ['Nykaa'], productUrl: null, source: 'snapshot' },
   ], 'Dot & Key sunscreen');
   assert.equal(products.length, 1);
   assert.equal(products[0].lowestPrice, 334);
-  assert.deepEqual(products[0].availableStores.sort(), ['Nykaa', 'Tira Beauty'].sort());
+  assert.deepEqual(products[0].availableStores.sort(), ['Tira Beauty']);
 });
 
 test('normalizes retailer prices, keeps in-stock best deal, and computes savings', () => {
@@ -86,7 +86,7 @@ test('best price excludes possible snippet offers and wrong-size variants', () =
     { retailer: 'Purplle', title: 'Dot & Key Watermelon Sunscreen SPF 50 100 g', imageUrl: null, price: 249, mrp: 595, discountPercent: 0, inStock: true, url: 'https://www.purplle.com/product/dot-key-sunscreen-100-g', source: 'live', evidence: 'retailer_api', brand: 'Dot & Key', variantDetected: '100 g', updatedAt: new Date().toISOString() },
   ], 'Dot & Key Watermelon Sunscreen', { brand: 'Dot & Key', variant: '50 g' });
   assert.equal(result.bestPrice, 399);
-  assert.equal(result.results.find((offer) => offer.retailer === 'Amazon India')?.matchClassification, 'possible_match');
+  assert.equal(result.results.some(offer => offer.retailer === 'Amazon India'), false);
   assert.equal(result.results.some((offer) => offer.retailer === 'Purplle'), false);
 });
 

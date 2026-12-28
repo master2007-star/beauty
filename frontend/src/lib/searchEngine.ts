@@ -37,7 +37,7 @@ export interface WorkerSearchProduct {
   availableStores: string[];
   productUrl?: string | null;
   source?: 'live' | 'snapshot';
-  catalogueSource?: 'open_beauty_facts';
+  catalogueSource?: 'open_beauty_facts' | 'google_shopping';
   quantity?: string;
   offers?: Array<{
     retailer: string;
@@ -111,7 +111,7 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       isShippingDisclosed: false,
       deliveryDays: 'Check retailer',
       inStock: offer.inStock === true,
-      stockStatus: offer.inStock === true ? 'In Stock' : 'Out of Stock',
+      stockStatus: offer.evidence === 'google_shopping' ? 'Unavailable' : offer.inStock === true ? 'In Stock' : 'Out of Stock',
       purchaseUrl: offer.url,
       evidence,
       sourceType: verified ? 'verified_live' : 'cached',
@@ -387,7 +387,7 @@ export async function searchUniversalProducts(
         10000
       );
       const rawProducts = Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
-      const products: WorkerSearchProduct[] = rawProducts.filter(p => p.id && p.title && (p.catalogueSource === 'open_beauty_facts' ? Boolean(p.imageUrl) : (!p.productUrl || isDirectProductUrl(p.productUrl) || p.offers?.some(o => isDirectProductUrl(o.url))))).map((p) => ({
+      const products: WorkerSearchProduct[] = rawProducts.filter(p => isValidProductImageUrl(p.imageUrl) && p.id && p.title && (p.catalogueSource === 'open_beauty_facts' ? Boolean(p.imageUrl) : (!p.productUrl || isDirectProductUrl(p.productUrl) || p.offers?.some(o => isDirectProductUrl(o.url))))).map((p) => ({
         ...p,
         title: decodeHtmlEntities(String(p.title || '')),
         brand: decodeHtmlEntities(String(p.brand || '')),
@@ -516,7 +516,7 @@ export async function fetchLiveRetailerOffers(params: {
           isShippingDisclosed: false,
           deliveryDays: 'Check retailer',
           inStock: row.inStock === true,
-          stockStatus: row.inStock ? 'In Stock' : 'Out of Stock',
+          stockStatus: row.evidence === 'google_shopping' ? 'Unavailable' : row.inStock ? 'In Stock' : 'Out of Stock',
           purchaseUrl: url ?? '',
           evidence,
           sourceType: isVerifiedLive ? 'verified_live' : 'cached',

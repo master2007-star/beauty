@@ -24,7 +24,7 @@ test('SerpApi shopping keeps INR retailer rows and drops Google redirects', () =
   ] }, new Date('2026-12-28T00:00:00Z'));
   assert.equal(rows.length, 1);
   assert.equal(rows[0].price, 599);
-  assert.equal(rows[0].mrp, 699);
+  assert.equal(rows[0].mrp, null); // Old selling price is not proof of MRP.
   assert.equal(rows[0].variantDetected, '30 ml');
   assert.equal(rows[0].evidence, 'google_shopping');
 });

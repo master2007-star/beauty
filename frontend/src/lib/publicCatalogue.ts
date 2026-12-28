@@ -1,8 +1,9 @@
+import { identifyRetailerFromUrl } from '../../../worker/src/retailers';
 import { snapshotIdentities } from '../../../worker/src/snapshotIdentities';
 import { isValidProductImageUrl } from '../../../worker/src/feedQuality';
 import imageSources from '../../public/images/products/sources.json';
 import type { Product } from '../types';
-import { getPublicVerifiedOffer, isDirectProductUrl, sanitizePrice } from './validation';
+import { acceptedPriceRows, getPublicVerifiedOffer, isDirectProductUrl, sanitizePrice } from './validation';
 
 const verifiedImageIds = new Set(Object.keys(snapshotIdentities));
 const imageRecords = imageSources.images as Record<string, { src: string; kind: string; title: string }>;
@@ -31,33 +32,28 @@ export function isPublicCatalogueProduct(product: Product): boolean {
   // the 24h live gate only controls the "Verified live price" claim.
   const offer = getPublicVerifiedOffer(product.storeOffers);
   return Boolean(
-    offer
+    hasVerifiedPublicImage(product)
+    && offer
     && sanitizePrice(offer.originalPrice) !== null
     && offer.originalPrice! >= offer.price
     && offer.inStock === true
     && Boolean(offer.variant)
     && isDirectProductUrl(offer.purchaseUrl)
-    && hasVerifiedPublicImage(product)
   );
 }
 
 export function publicCatalogue(products: Product[]): Product[] {
-  return products.filter(isPublicCatalogueProduct);
+  // Least-preference rule: products with an image and >=3 retailer prices
+  // rank first; verified products with fewer retailer rows stay public only
+  // after every qualifying product, never above them.
+  return products.filter(isPublicCatalogueProduct)
+    .sort((a, b) => Number(isSearchResultProduct(b)) - Number(isSearchResultProduct(a)));
 }
 
-/**
- * Search results are wider than the verified home catalogue: a real product
- * with its own image may show while its price is still being checked, but a
- * price is only ever displayed from a verified offer (ProductCard rule).
- * Open Beauty Facts rows carry no price at all until a retailer offer for
- * the exact variant is verified.
- */
+// Recheck after conversion, which can reject incompatible Worker offers.
 export function isSearchResultProduct(product: Product): boolean {
-  if (!product.name || !product.brand) return false;
-  if (!product.image || !/^https:\/\//i.test(product.image)) return false;
-  if (!isValidProductImageUrl(product.image)) return false;
-  return isDirectProductUrl(product.officialUrl ?? null)
-    || product.catalogueSource === 'open_beauty_facts'
-    || product.storeOffers.length > 0
-    || isPublicCatalogueProduct(product);
+  if (!product.name || !product.brand || !hasVerifiedPublicImage(product)) return false;
+  const rows = acceptedPriceRows(product.storeOffers);
+  const merchants = rows.map(row => identifyRetailerFromUrl(row.purchaseUrl!)?.domain);
+  return new Set(merchants.filter(Boolean)).size >= 3;
 }
