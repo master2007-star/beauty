@@ -2,11 +2,13 @@ name: Update Live Prices
 
 on:
   schedule:
-    - cron: '0 */4 * * *'
+    - cron: '17 2 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency: update-live-prices
 
 jobs:
   scrape-and-update:
@@ -15,12 +17,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
 
       - name: Install Python dependencies
         run: |
@@ -42,7 +45,8 @@ jobs:
             echo "No price changes detected. Snapshot remains up to date."
           else
             git commit -m "chore(prices): update live-prices.json snapshot [skip ci]"
-            git push
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin HEAD:"$GITHUB_REF_NAME"
           fi
 
       - name: Set up Node.js 24

@@ -40,7 +40,7 @@ it('shows a dated snapshot price, removes a search-link offer and leaves Best Pr
   const snapshot = { ...quote('nykaa', 910), source: 'snapshot' as const, verificationStatus: 'snapshot' as const, evidence: 'snapshot' };
   const product = convertWorkerSearchProduct({ ...item, offers: [snapshot, { ...snapshot, price: 159, url: 'https://www.tirabeauty.com/search?q=serum' }] });
   render(<MemoryRouter><ProductCard product={product} saved={false} onSave={vi.fn()} /></MemoryRouter>);
-  expect(screen.getByText(/Snapshot ·/)).toHaveTextContent(String(new Date(checked).getFullYear()));
+  expect(screen.getByText(/Possible match · Last checked ·/)).toHaveTextContent(String(new Date(checked).getFullYear()));
   expect(screen.getByText(/₹910/)).toBeVisible();
   expect(screen.queryByText(/Best Price|₹159/)).toBeNull();
 });

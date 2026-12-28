@@ -20,13 +20,13 @@ import {
 } from '../lib/searchEngine';
 import {
   acceptedPriceRows,
-  historicalOffer,
+  possiblePrice,
   computePricePerUnit,
   computeVerifiedDiscount,
   formatINR,
   parseValidDate,
   isDirectProductUrl,
-  isVerifiedLiveOffer,
+  isPublicVerifiedOffer, isVerifiedLiveOffer,
   isVerifiedRetailerObservation,
   preferRetailerObservation,
   getVerifiedLowestOffer,
@@ -137,7 +137,7 @@ export function LiveRetailerPriceComparison({
         const cacheNote = res.fromCache ? ' (cached)' : '';
         setWorkerStatusMsg(
           res.offers.length > 0
-            ? `Retailer listings checked${cacheNote}; only fresh, exact-variant verified prices are shown.`
+            ? `Retailer listings checked${cacheNote}. Check the date and variant on each listing.`
             : 'No additional verified live retailer offers returned.'
         );
       } catch {
@@ -145,7 +145,7 @@ export function LiveRetailerPriceComparison({
         setHistoricalOnly(true);
         setWorkerOffers(previous => cachedObservations(previous || []));
         resolvedRef.current?.([], true);
-        setWorkerStatusMsg('Live retailer sync unavailable; unverified prices are hidden.');
+        setWorkerStatusMsg('Live retailer sync unavailable. Showing available observations.');
       } finally {
         if (!signal?.aborted && reqId === requestSeqRef.current) {
           setIsSyncingWorker(false);
@@ -251,7 +251,8 @@ export function LiveRetailerPriceComparison({
 
     const list = acceptedPriceRows([...chosen.values()]).filter(
       (offer) =>
-        isVerifiedLiveOffer(offer) &&
+        possiblePrice([offer], targetVariant) ||
+        (isVerifiedLiveOffer(offer) || isPublicVerifiedOffer(offer)) &&
         isComparableVariant(offer, targetVariant) &&
         sanitizePrice(offer.originalPrice) !== null &&
         offer.originalPrice! >= offer.price,
@@ -461,7 +462,7 @@ export function LiveRetailerPriceComparison({
         </div>
       )}
 
-      {!best && <div className="glass-surface rounded-3xl p-5 text-sm text-forest-800">
+      {!offers.length && <div className="glass-surface rounded-3xl p-5 text-sm text-forest-800">
         <Store className="mb-2 h-5 w-5" /><p>No verified exact-variant price yet. Check a retailer directly or retry the live price check.</p>
         <RetailerSearchLinks query={[brand, productName, targetVariant].join(' ')} />
       </div>}
@@ -472,7 +473,7 @@ export function LiveRetailerPriceComparison({
           <div key={idx} className="h-24 rounded-2xl border border-watermelon-100 bg-white/70 p-4 animate-pulse" aria-hidden="true" />
         ))}
         {visibleOffers.map((offer) => {
-          const cleanPrice = isVerifiedLiveOffer(offer) || historicalOffer([offer]) ? sanitizePrice(offer.price) : null;
+          const cleanPrice = sanitizePrice(offer.price);
           const discount = computeVerifiedDiscount(isVerifiedLiveOffer(offer) ? cleanPrice : null, offer.originalPrice);
           const offerVariant = offer.variant || targetVariant;
           const unitCost = computePricePerUnit(cleanPrice, offerVariant);
@@ -491,10 +492,10 @@ export function LiveRetailerPriceComparison({
             offer.inStock,
             offer.stockStatus || (offer.inStock === true ? 'In Stock' : offer.inStock === false ? 'Out of Stock' : undefined)
           );
-          const verifiedObservation = isVerifiedRetailerObservation(offer);
+          const verifiedObservation = isVerifiedRetailerObservation(offer) || isPublicVerifiedOffer(offer);
           const checked = parseValidDate(offer.lastUpdated);
           let verificationLabel = offer.verificationStatus?.replaceAll('_', ' ');
-          if (offer.verificationStatus === 'imported_historical') verificationLabel = 'imported snapshot';
+          if (offer.verificationStatus === 'imported_historical') verificationLabel = 'Last checked · imported snapshot';
           if (offer.verificationStatus === 'verified_live' && cleanPrice === null) verificationLabel = 'price not verified';
 
           return (
@@ -530,7 +531,7 @@ export function LiveRetailerPriceComparison({
                           : 'bg-cream text-forest-700'
                     }`}
                   >
-                    {verifiedObservation ? availability.label : 'Stock not verified'}
+                    {isVerifiedLiveOffer(offer) ? availability.label : 'Stock not verified'}
                   </span>
                 </div>
 

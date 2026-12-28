@@ -1,4 +1,4 @@
-import { correctBeautyTypos, coversProductName, isValidProductImageUrl } from '../../../worker/src/feedQuality';
+import { correctBeautyTypos, coversProductName, isMultipackOrBundleText, isValidProductImageUrl } from '../../../worker/src/feedQuality';
 import { evaluateProductMatch } from './matching';
 import {
   detectQueryIntent,
@@ -77,8 +77,9 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
   const slugId = `search-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
   const quantity = item.quantity || intent.specs.size || 'Standard';
   const size = parseQuantityUnit(quantity);
-  const compatible = (item.offers || []).filter(o => coversProductName(title, [brand, o.title, o.variantDetected].join(' '))
-    && (!size || !o.variantDetected || (size.amount === parseQuantityUnit(o.variantDetected)?.amount && size.unit === parseQuantityUnit(o.variantDetected)?.unit)));
+  const compatible = (item.offers || []).filter(o => !isMultipackOrBundleText([o.title, o.variantDetected, o.url].join(' '))
+    && coversProductName(title, [brand, o.title, o.variantDetected].join(' '))
+    && (!size || (size.amount === parseQuantityUnit(o.variantDetected)?.amount && size.unit === parseQuantityUnit(o.variantDetected)?.unit)));
   const offers = acceptedPriceRows(compatible.map((offer): RetailerOffer => {
     const reg = registerDiscoveredRetailer(offer.url || '', offer.retailer, intent.category);
     const evidence = verifiedEvidence(offer.evidence, offer.url);
@@ -103,7 +104,7 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
       storeName: offer.retailer,
       retailerDomain: reg?.domain,
       title: offer.title,
-      variant: offer.variantDetected || (size ? size.raw : undefined),
+      variant: offer.variantDetected,
       price: offer.price,
       originalPrice: offer.mrp && offer.mrp >= offer.price ? offer.mrp : undefined,
       shippingFee: null,
@@ -498,7 +499,7 @@ export async function fetchLiveRetailerOffers(params: {
         const checkedAt = toIsoOrNull(row.updatedAt);
         const checkedMs = checkedAt ? Date.parse(checkedAt) : NaN;
         const fresh = Boolean(checkedAt && checkedMs <= Date.now() + 60_000 && Date.now() - checkedMs <= 24 * 60 * 60 * 1000);
-        if (row.source === 'snapshot' && !nameMatches) { rejectedCount++; continue; }
+        if (isMultipackOrBundleText([row.title, row.variantDetected, url].join(' ')) || (expectedSize && !sameSize) || (row.source === 'snapshot' && !nameMatches)) { rejectedCount++; continue; }
         const isVerifiedLive = nameMatches && sameSize && fresh && evidence && row.source === 'live' && row.verificationStatus === 'verified_live'
           && matchClassification === 'verified_match' && direct && typeof row.inStock === 'boolean';
 

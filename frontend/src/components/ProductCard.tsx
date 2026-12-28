@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { canWishlistProduct } from '../context/wishlistContextValue';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Heart } from 'lucide-react';
-import { formatINR, computeVerifiedDiscount, getVerifiedLowestOffer } from '../lib/validation';
+import { formatINR, computeVerifiedDiscount, getPublicVerifiedOffer, formatObservationDate, getVerifiedLowestOffer } from '../lib/validation';
 import { ProductImage } from './ProductImage';
 import { ReferencePrice } from './ReferencePrice';
 import type { Product } from '../types';
@@ -24,7 +24,8 @@ export function ProductCard({ product, saved, onSave, searchQuery, onOpen }: Pro
     window.addEventListener('storage', refresh);
     return () => { window.removeEventListener(PRICE_ALERTS_EVENT, refresh); window.removeEventListener('storage', refresh); };
   }, [product.id]);
-  const best = getVerifiedLowestOffer(product.storeOffers);
+  const live = getVerifiedLowestOffer(product.storeOffers);
+  const best = live ?? getPublicVerifiedOffer(product.storeOffers);
   const discount = computeVerifiedDiscount(best?.price, best?.originalPrice);
   const route = product.slug || product.id;
   const query = searchQuery === undefined ? '' : `?q=${encodeURIComponent(product.brand + ' ' + product.name)}`;
@@ -42,7 +43,7 @@ export function ProductCard({ product, saved, onSave, searchQuery, onOpen }: Pro
           <h3>{product.name}</h3>
           <div className="card-offer">
             <div>{best ? <>
-              <span className="pw-best">Best Price</span>
+              <span className="pw-best">{live ? 'Best Price' : `Last checked · ${formatObservationDate(best.lastUpdated)}`}</span>
               <p><strong className="price-numeric">{formatINR(best.price)}</strong> · {best.storeName} {discount && <small className="discount">−{discount.percent}%</small>}</p>
             </> : <ReferencePrice product={product} />}</div>
             <span className="card-arrow" aria-label="View offers"><ArrowUpRight size={19} /></span>

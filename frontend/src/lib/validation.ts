@@ -354,6 +354,7 @@ export function isVerifiedRetailerObservation(offer: RetailerOffer): boolean {
 }
 
 export function preferRetailerObservation(previous: RetailerOffer | undefined, next: RetailerOffer): RetailerOffer {
+  if (previous && isPublicVerifiedOffer(previous) && !isVerifiedRetailerObservation(next) && !isPublicVerifiedOffer(next)) return previous;
   if (!previous || !isVerifiedRetailerObservation(previous)) return next;
   if (!isVerifiedRetailerObservation(next)) return previous;
   if (previous.purchaseUrl === next.purchaseUrl && previous.evidence !== next.evidence) {
@@ -383,8 +384,21 @@ export function catalogueBaselineOffer(offers: RetailerOffer[]): RetailerOffer |
     .sort((a, b) => a.price - b.price)[0];
 }
 
+export function possiblePrice(offers: RetailerOffer[], quantity: string): RetailerOffer | undefined {
+  const expected = parseQuantityUnit(quantity);
+  if (!expected) return;
+  return acceptedPriceRows(offers).filter(o => {
+    const size = parseQuantityUnit(o.variant);
+    const age = Date.now() - Date.parse(o.lastUpdated || '');
+    return o.sourceType === 'cached' && o.matchClassification === 'possible_match'
+      && (o.verificationStatus === 'cached_live' || o.verificationStatus === 'imported_historical')
+      && age >= -60000 && age <= 30 * 86400000
+      && size?.amount === expected.amount && size.unit === expected.unit;
+  }).sort((a,b) => a.price - b.price)[0];
+}
+
 export function historicalLabel(offer: RetailerOffer): string {
-  return [offer.verificationStatus === 'imported_historical' ? 'Snapshot' : 'Cached', formatObservationDate(offer.lastUpdated)].join(' · ');
+  return [offer.matchClassification === 'possible_match' ? 'Possible match · Last checked' : 'Last checked', formatObservationDate(offer.lastUpdated)].join(' · ');
 }
 
 export function getVerifiedLowestOffer(offers: RetailerOffer[]): RetailerOffer | undefined {

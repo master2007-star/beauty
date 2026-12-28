@@ -604,6 +604,8 @@ def scrape_google_shopping(
                 direct_checks += 1
                 if not scrapingant_key:
                     return None, None, "ScrapingAnt key unavailable; direct product URL not validated"
+                if not client.can_fetch(direct_url):
+                    continue
                 page = client.session.get(
                     "https://api.scrapingant.com/v2/general",
                     params={
@@ -612,7 +614,7 @@ def scrape_google_shopping(
                     },
                     timeout=30,
                 )
-                if page.status_code != 200:
+                if page.status_code != 200 or is_bot_challenge(page):
                     continue
                 page_data: Dict[str, Any] = {}
                 content_type = page.headers.get("content-type", "").lower()
@@ -658,7 +660,7 @@ def scrape_google_shopping(
                     ) and not exact_variant_text(page_title, product.get("quantity")):
                     reject(f"retailer PDP title has non-exact size ({page_title})")
                     continue
-                pdp_price = (page_evidence or {}).get("price") or price
+                pdp_price = (page_evidence or {}).get("price")
                 pdp_mrp = (page_evidence or {}).get("originalPrice") or extract_page_mrp(soup, pdp_price)
                 pdp_stock = (page_evidence or {}).get("inStock")
                 pdp_stock_status = (page_evidence or {}).get("stockStatus")
@@ -672,6 +674,8 @@ def scrape_google_shopping(
                     handle = re.search(r"/products/([a-zA-Z0-9-]+)", parsed_url.path)
                     if handle:
                         shopify_url = f"{parsed_url.scheme}://{parsed_url.netloc}/products/{handle.group(1)}.json"
+                        if not client.can_fetch(shopify_url):
+                            continue
                         shopify_response = client.session.get(
                             "https://api.scrapingant.com/v2/general",
                             params={"x-api-key": scrapingant_key, "url": shopify_url, "browser": "true", "timeout": "20"},
@@ -727,6 +731,8 @@ def scrape_google_shopping(
                     "variant": page_variant,
                     "seller": store.get("name"),
                 }
+                if not pdp_price or pdp_stock is not True or not page_title:
+                    continue
                 if not evidence["originalPrice"]:
                     reject("direct PDP has no explicit MRP/original price")
                     continue
@@ -770,8 +776,8 @@ def extract_products_from_ts(file_path: Path) -> List[Dict[str, Any]]:
             continue
         prod_id = id_match.group(1)
 
-        name_match = re.search(r"name:\s*['\"]([^'\"]+)['\"]", chunk)
-        brand_match = re.search(r"brand:\s*['\"]([^'\"]+)['\"]", chunk)
+        name_match = re.search(r"""name:\s*['"](.+?)['"]\s*,""", chunk)
+        brand_match = re.search(r"""brand:\s*['"](.+?)['"]\s*,""", chunk)
         price_match = re.search(r"price:\s*(\d+(?:\.\d+)?)", chunk)
         orig_match = re.search(r"originalPrice:\s*(\d+(?:\.\d+)?)", chunk)
         official_url_match = re.search(r"officialUrl:\s*['\"]([^'\"]+)['\"]", chunk)
@@ -1545,7 +1551,7 @@ def _shopify_response_payload(resp) -> Optional[Dict[str, Any]]:
     try:
         payload = resp.json()
         if isinstance(payload, dict):
-            if isinstance(payload.get("product"), dict):
+            if isinstance(payload.get("product"), dict) or isinstance(payload.get("variants"), list):
                 return payload
             for key in ("content", "html_content"):
                 if isinstance(payload.get(key), str):
@@ -1596,7 +1602,7 @@ def _shopify_json_fallback(resp, base_url: str, quantity: str) -> Tuple[Optional
     exact = []
     for variant in variants:
         evidence = " ".join(dict.fromkeys(str(variant.get(key, "")) for key in ("title", "option1", "option2", "option3")))
-        if not variant_mismatch_note(evidence, quantity):
+        if exact_variant_text(evidence, quantity):
             exact.append(variant)
     if not exact:
         listed = ", ".join(
@@ -1606,12 +1612,14 @@ def _shopify_json_fallback(resp, base_url: str, quantity: str) -> Tuple[Optional
         if not quantity:
             return None, "catalogue has no quantity for this product; exact-variant evidence required, so no Shopify variant was accepted"
         return None, f"Shopify product JSON has no variant matching catalogue quantity '{quantity}' (variants: {listed}); cheapest/first variant not substituted"
+    if len({v.get("title") for v in exact}) > 1:
+        return None, "Ambiguous Shopify variants for this size"
     available_exact = [v for v in exact if v.get("available")]
     selected = (available_exact or exact)[0]
     price = parse_numeric_price(selected.get("price"))
     mrp = parse_numeric_price(selected.get("compare_at_price"))
-    in_stock = bool(selected.get("available"))
-    url = product.get("url")
+    in_stock = selected.get("available") is True
+    url = product.get("url") or base_url.split("?")[0]
     if url:
         if url.startswith("/"):
             parsed = urllib.parse.urlsplit(base_url)
@@ -1628,6 +1636,8 @@ def _shopify_json_fallback(resp, base_url: str, quantity: str) -> Tuple[Optional
         "title": product.get("title"),
         "variant": selected.get("title") or " ".join(str(selected.get(key, "")) for key in ("option1", "option2", "option3")).strip(),
         "variants": len(variants),
+        "variantId": selected.get("id"),
+        "stockKnown": isinstance(selected.get("available"), bool),
     }, None
 
 
@@ -1723,6 +1733,8 @@ def scrape_official_shopify_via_scrapingant(
     if not handle_match or parsed.scheme != "https" or not parsed.netloc:
         return None, None, None
     json_url = f"{parsed.scheme}://{parsed.netloc}/products/{handle_match.group(1)}.json"
+    if not client.can_fetch(json_url):
+        return None, None, "Official Shopify robots check failed"
     try:
         resp = client.session.get(
             "https://api.scrapingant.com/v2/general",
@@ -1732,6 +1744,25 @@ def scrape_official_shopify_via_scrapingant(
         if resp.status_code != 200:
             return None, None, f"Official Shopify ScrapingAnt HTTP {resp.status_code}"
         evidence, note = _shopify_json_fallback(resp, official_url, str(product.get("quantity") or ""))
+        if evidence and evidence.get("variantId") and not evidence["stockKnown"]:
+            # Product JSON often omits stock. Only accept the same variant and INR price
+            # from the storefront Ajax response (amounts in paise).
+            ajax_url = json_url.removesuffix(".json") + ".js"
+            if not client.can_fetch(ajax_url):
+                return None, None, "Shopify availability check disallowed"
+            stock = client.session.get(
+                "https://api.scrapingant.com/v2/general",
+                params={"x-api-key": scrapingant_key, "url": ajax_url, "browser": "false", "timeout": "15"},
+                timeout=25,
+            )
+            if stock.status_code == 200 and not is_bot_challenge(stock):
+                payload = _shopify_response_payload(stock) or {}
+                evidence["inStock"] = any(
+                    v.get("id") == evidence["variantId"] and v.get("available") is True
+                    and v.get("price") == round(evidence["price"] * 100)
+                    for v in payload.get("variants", [])
+                )
+                evidence["stockStatus"] = availability_label(evidence["inStock"])
         if evidence and evidence.get("price") and evidence.get("originalPrice") and evidence.get("inStock") is True:
             evidence["seller"] = f"{product.get('brand', '').strip()} Official Store".strip()
             evidence["evidenceSource"] = "Official Shopify Store via ScrapingAnt API"
@@ -1751,8 +1782,13 @@ def api_only_main() -> None:
     previous_products = previous.get("products", {})
     serpapi_key = _load_secret_file(Path.home() / ".config" / "serpapi.env", "SERPAPI_KEY")
     scrapingant_key = _load_secret_file(Path.home() / ".config" / "scrapingant.env", "SCRAPINGANT_KEY")
-    if not serpapi_key or not scrapingant_key:
-        raise RuntimeError("Both required API credentials must be configured (values are not displayed).")
+    if not products:
+        raise RuntimeError("No catalogue products parsed")
+    if not scrapingant_key:
+        print("::warning::SCRAPINGANT_KEY unavailable. Keeping the existing snapshot without refreshing.")
+        return
+    if not serpapi_key:
+        print("::warning::SERPAPI_KEY unavailable. Checking official stores only.")
 
     now = datetime.now(timezone.utc)
     checked = now.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -1761,32 +1797,29 @@ def api_only_main() -> None:
     output: Dict[str, Any] = {}
     live_count = cached_count = miss_count = 0
 
+    # One daily rotation. At most two searches plus two detail calls each.
+    start = (now.toordinal() * 2) % len(products)
+    shopping_ids = {products[(start + n) % len(products)]["id"] for n in range(2)}
+    if previous.get("shoppingDay") == checked[:10]:
+        shopping_ids.clear()
+    shopping_day = previous.get("shoppingDay")
+    client = ScraperClient(timeout=15)
     for product in products:
         pid = product["id"]
-        old = previous_products.get(pid, {}).get("google_shopping")
-        if old:
-            old_url = old.get("resolvedUrl") or old.get("purchaseUrl") or ""
-            old_variant = old.get("matchedVariant") or old.get("matchedTitle")
-            old_valid = (
-                old.get("evidenceSource") in {
-                    "SerpApi Google Shopping + ScrapingAnt API",
-                    "Official Shopify Store via ScrapingAnt API",
-                }
-                and product_title_matches(
-                    f"{product.get('brand', '')} {product.get('name', '')}".strip(),
-                    str(old.get("matchedTitle") or ""),
-                    0.8,
-                )
-                and exact_variant_text(old_variant, product.get("quantity"))
-                and str(old_url).startswith("https://")
-                and not re.search(
-                    r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+|\d+(?:g|gm|ml)\s*[*x×]\s*\d+",
-                    str(old_url),
-                    re.I,
-                )
-            )
-            if not old_valid:
-                old = None
+        entry = previous_products.get(pid, {})
+        old = next((o for o in entry.get("offers", []) if (
+            entry.get("brand") == product["brand"]
+            and entry.get("productName") == product["name"]
+            and o.get("sourceType") in {"live", "cached"}
+            and o.get("inStock") is True
+            and str(o.get("evidenceSource")).startswith((
+                "ScrapingAnt API official Shopify ", "Official Shopify Store via ScrapingAnt API",
+                "SerpApi Google Shopping + ScrapingAnt API",
+            ))
+            and not re.search(r"\b(?:pack|combo|set)\b|\d+\s*[x×*]\s*\d+", str(o.get("resolvedUrl") or o.get("purchaseUrl")), re.I)
+            and exact_variant_text(o.get("matchedVariant"), product["quantity"])
+            and str(o.get("resolvedUrl") or o.get("purchaseUrl")).startswith("https://")
+        )), None)
         evidence = None
         direct_url = None
         note = None
@@ -1796,25 +1829,26 @@ def api_only_main() -> None:
                 old_checked = datetime.fromisoformat(old["lastCheckedAt"].replace("Z", "+00:00"))
             except (TypeError, ValueError):
                 old_checked = None
+        if old_checked and (not old_checked.tzinfo or old_checked > now):
+            old_checked = None
         if old and old_checked and (now - old_checked).total_seconds() < ttl:
             evidence = dict(old)
             evidence["sourceType"] = "cached"
             cached_count += 1
         else:
-            client = ScraperClient(timeout=15)
             evidence, direct_url, note = scrape_official_shopify_via_scrapingant(client, product, scrapingant_key)
-            if not (evidence and direct_url):
+            if not evidence and serpapi_key and pid in shopping_ids:
+                shopping_day = checked[:10]
                 evidence, direct_url, note = scrape_google_shopping(
                     client, product, serpapi_key, scrapingant_key
                 )
             if evidence and direct_url:
                 live_count += 1
             else:
-                miss_count += 1
                 if (
                     old
                     and old_checked
-                    and (now - old_checked).total_seconds() < 86400
+                    and (now - old_checked).total_seconds() <= 30 * 86400
                     and old.get("inStock") is True
                     and old.get("sourceType") in {"live", "cached"}
                 ):
@@ -1844,11 +1878,14 @@ def api_only_main() -> None:
                 "lastCheckedAt": evidence.get("lastCheckedAt", checked) if cached_item else checked,
                 "evidenceSource": ev_source,
             }
+            if cached_item:
+                store_offer = dict(evidence, status="cached")
             output[pid] = {
                 "productId": pid, "productName": product["name"], "brand": product["brand"],
                 "offers": [store_offer], "google_shopping": store_offer,
             }
         else:
+            miss_count += 1
             output[pid] = {
                 "productId": pid, "productName": product["name"], "brand": product["brand"],
                 "offers": [],
@@ -1864,7 +1901,7 @@ def api_only_main() -> None:
                 copied = {key: mark_cached(item) for key, item in value.items()}
                 if copied.get("sourceType") == "live":
                     copied["sourceType"] = "cached"
-                    copied["status"] = "preserved_from_previous"
+                    copied["status"] = "cached"
                 return copied
             if isinstance(value, list):
                 return [mark_cached(item) for item in value]
@@ -1875,7 +1912,7 @@ def api_only_main() -> None:
                 output[old_pid] = mark_cached(old_product)
 
     snapshot = {
-        "updatedAt": checked, "updatedLabel": label, "totalProducts": len(output),
+        "shoppingDay": shopping_day, "updatedAt": checked, "updatedLabel": label, "totalProducts": len(output),
         "totalOffers": sum(len(p["offers"]) for p in output.values()),
         "scrapedSuccessCount": live_count, "preservedCount": cached_count,
         "fallbackCount": miss_count, "officialStoreTotal": 0, "officialStoreSuccessCount": 0,

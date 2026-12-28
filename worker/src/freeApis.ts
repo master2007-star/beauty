@@ -194,7 +194,7 @@ async function resolveSerpApiDirectLinks(offers: ShoppingOffer[], apiKey: string
       const response = await fetch(`https://serpapi.com/search.json?${params}`, {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(8000),
-        cf: { cacheTtl: 3600, cacheEverything: true },
+        cf: { cacheTtl: 86400, cacheEverything: true },
       } as any);
       if (!response.ok) continue;
       const data = await response.json() as any;
@@ -239,7 +239,7 @@ export async function fetchGoogleShoppingIndia(
     const response = await fetch(`https://serpapi.com/search.json?${params}`, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(8000),
-      cf: { cacheTtl: 1800, cacheEverything: true },
+      cf: { cacheTtl: 86400, cacheEverything: true },
     } as any);
     if (!response.ok) return [];
     return resolveSerpApiDirectLinks(parseSerpApiShopping(await response.json()), keys.serpApiKey, resolveLimit);

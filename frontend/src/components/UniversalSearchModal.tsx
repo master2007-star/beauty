@@ -18,7 +18,7 @@ import type { Product } from '../types';
 import { ProductImage } from './ProductImage';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { normalizeText, searchProductsLocal } from '../lib/matching';
-import { computeVerifiedDiscount, getVerifiedLowestOffer, historicalLabel, historicalOffer, formatINR } from '../lib/validation';
+import { computeVerifiedDiscount, getVerifiedLowestOffer, historicalLabel, getPublicVerifiedOffer, possiblePrice, formatINR } from '../lib/validation';
 import {
   detectQueryIntent,
   getRetailersForCategory,
@@ -37,7 +37,7 @@ import {
   setWorkerBaseUrl,
   type WorkerSearchProduct,
 } from '../lib/searchEngine';
-import { isPublicCatalogueProduct } from '../lib/publicCatalogue';
+import { isPublicCatalogueProduct, isSearchResultProduct } from '../lib/publicCatalogue';
 
 interface UniversalSearchModalProps {
   isOpen: boolean;
@@ -79,15 +79,7 @@ function sameProduct(a: Product, b: Product) {
   const right = normalize(`${b.brand} ${b.name}`);
   if (!left || !right) return false;
   if (normalize(a.quantity) !== normalize(b.quantity)) return false;
-  if (left === right) return true;
-  const aBrand = normalize(a.brand);
-  const bBrand = normalize(b.brand);
-  if (aBrand && bBrand && aBrand !== bBrand) return false;
-  const leftTokens = new Set(left.split(' ').filter((t) => t.length > 2));
-  const rightTokens = new Set(right.split(' ').filter((t) => t.length > 2));
-  if (leftTokens.size === 0 || rightTokens.size === 0) return false;
-  const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
-  return overlap / Math.max(leftTokens.size, rightTokens.size) >= 0.85;
+  return left === right;
 }
 
 const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isOpen'>> = ({
@@ -186,7 +178,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
     const activeRemote = !isUnsupportedQuery && query.trim().length >= 2 ? remoteProducts : [];
     for (const remote of activeRemote) {
       const product = convertWorkerSearchProduct(remote);
-      if (!isPublicCatalogueProduct(product)) continue;
+      if (!isSearchResultProduct(product)) continue;
       const existing = rows.find((row) => sameProduct(row.product, product));
       const stores = [...new Set([...(remote.availableStores || []), ...(existing?.stores || [])])];
       if (existing) {
@@ -521,7 +513,7 @@ const UniversalSearchModalContent: React.FC<Omit<UniversalSearchModalProps, 'isO
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {discoveryResults.map(({ id, product, stores, source }) => {
                   const best = getVerifiedLowestOffer(product.storeOffers);
-                  const cached = historicalOffer(product.storeOffers);
+                  const cached = getPublicVerifiedOffer(product.storeOffers) ?? possiblePrice(product.storeOffers, product.quantity);
                   const discount = computeVerifiedDiscount(best?.price, best?.originalPrice);
                   const percent = discount?.percent ?? 0;
                   return (
