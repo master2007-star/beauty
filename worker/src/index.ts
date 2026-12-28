@@ -1,4 +1,5 @@
 import { discoveryIdentities } from './discovery.ts';
+import { fetchGoogleShoppingIndia, fetchOpenBeautyFacts } from './freeApis.ts';
 import { coversProductName, foldProductText, plausibleQuote, plausibleQuotes } from './feedQuality.ts';
 import {
   detectProductCategory,
@@ -17,6 +18,9 @@ import {
 
 export interface Env {
   GEMINI_API_KEY?: string;
+  SERPAPI_KEY?: string;
+  SERPER_API_KEY?: string;
+  SCRAPINGANT_KEY?: string;
 }
 
 /**
@@ -48,7 +52,7 @@ export interface RetailerCompareResult {
   matchClassification?: 'verified_match' | 'possible_match' | 'incompatible_mismatch';
   variantDetected?: string;
   brand?: string;
-  evidence?: 'retailer_api' | 'product_page' | 'search_snippet' | 'gemini_grounding' | 'snapshot';
+  evidence?: 'retailer_api' | 'product_page' | 'search_snippet' | 'gemini_grounding' | 'snapshot' | 'google_shopping';
   shippingFee?: number | null;
   totalCost?: number | null;
   category?: string;
@@ -108,6 +112,7 @@ export interface CompareApiResponse {
 }
 
 interface SearchProduct {
+  catalogueSource?: 'open_beauty_facts';
   priceStatus?: 'verified_live' | 'snapshot' | 'cached' | 'pending'; priceCheckedAt?: string;
   id: string; title: string; brand: string; category: string; imageUrl: string | null;
   lowestPrice: number | null; mrp: number | null; discountPercent: number; availableStores: string[];
@@ -160,7 +165,7 @@ function collectRetailerSearchItems(payload: unknown): any[] {
   return found;
 }
 
-async function getSearchProducts(query: string, geminiApiKey?: string) {
+async function getSearchProducts(query: string, geminiApiKey?: string, shoppingKeys: { serpApiKey?: string; serperApiKey?: string } = {}) {
   const catalogUrl = 'https://raw.githubusercontent.com/master2007-star/beauty/main/frontend/public/data/live-prices.json';
   let items: any[] = [];
   let snapshotDate: string | undefined;
@@ -231,6 +236,13 @@ async function getSearchProducts(query: string, geminiApiKey?: string) {
       geminiApiKey
         ? fetchGeminiLiveSearch(query, detectedCategory, geminiApiKey).catch(() => [])
         : Promise.resolve([] as SearchProduct[]),
+    ]);
+
+    const freeApis = Promise.all([
+      fetchOpenBeautyFacts(query).catch(() => []),
+      (shoppingKeys.serpApiKey || shoppingKeys.serperApiKey)
+        ? fetchGoogleShoppingIndia(query, shoppingKeys).catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     const snippetQueries = [
@@ -410,6 +422,52 @@ async function getSearchProducts(query: string, geminiApiKey?: string) {
         offers: [],
       });
     }
+    const [catalogueProducts, shoppingOffers] = await freeApis;
+    for (const cp of catalogueProducts) {
+      if (!titleMatchesRequiredType(query, cp.title, '')) continue;
+      const quantity = cp.quantity ? extractSizeText(cp.quantity) || cp.quantity : undefined;
+      const existing = [...products.values()].find(p => sameSearchIdentity(p, cp.title, cp.brand, quantity));
+      if (existing) {
+        if (!existing.imageUrl) existing.imageUrl = cp.imageUrl;
+        continue;
+      }
+      products.set(cp.id, {
+        id: cp.id, title: cp.title, brand: cp.brand,
+        category: detectProductCategory(`${cp.brand} ${cp.title}`),
+        imageUrl: cp.imageUrl, lowestPrice: null, mrp: null, discountPercent: 0,
+        availableStores: [], productUrl: null, source: 'snapshot',
+        quantity, offers: [], catalogueSource: 'open_beauty_facts',
+      });
+    }
+    for (const offer of shoppingOffers) {
+      if (!titleMatchesRequiredType(query, offer.title, '')) continue;
+      const brand = brandFromTitle(offer.title, offer.brand || '');
+      const quantity = offer.variantDetected || extractSizeText(offer.title);
+      const existing = [...products.values()].find(p => sameSearchIdentity(p, offer.title, brand, quantity));
+      const searchOffer = {
+        retailer: offer.retailer, title: offer.title, price: offer.price, mrp: offer.mrp,
+        inStock: false, url: offer.url, source: 'live' as const,
+        matchClassification: 'possible_match' as const,
+        verificationStatus: 'cached_live' as const,
+        evidence: 'google_shopping' as const,
+        updatedAt: offer.updatedAt, variantDetected: quantity,
+      };
+      const id = existing?.id || `shopping-${searchGroupKey(offer.title, brand, quantity)}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 80);
+      products.set(id, {
+        id,
+        title: existing?.title || offer.title,
+        brand: existing?.brand || brand,
+        category: existing?.category || detectProductCategory(`${brand} ${offer.title}`),
+        imageUrl: existing?.imageUrl || offer.imageUrl || null,
+        lowestPrice: null, mrp: null, discountPercent: 0,
+        availableStores: [...new Set([...(existing?.availableStores || []), offer.retailer])],
+        productUrl: existing?.productUrl || (isDirectBeautyProductUrl(offer.url) ? offer.url : null),
+        source: 'live',
+        quantity: existing?.quantity || quantity,
+        offers: [...(existing?.offers || []), searchOffer],
+        catalogueSource: existing?.catalogueSource,
+      });
+    }
   }
   const all = [...products.values()];
   const matches = rankSearchProducts(all, query).slice(0, 60);
@@ -555,7 +613,7 @@ export function classifyCompareOffer(
   if (!isDirectBeautyProductUrl(offer.url || offer.productUrl || '')) return 'possible_match';
   if (detectProductCategory(`${query} ${offer.title}`) === 'makeup') return 'possible_match';
   if (offer.evidence === 'snapshot' || offer.source === 'snapshot') return 'possible_match';
-  if (offer.evidence === 'search_snippet' || offer.evidence === 'gemini_grounding') return 'possible_match';
+  if (offer.evidence === 'search_snippet' || offer.evidence === 'gemini_grounding' || offer.evidence === 'google_shopping') return 'possible_match';
   return 'verified_match';
 }
 
@@ -621,7 +679,7 @@ export function rankSearchProducts(products: SearchProduct[], query = ''): Searc
     }
     product.offers = [...byRetailer.values()];
     const best = product.offers.filter(o => eligible.includes(o) && o.inStock).sort((a, b) => a.price - b.price)[0];
-    const dated = product.offers.filter(o => Number.isFinite(Date.parse(o.updatedAt || '')) && (o.source === 'snapshot' || o.evidence === 'retailer_api' || o.evidence === 'product_page'));
+    const dated = product.offers.filter(o => Number.isFinite(Date.parse(o.updatedAt || '')) && (o.source === 'snapshot' || o.evidence === 'retailer_api' || o.evidence === 'product_page' || o.evidence === 'google_shopping'));
     const display = best || dated.sort((a,b) => a.price - b.price)[0];
     product.priceStatus = best ? 'verified_live' : display?.source === 'snapshot' ? 'snapshot' : display ? 'cached' : 'pending';
     product.priceCheckedAt = display?.updatedAt;
@@ -1862,6 +1920,10 @@ export default {
             service: 'PriceWise Beauty Edge Compare API',
             version: '3.5.0',
             geminiConfigured: Boolean(env?.GEMINI_API_KEY),
+            serpapiConfigured: Boolean(env?.SERPAPI_KEY),
+            serperConfigured: Boolean(env?.SERPER_API_KEY),
+            scrapingantConfigured: Boolean(env?.SCRAPINGANT_KEY),
+            openBeautyFacts: true,
             runtime: 'Cloudflare Worker (Edge)',
             endpoints: ['/api/search?q=<query>', '/api/compare?title=<product title>&id=<catalogue id>'],
             supportedRetailers: [
@@ -1920,7 +1982,7 @@ export default {
         if (cachedResp) return cachedResp;
       }
 
-      const { products, suggestions } = await getSearchProducts(query, env?.GEMINI_API_KEY);
+      const { products, suggestions } = await getSearchProducts(query, env?.GEMINI_API_KEY, { serpApiKey: env?.SERPAPI_KEY, serperApiKey: env?.SERPER_API_KEY });
       const response = new Response(JSON.stringify({ query, category: detectProductCategory(query), total: products.length, products, suggestions }), {
         status: 200,
         headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300, s-maxage=300' },
@@ -1990,7 +2052,7 @@ export default {
       });
 
       // Concurrently query Indian beauty store handlers + Gemini Google Search grounding + public beauty discovery
-      const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches, universalDiscovery, geminiOffers] =
+      const [tiraRes, nykaaRes, amazonRes, purplleRes, myntraRes, catalogMatches, universalDiscovery, geminiOffers, shoppingOffers] =
         await Promise.all([
           fetchTira(q, restricted('tirabeauty.com'), target.variant).catch(() => null),
           fetchNykaa(q, restricted('nykaa.com'), target.variant).catch(() => null),
@@ -2002,9 +2064,34 @@ export default {
           env?.GEMINI_API_KEY
             ? fetchGeminiLiveCompare(q, category, env.GEMINI_API_KEY).catch(() => [])
             : Promise.resolve([] as RetailerCompareResult[]),
+          (env?.SERPAPI_KEY || env?.SERPER_API_KEY)
+            ? fetchGoogleShoppingIndia(target.variant ? `${q} ${target.variant}` : q, { serpApiKey: env?.SERPAPI_KEY, serperApiKey: env?.SERPER_API_KEY })
+                .then(offers => offers.filter(offer => { const strength = q.match(/(\d+(?:\.\d+)?)\s*%/); return !strength || offer.title.includes(strength[1] + '%') || offer.title.includes(strength[1] + ' %'); }).map((offer): RetailerCompareResult => ({
+                  retailer: offer.retailer,
+                  domain: identifyRetailerFromUrl(offer.url)?.domain,
+                  title: offer.title,
+                  imageUrl: offer.imageUrl,
+                  price: offer.price,
+                  mrp: offer.mrp,
+                  discountPercent: offer.mrp ? Math.round((offer.mrp - offer.price) / offer.mrp * 100) : 0,
+                  inStock: true,
+                  url: offer.url,
+                  source: 'live',
+                  verified: false,
+                  verificationStatus: 'cached_live',
+                  matchClassification: 'possible_match',
+                  variantDetected: offer.variantDetected,
+                  brand: offer.brand,
+                  evidence: 'google_shopping',
+                  category,
+                  updatedAt: offer.updatedAt,
+                  stockKnown: false,
+                }))).catch(() => [] as RetailerCompareResult[])
+            : Promise.resolve([] as RetailerCompareResult[]),
         ]);
 
       const collected = [
+        ...shoppingOffers,
         ...geminiOffers,
         tiraRes,
         nykaaRes,

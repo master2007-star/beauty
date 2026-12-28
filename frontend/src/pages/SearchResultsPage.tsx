@@ -10,7 +10,7 @@ import { getVerifiedLowestOffer, formatINR, computeVerifiedDiscount } from '../l
 import { ProductCard } from '../components/ProductCard';
 import { Button } from '../components/ui/button';
 import type { Product } from '../types';
-import { isPublicCatalogueProduct } from '../lib/publicCatalogue';
+import { isPublicCatalogueProduct, isSearchResultProduct } from '../lib/publicCatalogue';
 
 export function SearchResultsPage() {
   const [params, setParams] = useSearchParams();
@@ -31,7 +31,7 @@ export function SearchResultsPage() {
     let active = true;
     const controller = new AbortController();
     void searchUniversalProducts(query, { signal: controller.signal })
-      .then(results => { if (active) setRemote(results.map(convertWorkerSearchProduct).filter(isPublicCatalogueProduct)); })
+      .then(results => { if (active) setRemote(results.map(convertWorkerSearchProduct).filter(isSearchResultProduct)); })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };

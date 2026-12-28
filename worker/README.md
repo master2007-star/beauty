@@ -63,3 +63,17 @@ Response:
   ]
 }
 ```
+
+## Free beauty APIs
+
+- **Open Beauty Facts** (no key, no signup): real product catalogue with each
+  product's own front image, merged into `/api/search`. It has no prices, so
+  these rows show no price until a retailer offer for the exact variant is
+  verified. Data ODbL, images CC-BY-SA.
+- **SerpApi Google Shopping, gl=in** (`SERPAPI_KEY` Worker secret; free tier
+  250 searches/month): real India retailer listings in INR for search and
+  compare. Labelled `possible_match` / `cached_live`, never verified live.
+- **Serper.dev Google Shopping** (`SERPER_API_KEY`, 2,500 one-time free
+  credits): used only when SerpApi is not configured.
+- Keys live only in Worker/GitHub secrets. `/health` reports
+  `serpapiConfigured` / `serperConfigured` / `scrapingantConfigured` booleans.

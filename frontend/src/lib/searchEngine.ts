@@ -35,6 +35,7 @@ export interface WorkerSearchProduct {
   availableStores: string[];
   productUrl?: string | null;
   source?: 'live' | 'snapshot';
+  catalogueSource?: 'open_beauty_facts';
   quantity?: string;
   offers?: Array<{
     retailer: string;
@@ -124,7 +125,10 @@ export function convertWorkerSearchProduct(item: WorkerSearchProduct): Product {
     officialUrl: item.productUrl || undefined,
     officialUrlKind: item.productUrl ? 'retailer' : undefined,
     priceStatus: displayPrice ? 'live' : 'unavailable',
-    description: `Compare Indian retailer listings for ${query} in INR. Confirm exact variant, seller, and delivery with the retailer.`,
+    description: item.catalogueSource === 'open_beauty_facts'
+      ? `Real product from the Open Beauty Facts open catalogue. Price is being checked across Indian retailers — confirm exact variant with the retailer.`
+      : `Compare Indian retailer listings for ${query} in INR. Confirm exact variant, seller, and delivery with the retailer.`,
+    catalogueSource: item.catalogueSource,
     keyIngredients: [],
     howToUse: {
       routine: 'AM & PM',
@@ -301,7 +305,7 @@ export async function searchUniversalProducts(
         10000
       );
       const rawProducts = Array.isArray(payload?.products) ? (payload.products as WorkerSearchProduct[]) : [];
-      const products: WorkerSearchProduct[] = rawProducts.filter(p => p.id && p.title && (!p.productUrl || isDirectProductUrl(p.productUrl) || p.offers?.some(o => isDirectProductUrl(o.url)))).map((p) => ({
+      const products: WorkerSearchProduct[] = rawProducts.filter(p => p.id && p.title && (p.catalogueSource === 'open_beauty_facts' ? Boolean(p.imageUrl) : (!p.productUrl || isDirectProductUrl(p.productUrl) || p.offers?.some(o => isDirectProductUrl(o.url))))).map((p) => ({
         ...p,
         title: decodeHtmlEntities(String(p.title || '')),
         brand: decodeHtmlEntities(String(p.brand || '')),
