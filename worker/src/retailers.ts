@@ -163,6 +163,7 @@ export function isDirectBeautyProductUrl(url: string): boolean {
       'nykaa.com': /\/p\/\d+/, 'tirabeauty.com': /\/product\/[^/]+/,
       'amazon.in': /\/(dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)/,
       'purplle.com': /\/product\/[^/]+/, 'myntra.com': /\/\d+\/buy(?:\/|$)/,
+      'biddano.com': /^\/marketplace\/product\/[a-f0-9-]{36}\/?$/,
       '1mg.com': /^\/otc\/[^/]+-otc\d+\/?$/,
       'flipkart.com': /\/p\/itm[a-z0-9]+/,
     };

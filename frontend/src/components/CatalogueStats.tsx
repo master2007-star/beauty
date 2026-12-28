@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useCatalogue } from '../hooks/useCatalogue';
-import { getVerifiedLowestOffer } from '../lib/validation';
+import { getVerifiedLowestOffer, isPublicVerifiedOffer } from '../lib/validation';
 
 /**
  * Catalogue proof strip. Counts are computed from the live catalogue
@@ -12,13 +12,14 @@ export function CatalogueStats() {
     const retailers = new Set<string>();
     let verified = 0;
     for (const product of products) {
-      for (const offer of product.storeOffers) retailers.add(offer.storeId);
+      for (const offer of product.storeOffers.filter(isPublicVerifiedOffer)) retailers.add(offer.storeName);
       if (getVerifiedLowestOffer(product.storeOffers)) verified += 1;
     }
     return [
       { label: 'Products on the shelf', value: products.length },
       { label: 'Retailers compared', value: retailers.size },
-      { label: 'With a verified best price', value: verified },
+      { label: 'With a verified live price', value: verified },
+      { label: 'With a last-checked price', value: products.length - verified },
     ];
   }, [products]);
 

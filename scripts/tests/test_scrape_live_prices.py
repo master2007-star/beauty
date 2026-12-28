@@ -487,5 +487,49 @@ class TestVariantEvidenceBlockers(unittest.TestCase):
         self.assertIn("catalogue has no quantity", note)
 
 
+class SnapshotRefreshTest(unittest.TestCase):
+    def test_ajax_stock_must_match_variant_and_price(self):
+        import scrape_live_prices as scraper
+        client = Mock()
+        product = next(p for p in scraper.extract_products_from_ts(scraper.PRODUCTS_FILE) if p["id"] == "prod-03")
+        row = {"id": 123, "title": product["quantity"], "price": "569", "compare_at_price": "599"}
+        for variant, price, accepted in [(124, 56900, False), (123, 569, False), (123, 56900, True)]:
+            details, stock = Mock(status_code=200), Mock(status_code=200, text="")
+            details.json.return_value = {"product": {"title": product["name"], "variants": [row]}}
+            stock.json.return_value = {"variants": [{"id": variant, "price": price, "available": True}]}
+            client.session.get.side_effect = [details, stock]
+            evidence, _, _ = scraper.scrape_official_shopify_via_scrapingant(client, product, "stub")
+            self.assertEqual(bool(evidence), accepted)
+
+    def test_provider_misses_keep_original_observations_and_limit_shopping(self):
+        import scrape_live_prices as scraper
+        from datetime import datetime
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        fixture = scraper.SNAPSHOT_FILE.parents[2] / "src/test/snapshot-2026-12-24.json"
+        snapshot = json.loads(fixture.read_text())
+        checked = datetime.fromisoformat(snapshot["updatedAt"].replace("Z", "+00:00"))
+        with TemporaryDirectory() as directory, (
+            patch.object(scraper, "_load_secret_file", return_value="stub")
+        ), patch.object(scraper, "SNAPSHOT_FILE", fixture), patch.object(scraper, "ScraperClient"), patch.object(
+            scraper, "scrape_official_shopify_via_scrapingant", return_value=(None, None, None)
+        ), patch.object(
+            scraper, "scrape_google_shopping", return_value=(None, None, None)
+        ) as shopping, patch.object(scraper, "datetime", wraps=datetime) as clock:
+            output = Path(directory) / "snapshot.json"
+            clock.now.return_value = checked + scraper.timedelta(days=4)
+            with patch.dict(os.environ, PW_SNAPSHOT_OUTPUT=str(output), PW_PRODUCT_LIMIT="0"):
+                scraper.api_only_main()
+            result = json.loads(output.read_text())
+            self.assertLessEqual(shopping.call_count, 2)
+            self.assertEqual(result["preservedCount"], snapshot["totalOffers"])
+            for pid, entry in snapshot["products"].items():
+                for old in entry["offers"]:
+                    cached = result["products"][pid]["offers"][0]
+                    self.assertEqual(cached, dict(old, sourceType="cached", status="cached",
+                                                  preservedFrom=old["lastChecked"]))
+
+
 if __name__ == "__main__":
     unittest.main()

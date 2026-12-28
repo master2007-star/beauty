@@ -1,3 +1,4 @@
+import { snapshotIdentities } from './snapshotIdentities.ts';
 import { discoveryIdentities } from './discovery.ts';
 import { fetchGoogleShoppingIndia, fetchOpenBeautyFacts } from './freeApis.ts';
 import {
@@ -153,11 +154,11 @@ function fullProductTitle(item: any): string {
 }
 
 function isRecordedSnapshot(offer: any): boolean {
-  return offer.sourceType !== 'demo' && offer.status !== 'catalog_baseline' && (!offer.status || offer.status === 'success');
+  return offer.sourceType !== 'demo' && offer.status !== 'catalog_baseline' && (!offer.status || offer.status === 'success' || (offer.sourceType === 'cached' && offer.status === 'cached'));
 }
 
 function snapshotCheckedAt(offer: any, fallback?: string): string {
-  const date = String(offer.lastUpdated || offer.lastChecked || fallback || '').replace(/ IST$/, ' +0530');
+  const date = String(offer.lastCheckedAt || offer.lastUpdated || offer.lastChecked || fallback || '').replace(/ IST$/, ' +0530');
   return Number.isFinite(Date.parse(date)) ? new Date(date).toISOString() : '';
 }
 
@@ -411,14 +412,7 @@ async function verifySerpApiCandidateViaScrapingAnt(
   };
 }
 
-async function getSearchProducts(
-  rawQuery: string,
-  geminiApiKey?: string,
-  env?: Env,
-  origin = 'https://pricewise.local',
-  ctx?: { waitUntil?: (p: Promise<unknown>) => void }
-) {
-  const query = correctBeautyTypos(rawQuery);
+async function loadSnapshotProducts() {
   const catalogUrl = 'https://raw.githubusercontent.com/master2007-star/beauty/main/frontend/public/data/live-prices.json';
   let items: any[] = [];
   let snapshotDate: string | undefined;
@@ -431,18 +425,20 @@ async function getSearchProducts(
     }
   } catch { /* Keep the live search resilient when the snapshot is unavailable. */ }
   const products = new Map<string, SearchProduct>();
-  const tokens = normalizeProductText(query).split(' ').filter((token) => token.length > 1);
   for (const item of items) {
     const title = String(item.productName || '');
     const brand = brandFromTitle([item.brand, title].join(' '), String(item.brand || ''));
-    const quantity = String(item.quantity || item.variant || extractSizeText(title) || '');
+    const identity = Object.hasOwn(snapshotIdentities, item.productId) ? snapshotIdentities[item.productId] : undefined;
+    const exact = identity && identity[0] === item.brand && identity[1] === title ? identity : undefined;
+    const quantity = String(exact?.[2] || item.quantity || item.variant || extractSizeText(title) || '');
     const rawOffers = Array.isArray(item.offers) ? item.offers : [];
     const searchOffers: NonNullable<SearchProduct['offers']> = rawOffers.flatMap((offer: any) => {
       const price = parsePrice(offer.price);
       if (!price || !isRecordedSnapshot(offer)) return [];
       const url = String(offer.resolvedUrl || offer.purchaseUrl || '');
       const listedTitle = String(offer.productTitle || offer.title || title);
-      const offerSize = extractSizeText([offer.quantity, listedTitle, url].join(' ')) || quantity || undefined;
+      const offerSize = extractSizeText(offer.matchedVariant || '') || extractSizeText([offer.quantity, listedTitle, url].join(' ')) || quantity || undefined;
+      if (exact && (extractSizeText(offer.matchedVariant || '') !== quantity || isMultipackOrBundleText(offer.matchedVariant || ''))) return [];
       if (!coversProductName(title, [brand, listedTitle].join(' '))) return [];
       return [{
         retailer: String(offer.storeName || offer.storeId || 'Store'),
@@ -462,7 +458,7 @@ async function getSearchProducts(
     const id = String(item.productId || item.id || searchGroupKey(title, brand, quantity)).toLowerCase().replace(/[^a-z0-9]+/g, '-');
     products.set(id, {
       id, title, brand, category: item.category || 'beauty',
-      imageUrl: item.imageUrl || item.image || null, lowestPrice: null, mrp: null,
+      imageUrl: exact ? `https://master2007-star.github.io/beauty${exact[3]}` : item.imageUrl || item.image || null, lowestPrice: null, mrp: null,
       discountPercent: 0,
       availableStores: [...new Set(searchOffers.map((offer) => offer.retailer).filter(Boolean))],
       productUrl: searchOffers.find(offer => isDirectBeautyProductUrl(offer.url))?.url || null,
@@ -472,6 +468,19 @@ async function getSearchProducts(
     });
   }
 
+  return products;
+}
+
+async function getSearchProducts(
+  rawQuery: string,
+  geminiApiKey?: string,
+  env?: Env,
+  origin = 'https://pricewise.local',
+  ctx?: { waitUntil?: (p: Promise<unknown>) => void }
+) {
+  const query = correctBeautyTypos(rawQuery);
+  const tokens = normalizeProductText(query).split(' ').filter((token) => token.length > 1);
+  const products = await loadSnapshotProducts();
   for (const [id, brand, title, quantity, productUrl, imageUrl] of discoveryIdentities) {
     products.set(id, { id, brand, title, quantity, productUrl, imageUrl: imageUrl || null,
       category: detectProductCategory(title), lowestPrice: null, mrp: null, discountPercent: 0,
@@ -491,7 +500,7 @@ async function getSearchProducts(
     const freeApis = Promise.all([
       fetchOpenBeautyFacts(query).catch(() => []),
       (env?.SERPAPI_KEY || env?.SERPER_API_KEY)
-        ? fetchGoogleShoppingIndia(query, { serpApiKey: env?.SERPAPI_KEY, serperApiKey: env?.SERPER_API_KEY }).catch(() => [])
+        ? fetchGoogleShoppingIndia(query, { serpApiKey: env?.SERPAPI_KEY, serperApiKey: env?.SERPER_API_KEY }, env?.SCRAPINGANT_KEY ? 0 : 1).catch(() => [])
         : Promise.resolve([]),
     ]);
 
@@ -527,7 +536,7 @@ async function getSearchProducts(
     if (env?.SERPAPI_KEY && env?.SCRAPINGANT_KEY && newlyVerified.length < 6) {
       const shoppingCandidates = await searchSerpApiShopping(query, env.SERPAPI_KEY, 8).catch(() => []);
       const verifiedBackups = await Promise.allSettled(
-        shoppingCandidates.slice(0, 6).map((cand) => verifySerpApiCandidateViaScrapingAnt(cand, query, detectedCategory, env))
+        shoppingCandidates.slice(0, 1).map((cand) => verifySerpApiCandidateViaScrapingAnt(cand, query, detectedCategory, env))
       );
       for (const res of verifiedBackups) {
         if (res.status !== 'fulfilled' || !res.value) continue;
@@ -1298,7 +1307,7 @@ async function fetchCatalogMatches(query: string, productId = ''): Promise<Retai
         verificationStatus: 'snapshot',
         evidence: 'snapshot',
         brand: bestProduct.brand || undefined,
-        variantDetected: offer.quantity || extractSizeText([offer.productTitle, cleanTitle, directUrl].join(' ')) || bestProduct.quantity || bestProduct.variant,
+        variantDetected: offer.matchedVariant || offer.quantity || extractSizeText([offer.productTitle, cleanTitle, directUrl].join(' ')) || bestProduct.quantity || bestProduct.variant,
         updatedAt: snapshotCheckedAt(offer, data.updatedAt),
       });
     }
@@ -2309,7 +2318,19 @@ export default {
 
     // Auto-discovered verified public beauty catalogue endpoint: /api/catalogue
     if (url.pathname === '/catalogue' || url.pathname === '/api/catalogue') {
-      const products = await loadDiscoveredCatalogue(env, url.origin);
+      const [products, snapshot] = await Promise.all([loadDiscoveredCatalogue(env, url.origin), loadSnapshotProducts()]);
+      const seen = new Set(products.map(p => searchGroupKey(p.title, p.brand, p.quantity)));
+      for (const product of snapshot.values()) {
+        if (!Object.hasOwn(snapshotIdentities, product.id) || !product.imageUrl?.startsWith('https://master2007-star.github.io/beauty/')) continue;
+        if (seen.has(searchGroupKey(product.title, product.brand, product.quantity))) continue;
+        const offers = (product.offers || []).filter(o => {
+          const age = Date.now() - Date.parse(o.updatedAt || '');
+          return age >= -60000 && age <= 30 * 86400000 && o.inStock && plausibleQuote(o) && o.mrp && o.mrp >= o.price && isDirectBeautyProductUrl(o.url);
+        }).sort((a,b) => a.price - b.price);
+        const best = offers[0];
+        if (best) products.push({ ...product, offers, availableStores: offers.map(o => o.retailer),
+          priceStatus: 'snapshot', priceCheckedAt: best.updatedAt, lowestPrice: best.price, mrp: best.mrp, productUrl: best.url });
+      }
       return new Response(
         JSON.stringify({
           updatedAt: new Date().toISOString(),
@@ -2427,7 +2448,7 @@ export default {
 
       const hasApprovedApis = Boolean(env?.SCRAPINGANT_KEY);
       const shoppingPromise = (env?.SERPAPI_KEY || env?.SERPER_API_KEY)
-        ? fetchGoogleShoppingIndia(target.variant ? `${q} ${target.variant}` : q, { serpApiKey: env?.SERPAPI_KEY, serperApiKey: env?.SERPER_API_KEY })
+        ? fetchGoogleShoppingIndia(target.variant ? `${q} ${target.variant}` : q, { serpApiKey: env?.SERPAPI_KEY, serperApiKey: env?.SERPER_API_KEY }, env?.SCRAPINGANT_KEY ? 0 : 1)
             .then(offers => offers.filter(offer => { const strength = q.match(/(\d+(?:\.\d+)?)\s*%/); return !strength || offer.title.includes(strength[1] + '%') || offer.title.includes(strength[1] + ' %'); }).map((offer): RetailerCompareResult => ({
               retailer: offer.retailer,
               domain: identifyRetailerFromUrl(offer.url)?.domain,
@@ -2465,7 +2486,7 @@ export default {
             ? searchSerpApiShopping(`${target.brand || ''} ${q} ${target.variant || ''}`.trim(), env.SERPAPI_KEY, 6)
                 .then(async (cands) => {
                   const verified = await Promise.allSettled(
-                    cands.slice(0, 5).map((cand) => verifySerpApiCandidateViaScrapingAnt(cand, q, category, env))
+                    cands.slice(0, 1).map((cand) => verifySerpApiCandidateViaScrapingAnt(cand, q, category, env))
                   );
                   return verified
                     .filter((r): r is PromiseFulfilledResult<SearchProduct | null> => r.status === 'fulfilled')

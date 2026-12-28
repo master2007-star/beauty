@@ -39,7 +39,7 @@ test('search quotes retain a dated snapshot and exclude search URLs and implausi
 });
 
 test('ships useful identity-only search results with every retailer restricted', async t => {
-  const snapshot = JSON.parse(readFileSync(new URL('../../frontend/public/data/live-prices.json', import.meta.url)));
+  const snapshot = JSON.parse(readFileSync(new URL('../../frontend/src/test/snapshot-2026-12-24.json', import.meta.url)));
   t.mock.method(globalThis, 'fetch', async url => String(url).includes('raw.githubusercontent.com')
     ? Response.json(snapshot) : new Response('', { status: 403 }));
   const search = async q => (await worker.fetch(new Request('https://local/api/search?q=' + encodeURIComponent(q)))).json();
@@ -80,4 +80,17 @@ test('retailer reads retry transient failures once and respect access restrictio
     assert.equal(calls, attempts);
     mock.mock.restore();
   }
+});
+
+test('cold catalogue uses dated exact snapshot rows and excludes unproven images and sizes', async t => {
+  const snapshot = JSON.parse(readFileSync(new URL('../../frontend/src/test/snapshot-2026-12-24.json', import.meta.url)));
+  t.mock.method(Date, 'now', () => Date.parse(snapshot.updatedAt) + 4 * 86400000);
+  t.mock.method(globalThis, 'fetch', async () => Response.json(snapshot));
+  const catalogue = async () => (await worker.fetch(new Request('https://worker.example/api/catalogue'), {})).json();
+  const body = await catalogue();
+  assert.equal(body.total, 16);
+  assert.ok(body.products.every(p => p.imageUrl && p.priceStatus === 'snapshot' && p.lowestPrice > 0));
+  assert.ok(!body.products.some(p => p.id === 'prod-14'));
+  snapshot.products['prod-03'].offers[0].matchedVariant = '50 ml';
+  assert.ok(!(await catalogue()).products.some(p => p.id === 'prod-03'));
 });

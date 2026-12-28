@@ -502,7 +502,7 @@ img, video { max-width: 100%; }
 /* Catalogue proof strip: Cult UI rolling-number counters (data-driven, no fabricated figures). */
 .catalogue-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(14px, 3vw, 40px);
   margin-top: clamp(26px, 3.6vw, 48px);
   padding: 20px clamp(14px, 3vw, 42px) 18px;

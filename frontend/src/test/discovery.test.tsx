@@ -5,7 +5,7 @@ import { ProductCard } from '../components/ProductCard';
 import { PRODUCTS_DATA } from '../data/products';
 import type { RetailerOffer } from '../types';
 import { App } from '../App';
-import rawSnapshot from '../../public/data/live-prices.json';
+import rawSnapshot from './snapshot-2026-12-24.json';
 // Shift fixture timestamps uniformly so relative ages (e.g. intentionally stale prod-10) stay identical.
 const snapshotShiftMs = Date.now() - Date.parse(rawSnapshot.updatedAt);
 const shiftIso = (value: unknown) => {
@@ -177,6 +177,10 @@ it('labels only a verified exact-variant offer as Best Price on a product card',
   expect(screen.queryByText(/−17%/)).not.toBeInTheDocument();
   rerender(shelf({ ...offer, matchClassification: 'possible_match' }));
   expect(screen.queryByText(/₹499|Best Price|−17%/)).not.toBeInTheDocument();
-  expect(screen.getByText('Catalogue baseline')).toBeInTheDocument();
-  expect(screen.getByText('₹569')).toBeInTheDocument();
+  expect(screen.getByText('Price unavailable')).toBeVisible();
+  rerender(shelf({ ...offer, variant: '30 ml', sourceType: 'cached', verificationStatus: 'imported_historical',
+    lastUpdated: new Date(Date.now() - 4 * 86400000).toISOString() }));
+  expect(screen.getByText(/Last checked/)).toBeVisible();
+  expect(screen.getByText('₹499')).toBeVisible();
+  expect(screen.queryByText('Best Price')).toBeNull();
 });

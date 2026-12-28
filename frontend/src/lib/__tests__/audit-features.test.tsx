@@ -160,7 +160,7 @@ describe('Audit Regression Suite — Reactivity, Scanner Errors, Alerts & Honest
       slug={product.id} productName={product.name} brand={product.brand} targetVariant={product.quantity}
       fallbackOffers={[{storeId:'tira',storeName:'Tira Beauty',price:359,originalPrice:399,inStock:true,shippingFee:null,deliveryDays:'Check retailer',purchaseUrl:url,evidence:'retailer_api',sourceType:'verified_live',verificationStatus:'verified_live',matchClassification:'verified_match',lastUpdated:checked}]}
     /></AppTestProviders>);
-    await screen.findByText('Retailer listings checked; only fresh, exact-variant verified prices are shown.');
+    await screen.findByText('Retailer listings checked. Check the date and variant on each listing.');
     expect(screen.getByRole('link', { name:'Buy' })).toHaveAttribute('href', url);
     expect(screen.getAllByText('₹359')).toHaveLength(2);
     expect(screen.queryByText('₹339')).not.toBeInTheDocument();

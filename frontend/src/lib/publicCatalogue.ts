@@ -1,13 +1,10 @@
+import { snapshotIdentities } from '../../../worker/src/snapshotIdentities';
 import { isValidProductImageUrl } from '../../../worker/src/feedQuality';
 import imageSources from '../../public/images/products/sources.json';
 import type { Product } from '../types';
 import { getPublicVerifiedOffer, isDirectProductUrl, sanitizePrice } from './validation';
 
-const verifiedImageIds = new Set([
-  'prod-03', 'prod-10', 'prod-11', 'prod-22',
-  'prod-32', 'prod-33', 'prod-34', 'prod-35', 'prod-36', 'prod-37',
-  'prod-38', 'prod-39', 'prod-40', 'prod-41', 'prod-42', 'prod-43',
-]);
+const verifiedImageIds = new Set(Object.keys(snapshotIdentities));
 const imageRecords = imageSources.images as Record<string, { src: string; kind: string; title: string }>;
 
 function isDynamicDiscoveryId(id: string): boolean {
@@ -58,8 +55,9 @@ export function publicCatalogue(products: Product[]): Product[] {
 export function isSearchResultProduct(product: Product): boolean {
   if (!product.name || !product.brand) return false;
   if (!product.image || !/^https:\/\//i.test(product.image)) return false;
-  if (/placeholder|fallback|unsplash/i.test(product.image)) return false;
-  return product.catalogueSource === 'open_beauty_facts'
+  if (!isValidProductImageUrl(product.image)) return false;
+  return isDirectProductUrl(product.officialUrl ?? null)
+    || product.catalogueSource === 'open_beauty_facts'
     || product.storeOffers.length > 0
     || isPublicCatalogueProduct(product);
 }

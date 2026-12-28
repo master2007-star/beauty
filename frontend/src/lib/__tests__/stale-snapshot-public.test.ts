@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import snapshot from '../../../public/data/live-prices.json';
+import snapshot from '../../test/snapshot-2026-12-24.json';
 import { PRODUCTS_DATA } from '../../data/products';
 import type { Product, RetailerOffer } from '../../types';
 import { publicCatalogue } from '../publicCatalogue';

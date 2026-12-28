@@ -387,7 +387,7 @@ export async function searchSerpApiShopping(
   endpoint.searchParams.set('api_key', serpApiKey);
 
   try {
-    const resp = await fetch(endpoint.toString(), { signal: AbortSignal.timeout(9000) });
+    const resp = await fetch(endpoint.toString(), { signal: AbortSignal.timeout(9000), cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
     if (!resp.ok) return [];
     const data = (await resp.json()) as any;
     const raw: any[] = Array.isArray(data?.shopping_results) ? data.shopping_results : [];
@@ -446,7 +446,7 @@ export async function fetchSerpApiProductStores(
   else if (item.productId) endpoint.searchParams.set('product_id', item.productId);
 
   try {
-    const resp = await fetch(endpoint.toString(), { signal: AbortSignal.timeout(9000) });
+    const resp = await fetch(endpoint.toString(), { signal: AbortSignal.timeout(9000), cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
     if (!resp.ok) return [];
     const data = (await resp.json()) as any;
     const stores: any[] = Array.isArray(data?.product_results?.stores) ? data.product_results.stores : [];

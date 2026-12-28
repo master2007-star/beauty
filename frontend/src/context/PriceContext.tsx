@@ -166,7 +166,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             // become cached/imported_historical below and stay public with a
             // last-checked label (see getPublicVerifiedOffer, 30-day window).
             const isRecorded = (match.sourceType === 'live' || match.sourceType === 'cached')
-              && (!match.status || match.status === 'success') && isDirectProductUrl(rawUrl);
+              && (!match.status || match.status === 'success' || (match.sourceType === 'cached' && match.status === 'cached')) && isDirectProductUrl(rawUrl);
 
             if (!isRecorded) {
               continue;
@@ -175,6 +175,8 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             const mrp = sanitizePrice(match.originalPrice) ?? undefined;
             const inStock =
               match.inStock === true;
+            const observedAt = toIsoOrNull(match.lastCheckedAt || match.lastUpdated || snapshotIso);
+            const live = freshSnapshot && isFreshSnapshot(observedAt) && match.sourceType === 'live';
             const importedOffer: RetailerOffer = {
               ...existingOffer,
               storeName: String(match.storeName || existingOffer.storeName),
@@ -188,9 +190,9 @@ export function PriceProvider({ children }: { children: ReactNode }) {
               inStock,
               stockStatus: inStock ? 'In Stock' : 'Out of Stock',
               purchaseUrl: rawUrl ?? existingOffer.purchaseUrl,
-              lastUpdated: toIsoOrNull(match.lastCheckedAt || match.lastUpdated || snapshotIso) ?? undefined,
-              sourceType: freshSnapshot && match.sourceType === 'live' ? 'verified_live' : 'cached',
-              verificationStatus: freshSnapshot && match.sourceType === 'live' ? 'verified_live' : 'imported_historical',
+              lastUpdated: observedAt ?? undefined,
+              sourceType: live ? 'verified_live' : 'cached',
+              verificationStatus: live ? 'verified_live' : 'imported_historical',
               // The exact-variant match was verified when scraped, fresh or not.
               matchClassification: 'verified_match',
               evidence: 'product_page',
@@ -230,15 +232,24 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             storeOffers: finalOffers,
           };
         });
-      setProducts(current => publicCatalogue(nextProducts.map((product, i) => {
-        const latest = current[i];
-        if (!latest || !latest.storeOffers.some(o => o.sourceType === 'verified_live')) return product;
-        const stores = new Map(product.storeOffers.map(o => [o.storeId, o]));
-        for (const offer of latest.storeOffers.filter(o => o.sourceType === 'verified_live')) {
-          stores.set(offer.storeId, preferRetailerObservation(stores.get(offer.storeId), offer));
-        }
-        return { ...latest, storeOffers: [...stores.values()] };
-      })));
+      setProducts(current => {
+        // The public list is filtered and may already contain Worker discoveries.
+        const previous = new Map(current.map(p => [p.id, p]));
+        const merged = nextProducts.map(product => {
+          const latest = previous.get(product.id);
+          previous.delete(product.id);
+          if (!latest || !latest.storeOffers.some(o => o.sourceType === 'verified_live')) return product;
+          const stores = new Map(product.storeOffers.map(o => [o.storeId, o]));
+          for (const offer of latest.storeOffers.filter(o => o.sourceType === 'verified_live')) {
+            stores.set(offer.storeId, preferRetailerObservation(stores.get(offer.storeId), offer));
+          }
+          return { ...latest, storeOffers: [...stores.values()] };
+        });
+        const shelf = publicCatalogue(merged);
+        const identity = (p: Product) => [p.brand, p.name, p.quantity].join('|').toLowerCase();
+        const seen = new Set(shelf.map(identity));
+        return [...shelf, ...publicCatalogue([...previous.values()]).filter(p => !seen.has(identity(p)))];
+      });
 
       if (importedObs.length > 0) {
         try {
@@ -334,7 +345,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
     setProducts((prev) => prev.map((product) => {
       if (product.id !== productId) return product;
       const byStore = new Map(product.storeOffers.map((offer) => [offer.storeId, offer]));
-      for (const offer of offers) byStore.set(offer.storeId, offer);
+      for (const offer of offers) byStore.set(offer.storeId, preferRetailerObservation(byStore.get(offer.storeId), offer));
       const mergedOffers = [...byStore.values()];
       const lowest = getVerifiedLowestOffer(mergedOffers);
       return {
