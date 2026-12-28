@@ -47,3 +47,19 @@ export function isPublicCatalogueProduct(product: Product): boolean {
 export function publicCatalogue(products: Product[]): Product[] {
   return products.filter(isPublicCatalogueProduct);
 }
+
+/**
+ * Search results are wider than the verified home catalogue: a real product
+ * with its own image may show while its price is still being checked, but a
+ * price is only ever displayed from a verified offer (ProductCard rule).
+ * Open Beauty Facts rows carry no price at all until a retailer offer for
+ * the exact variant is verified.
+ */
+export function isSearchResultProduct(product: Product): boolean {
+  if (!product.name || !product.brand) return false;
+  if (!product.image || !/^https:\/\//i.test(product.image)) return false;
+  if (/placeholder|fallback|unsplash/i.test(product.image)) return false;
+  return product.catalogueSource === 'open_beauty_facts'
+    || product.storeOffers.length > 0
+    || isPublicCatalogueProduct(product);
+}

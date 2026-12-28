@@ -11,7 +11,7 @@ import { getPublicVerifiedOffer, formatINR, computeVerifiedDiscount } from '../l
 import { ProductCard } from '../components/ProductCard';
 import { Button } from '../components/ui/button';
 import type { Product } from '../types';
-import { isPublicCatalogueProduct } from '../lib/publicCatalogue';
+import { isPublicCatalogueProduct, isSearchResultProduct } from '../lib/publicCatalogue';
 
 export function SearchResultsPage() {
   const [params, setParams] = useSearchParams();
@@ -34,9 +34,10 @@ export function SearchResultsPage() {
     void searchUniversalProducts(query, { signal: controller.signal })
       .then(results => {
         if (!active) return;
-        const verified = results.map(convertWorkerSearchProduct).filter(isPublicCatalogueProduct);
+        const converted = results.map(convertWorkerSearchProduct);
+        const verified = converted.filter(isPublicCatalogueProduct);
         if (verified.length) saveDiscoveredProductsLocally(verified);
-        setRemote(verified);
+        setRemote(converted.filter(isSearchResultProduct));
       })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
