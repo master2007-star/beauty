@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { rankSearchProducts } from '../src/index.ts';
+
+const request = async (route, env) =>
+  (await worker.fetch(new Request('https://local/api/' + route), env)).json();
+
+test('universal search filters missing and generic photos before limiting results', async t => {
+  const products = Array.from({length: 35}, (_, i) => ({
+    product_name: 'Hydrating Shampoo ' + i, brands: 'Brand' + (i % 10), code: String(i),
+    image_front_url: i < 32 ? 'https://images.example/' + i + '.jpg'
+      : [null, 'https://images.example/logo.png', 'https://images.example/placeholder.jpg'][i - 32],
+  }));
+  t.mock.method(globalThis, 'fetch', async url => String(url).includes('openbeautyfacts.org')
+    ? Response.json({products}) : Response.json({}));
+  const result = await request('search?q=shampoo', {SCRAPINGANT_KEY: 'mock'});
+  assert.equal(result.total, 32);
+  assert.ok(result.products.every(p => p.qualifies === false));
+  assert.equal(new Set(result.products.map(p => p.brand)).size, 10);
+  assert.ok(result.products.every(p => p.imageUrl.endsWith('.jpg') && !p.lowestPrice));
+});
+
+test('Minimalist suggestion miss uses official product JSON and shares Shopping across routes', async t => {
+  let searches = 0, details = 0;
+  const title = 'Minimalist Multi-Vitamin SPF 50 Sunscreen 50 g';
+  const saved = new Map();
+  const env = {SCRAPINGANT_KEY: 'mock', SERPAPI_KEY: 'mock', CATALOGUE_KV: {
+    get: async k => saved.get(k), put: async (k,v) => saved.set(k,v),
+  }};
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(input);
+    const target = url.searchParams.get('url') || '';
+    if (target.includes('/search/suggest')) {
+      assert.equal(new URL(target).searchParams.get('q').toLowerCase(), 'sunscreen');
+      return Response.json({resources:{results:{products:[]}}});
+    }
+    if (target === 'https://beminimalist.co/products/multi-vitamin-spf-50.json') {
+      return Response.json({product: {
+        title: 'Multi-Vitamin SPF 50 Sunscreen', handle: 'multi-vitamin-spf-50',
+        image: {src:'https://cdn.shopify.com/multi.jpg'},
+        variants:[{id:55, title:'50 g', price:'379', compare_at_price:'399'}],
+      }});
+    }
+    if (target.endsWith('/multi-vitamin-spf-50.js')) {
+      return Response.json({variants:[{id:55, price:37900, available:true}]});
+    }
+    if (url.searchParams.get('engine') === 'google_shopping') {
+      searches++;
+      return Response.json({shopping_results:[{title, source:'Nykaa', extracted_price:350,
+        product_link:'https://www.google.com/shopping/product/1', immersive_product_page_token:'mock'}]});
+    }
+    if (url.searchParams.get('engine') === 'google_immersive_product') {
+      details++;
+      return Response.json({product_results:{title,stores:[
+        {name:'Nykaa',link:'https://www.nykaa.com/minimalist/p/123',extracted_price:350},
+        {name:'Nykaa India',link:'https://nykaa.com/minimalist/p/123',extracted_price:350},
+        {name:'Purplle',link:'https://www.purplle.com/product/minimalist',extracted_price:360},
+        {name:'Unpriced',link:'https://www.myntra.com/123/buy'},
+        {name:'Wrong size',title:title.replace('50 g','100 g'),link:'https://www.tirabeauty.com/product/minimalist',extracted_price:300},
+      ]}});
+    }
+    return Response.json({});
+  });
+  const compare = await request('compare?q=Minimalist+Sunscreen', env);
+  assert.equal(compare.results.length, 3);
+  assert.equal(compare.bestPrice, null);
+  assert.ok(compare.results.every(o => !o.verified && o.matchClassification === 'possible_match'));
+  assert.ok(compare.results.some(o => o.url.endsWith('?variant=55')));
+  const search = await request('search?q=minimalist+sunscreen', env);
+  const product = search.products.find(p => p.offers.length === 3);
+  assert.equal(product?.lowestPrice, 379);
+  assert.equal(product.priceStatus, 'verified_live');
+  assert.deepEqual([searches, details], [1,1]);
+});
+
+test('unresolved thumbnail has no price, store or redirect', async t => {
+  t.mock.method(globalThis, 'fetch', async input => String(input).includes('serpapi.com')
+    ? Response.json({shopping_results:[{
+      title:'Lakmé Matte Lipstick Shade 03', thumbnail:'https://img.example/lakme-03.jpg',
+      source:'Nykaa', product_link:'https://www.google.com/shopping/product/03', extracted_price:399,
+    }]}) : Response.json({}));
+  const response = await request('search?q=lipstick', {SERPAPI_KEY:'mock', SCRAPINGANT_KEY:'mock'});
+  assert.equal(response.total, 1);
+  const [row] = response.products;
+  assert.equal(row.lowestPrice, null);
+  assert.equal(row.productUrl, null);
+  assert.deepEqual(row.offers, []);
+});
+
+test('explicit shade and size conflicts cannot enter the comparison', async () => {
+  const { normalizeCompareResults } = await import('../src/index.ts');
+  const row = {
+    retailer:'Nykaa', title:'Lakmé Lipstick Shade 04 3 g', variantDetected:'3 g',
+    url:'https://www.nykaa.com/lipstick/p/123', price:420, mrp:500,
+    source:'live', evidence:'retailer_api', inStock:true, updatedAt:new Date().toISOString(),
+  };
+  const compare = variant => normalizeCompareResults([row], 'Lakmé Lipstick', {brand:'Lakmé',variant});
+  assert.equal(compare('Shade 03').results.length, 0);
+  assert.equal(compare('5 g').results.length, 0);
+  assert.equal(compare('3 g').results.length, 0);
+});
+
+test('three distinct direct prices outrank a cheaper two-store match with a duplicate', () => {
+  const make = (brand, price, urls) => {
+    const title = brand + ' Shampoo';
+    return { title, brand, imageUrl: 'https://images.example/shampoo.jpg',
+      offers: urls.map(url => ({ title, url, retailer: new URL(url).hostname, price,
+        source: 'snapshot', updatedAt: new Date().toISOString() })) };
+  };
+  const pair = ['https://www.nykaa.com/shampoo/p/123', 'https://www.purplle.com/product/shampoo'];
+  const rows = rankSearchProducts([
+    make('Plum', 300, [...pair, pair[0].replace('www.', '')]),
+    make('Minimalist', 500, [...pair, 'https://beminimalist.co/products/shampoo']),
+  ], 'shampoo');
+  assert.deepEqual(rows.map(p => [p.brand, p.qualifies]), [['Minimalist', true], ['Plum', false]]);
+});

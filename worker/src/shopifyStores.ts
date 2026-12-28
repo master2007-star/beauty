@@ -1,3 +1,4 @@
+import { sunscreenIdentities } from './discovery.ts';
 /**
  * Official Indian Beauty D2C Shopify Store Registry + Approved-API Fetchers
  *
@@ -190,7 +191,7 @@ export function selectExactShopifyVariant(
         ? normalizeImageUrl(images.find((img) => img.id === variant.image_id).src)
         : images.find((img) => Array.isArray(img?.variant_ids) && variant.id && img.variant_ids.includes(variant.id))?.src
           ? normalizeImageUrl(images.find((img) => Array.isArray(img?.variant_ids) && img.variant_ids.includes(variant.id)).src)
-          : defaultImage;
+          : variants.length === 1 ? defaultImage : '';
 
     if (!matchedImage) continue;
 
@@ -240,7 +241,8 @@ export function selectExactShopifyVariant(
   return {
     id: safeId,
     brand: store.brand,
-    title,
+    title: options.category === 'makeup' && chosen.variantText !== chosen.size
+      ? title + ' ' + chosen.variantText : title,
     category: options.category || store.categories[0] || 'skincare',
     quantity,
     shade: options.category === 'makeup' && chosen.variantText !== chosen.size ? chosen.variantText : undefined,
@@ -314,15 +316,22 @@ export async function searchOfficialShopifyStores(
 
   const storeResults = await Promise.allSettled(
     stores.map(async (store): Promise<VerifiedShopifyVariantProduct[]> => {
-      const suggestUrl = `https://${store.domain}/search/suggest.json?q=${encodeURIComponent(correctedQuery)}&resources[type]=product&resources[limit]=${Math.max(4, maxPerStore * 2)}`;
+      const brand = store.aliases.find(alias => correctedQuery.toLowerCase().startsWith(alias.toLowerCase() + ' '));
+      const term = brand ? correctedQuery.slice(brand.length).trim() : correctedQuery;
+      const suggestUrl = `https://${store.domain}/search/suggest.json?q=${encodeURIComponent(term)}&resources[type]=product&resources[limit]=${Math.max(4, maxPerStore * 2)}`;
       const resp = await fetchViaScrapingAnt(suggestUrl, scrapingAntKey, 8000);
       if (!resp) return [];
       const payload = parseScrapingAntJsonPayload(await resp.text(), resp.headers.get('content-type') || '');
+      if (!payload?.resources?.results) return [];
       const suggested: any[] = payload?.resources?.results?.products || [];
-      if (!Array.isArray(suggested) || !suggested.length) return [];
-
-      const handles: string[] = [];
-      for (const item of suggested) {
+      // Known URLs are discovery hints only. Require fresh variant JSON even on a suggestion miss.
+      const handles = sunscreenIdentities.filter(([,name,title,size,url]) =>
+        brand && name === store.brand && url.startsWith('https://' + store.domain + '/products/')
+        && (!options.requestedSize || extractVariantSize(options.requestedSize) === size)
+        && foldProductText(term).split(/\s+/).every(word => foldProductText(title).includes(word))
+      ).map(row => row[4].split('/products/')[1]).slice(0, maxPerStore);
+      for (const item of Array.isArray(suggested) ? suggested : []) {
+        if (handles.length >= maxPerStore) break;
         const rawUrl = String(item?.url || '');
         const match = rawUrl.match(/\/products\/([a-zA-Z0-9_-]+)/);
         const handle = match?.[1] || String(item?.handle || '').trim();
@@ -338,7 +347,23 @@ export async function searchOfficialShopifyStores(
           const prodResp = await fetchViaScrapingAnt(prodUrl, scrapingAntKey, 8000);
           if (!prodResp) return null;
           const prodPayload = parseScrapingAntJsonPayload(await prodResp.text(), prodResp.headers.get('content-type') || '');
-          return selectExactShopifyVariant(prodPayload?.product, store, {
+          const product = prodPayload?.product;
+          if (!product || product.handle !== handle) return null;
+          // Some stores omit availability in .json. Bind Ajax stock by variant ID
+          // and the same selling price in paise. Limit the extra reads to one store.
+          if (stores.length === 1 && Array.isArray(product.variants)
+              && product.variants.some((v: any) => typeof v.available !== 'boolean')) {
+            const response = await fetchViaScrapingAnt(prodUrl.replace(/\.json$/, '.js'), scrapingAntKey);
+            if (response) {
+              const ajax = parseScrapingAntJsonPayload(await response.text(), response.headers.get('content-type') || '');
+              for (const variant of product.variants) {
+                if (typeof variant.available === 'boolean' || !variant.id || !Array.isArray(ajax?.variants)) continue;
+                const stock = ajax.variants.find((v: any) => v.id === variant.id && v.price === Math.round(Number(variant.price) * 100));
+                if (stock) variant.available = stock.available;
+              }
+            }
+          }
+          return selectExactShopifyVariant(product, store, {
             requestedSize: options.requestedSize,
             allowMini: allowsMini,
             allowCombo: allowsCombo,
@@ -357,116 +382,6 @@ export async function searchOfficialShopifyStores(
   return storeResults
     .filter((r): r is PromiseFulfilledResult<VerifiedShopifyVariantProduct[]> => r.status === 'fulfilled')
     .flatMap((r) => r.value);
-}
-
-/**
- * Search SerpApi Google Shopping India as backup / breadth source.
- * Only returns discovery candidates; direct PDP verification via ScrapingAnt
- * is still required before marking any offer verified_live.
- */
-export async function searchSerpApiShopping(
-  query: string,
-  serpApiKey: string,
-  limit = 10
-): Promise<Array<{
-  title: string;
-  price: number;
-  retailer: string;
-  productId?: string;
-  immersiveToken?: string;
-  imageUrl: string | null;
-  directUrl: string | null;
-}>> {
-  if (!serpApiKey) return [];
-  const corrected = correctBeautyTypos(query);
-  const endpoint = new URL('https://serpapi.com/search.json');
-  endpoint.searchParams.set('engine', 'google_shopping');
-  endpoint.searchParams.set('q', corrected);
-  endpoint.searchParams.set('gl', 'in');
-  endpoint.searchParams.set('hl', 'en');
-  endpoint.searchParams.set('api_key', serpApiKey);
-
-  try {
-    const resp = await fetch(endpoint.toString(), { signal: AbortSignal.timeout(9000), cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as any;
-    const raw: any[] = Array.isArray(data?.shopping_results) ? data.shopping_results : [];
-    const allowsCombo = /\b(combo|duo|trio|pack\s*of|set\s*of|kit)\b/i.test(corrected);
-
-    const out: Array<{
-      title: string;
-      price: number;
-      retailer: string;
-      productId?: string;
-      immersiveToken?: string;
-      imageUrl: string | null;
-      directUrl: string | null;
-    }> = [];
-
-    for (const item of raw) {
-      if (!item || typeof item !== 'object') continue;
-      const title = String(item.title || '').trim();
-      const price = parsePositiveInr(item.extracted_price ?? item.price);
-      const retailer = String(item.source || '').trim();
-      if (!title || !price || !retailer) continue;
-      if (!allowsCombo && isMultipackOrBundleText(title)) continue;
-      const link = String(item.product_link || item.link || '');
-      const directUrl = isDirectBeautyProductUrl(link) && !/google\./i.test(link) ? stripTrackingParams(link) : null;
-      out.push({
-        title,
-        price,
-        retailer,
-        productId: typeof item.product_id === 'string' ? item.product_id : undefined,
-        immersiveToken: typeof item.immersive_product_page_token === 'string' ? item.immersive_product_page_token : undefined,
-        imageUrl: normalizeImageUrl(item.thumbnail),
-        directUrl,
-      });
-      if (out.length >= limit) break;
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-/** Resolve direct retailer offers for a specific Google Shopping item via SerpApi. */
-export async function fetchSerpApiProductStores(
-  serpApiKey: string,
-  item: { productId?: string; immersiveToken?: string },
-  limit = 6
-): Promise<Array<{ retailer: string; title: string; price: number; url: string; inStockHint?: boolean }>> {
-  if (!serpApiKey || (!item.immersiveToken && !item.productId)) return [];
-  const endpoint = new URL('https://serpapi.com/search.json');
-  endpoint.searchParams.set('engine', 'google_product');
-  endpoint.searchParams.set('gl', 'in');
-  endpoint.searchParams.set('hl', 'en');
-  endpoint.searchParams.set('offer_view', 'true');
-  endpoint.searchParams.set('api_key', serpApiKey);
-  if (item.immersiveToken) endpoint.searchParams.set('page_token', item.immersiveToken);
-  else if (item.productId) endpoint.searchParams.set('product_id', item.productId);
-
-  try {
-    const resp = await fetch(endpoint.toString(), { signal: AbortSignal.timeout(9000), cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as any;
-    const stores: any[] = Array.isArray(data?.product_results?.stores) ? data.product_results.stores : [];
-    const out: Array<{ retailer: string; title: string; price: number; url: string; inStockHint?: boolean }> = [];
-    for (const store of stores) {
-      const url = String(store?.link || '').trim();
-      const price = parsePositiveInr(store?.extracted_price ?? store?.price);
-      const retailer = String(store?.name || '').trim();
-      const title = String(store?.title || '').trim();
-      if (!url || !price || !retailer || !title || !isDirectBeautyProductUrl(url)) continue;
-      if (isMultipackOrBundleText(title) || isMultipackOrBundleText(url)) continue;
-      const details = Array.isArray(store?.details_and_offers) ? store.details_and_offers.join(' ').toLowerCase() : '';
-      const inStockHint = /in stock/.test(details) ? true : /out of stock|sold out/.test(details) ? false : undefined;
-      out.push({ retailer, title, price, url: stripTrackingParams(url), inStockHint });
-      if (out.length >= limit) break;
-    }
-    return out;
-  } catch {
-    return [];
-  }
 }
 
 /** Verify a direct retailer PDP URL exclusively via ScrapingAnt API. */

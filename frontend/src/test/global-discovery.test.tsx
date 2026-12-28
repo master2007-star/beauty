@@ -12,7 +12,7 @@ const freshIso = () => new Date().toISOString();
 
 function makeVerifiedWorkerProduct(overrides: Partial<WorkerSearchProduct> = {}): WorkerSearchProduct {
   const updatedAt = freshIso();
-  return {
+  const item: WorkerSearchProduct = {
     id: 'shopify-plum-niacinamide-30ml',
     title: 'Plum 10% Niacinamide Face Serum',
     brand: 'Plum',
@@ -41,6 +41,13 @@ function makeVerifiedWorkerProduct(overrides: Partial<WorkerSearchProduct> = {})
     }],
     ...overrides,
   };
+  if (overrides.offers) return item;
+  const first = item.offers![0];
+  item.offers!.push(
+    { ...first, retailer: 'Nykaa', url: 'https://www.nykaa.com/plum-niacinamide/p/123' },
+    { ...first, retailer: 'Purplle', url: 'https://www.purplle.com/product/plum-niacinamide' },
+  );
+  return item;
 }
 
 afterEach(() => {
@@ -64,7 +71,7 @@ describe('global dynamic discovery public eligibility', () => {
       lowestPrice: 649,
       mrp: 649,
       discountPercent: 0,
-      offers: [{ ...base.offers![0], price: 649, mrp: 649 }],
+      offers: base.offers!.map(o => ({ ...o, price: 649, mrp: 649 })),
     });
     expect(isPublicCatalogueProduct(product)).toBe(true);
     expect(product.originalPrice).toBe(649);
@@ -83,17 +90,17 @@ describe('global dynamic discovery public eligibility', () => {
     expect(isPublicCatalogueProduct(convertWorkerSearchProduct({
       ...base,
       mrp: null,
-      offers: [{ ...base.offers![0], mrp: null }],
+      offers: base.offers!.map(o => ({ ...o, mrp: null })),
     }))).toBe(false);
     // Out of stock
     expect(isPublicCatalogueProduct(convertWorkerSearchProduct({
       ...base,
-      offers: [{ ...base.offers![0], inStock: false }],
+      offers: base.offers!.map(o => ({ ...o, inStock: false })),
     }))).toBe(false);
     // Stale (>24h)
     expect(isPublicCatalogueProduct(convertWorkerSearchProduct({
       ...base,
-      offers: [{ ...base.offers![0], updatedAt: '2020-01-01T00:00:00.000Z' }],
+      offers: base.offers!.map(o => ({ ...o, updatedAt: '2020-01-01T00:00:00.000Z' })),
     }))).toBe(false);
     // Search URL instead of direct PDP
     expect(isPublicCatalogueProduct(convertWorkerSearchProduct({

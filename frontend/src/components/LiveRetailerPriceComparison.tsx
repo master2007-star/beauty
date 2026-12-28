@@ -462,6 +462,7 @@ export function LiveRetailerPriceComparison({
         </div>
       )}
 
+      {offers.length > 0 && offers.length < 3 && !isSyncingWorker && <p>Fewer than 3 retailers returned comparable prices for this variant.</p>}
       {!offers.length && <div className="glass-surface rounded-3xl p-5 text-sm text-forest-800">
         <Store className="mb-2 h-5 w-5" /><p>No verified exact-variant price yet. Check a retailer directly or retry the live price check.</p>
         <RetailerSearchLinks query={[brand, productName, targetVariant].join(' ')} />

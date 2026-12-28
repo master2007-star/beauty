@@ -153,12 +153,12 @@ export function PriceProvider({ children }: { children: ReactNode }) {
             const matchResult = evaluateProductMatch(product, {
               productId: liveEntry.productId ? String(liveEntry.productId) : undefined,
               brand: liveEntry.brand ? String(liveEntry.brand) : undefined,
-              name: String(match.productTitle || liveEntry.productName || ''),
+              name: String(match.productTitle || match.matchedTitle || liveEntry.productName || ''),
               quantity: snapshotQuantity,
               url: rawUrl,
             });
 
-            if (!matchResult.compatible || matchPrice === null || !coversProductName(product.name, [liveEntry.brand, match.productTitle || liveEntry.productName, match.productEvidence || ''].join(' '))) {
+            if (!matchResult.compatible || matchPrice === null || !coversProductName(product.name, [liveEntry.brand, match.productTitle || match.matchedTitle || liveEntry.productName, match.productEvidence || ''].join(' '))) {
               continue;
             }
 

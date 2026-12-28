@@ -184,7 +184,7 @@ export interface Product {
   costPerUnit?: string; // e.g. "₹9.00 / ml", "₹21.00 / ml"
   verifiedMatchLabel?: string; // "Lowest among available verified offers"
   dealExpiresAt?: string;
-  catalogueSource?: 'open_beauty_facts';
+  catalogueSource?: 'open_beauty_facts' | 'google_shopping';
   storeOffers: RetailerOffer[];
   reviews?: ReviewItem[];
   platformRatings?: PlatformRatingSummary[];

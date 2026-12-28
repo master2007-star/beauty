@@ -84,7 +84,7 @@ test('selectExactShopifyVariant binds price, MRP, stock, image, and URL to one e
   // Full MRP (compare_at_price === price) is honest and allowed with 0% discount.
   const fullMrp = selectExactShopifyVariant({
     ...product,
-    variants: [{ id: 555, title: '50 g', price: '399.00', compare_at_price: '399.00', available: true }],
+    variants: [{ id: 555, image_id: 10, title: '50 g', price: '399.00', compare_at_price: '399.00', available: true }],
   }, store);
   assert.ok(fullMrp);
   assert.equal(fullMrp.price, 399);
